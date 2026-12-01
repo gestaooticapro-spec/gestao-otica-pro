@@ -47,6 +47,16 @@ function withTechnicalDetail(userMessage: string, original: string, includeTechn
     return `${userMessage}\n\nDetalhe técnico: ${original}`;
 }
 
+export function getFiscalAuthorityIssue(code?: string | null) {
+    if (code === "232") return "SEFAZ 232: Inscrição Estadual do destinatário não informada.";
+    return null;
+}
+
+export function getPendingFiscalAuthorityMessage(code?: string | null) {
+    const issue = getFiscalAuthorityIssue(code);
+    return issue ? `${issue} A nota exige conferência e o reenvio continua bloqueado.` : null;
+}
+
 export function formatFiscalUserMessage(
     message?: string | null,
     options?: { includeTechnicalDetail?: boolean }

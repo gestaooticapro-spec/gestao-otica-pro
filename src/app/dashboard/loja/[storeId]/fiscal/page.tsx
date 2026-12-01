@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useStoreModules } from '@/lib/contexts/StoreModulesContext';
 import ModuleDisabledState from '@/components/modules/ModuleDisabledState';
-import { formatFiscalUserMessage } from "@/lib/fiscal-user-message";
+import { formatFiscalUserMessage, getFiscalAuthorityIssue, getPendingFiscalAuthorityMessage } from "@/lib/fiscal-user-message";
 
 type Invoice = {
     id: string;
@@ -48,7 +48,16 @@ function hasActiveRecovery(invoice:Invoice,environment:string) {
         !['blocked_local','manual_review'].includes(invoice.recovery_phase??'');
 }
 
-function invoiceErrorText(invoice: Pick<Invoice, "error_message" | "motivo_rejeicao">, includeTechnicalDetail = false) {
+function pendingAuthorityMessage(invoice: Invoice) {
+    return invoice.status === "processing" && invoice.recovery_phase === "pending" && invoice.error_origin === "sefaz"
+        ? getPendingFiscalAuthorityMessage(invoice.external_status_code)
+        : null;
+}
+
+function invoiceErrorText(invoice: Invoice, includeTechnicalDetail = false) {
+    const authorityMessage = pendingAuthorityMessage(invoice)
+        || (invoice.status === "rejected" && invoice.error_origin === "sefaz" ? getFiscalAuthorityIssue(invoice.external_status_code) : null);
+    if (authorityMessage) return authorityMessage;
     return formatFiscalUserMessage(invoice.motivo_rejeicao || invoice.error_message, { includeTechnicalDetail });
 }
 
@@ -170,9 +179,10 @@ export default function FiscalDashboard(props: { params: { storeId: string } }) 
                         ['prepared','possibly_sent','delegated'].includes(res.cancellationPhase??'')?'Cancelamento em acompanhamento. A nota permanece autorizada até confirmação.':
                         res.recoveryPhase==='blocked_local'?'Validação interna: corrija esta tentativa. O número foi preservado.':
                         res.recoveryPhase==='manual_review'?'A nota exige conferência. O número continua reservado.':
-                        res.status==='rejected'?`Rejeição confirmada pela SEFAZ (${res.recoveryCode}).`:
+                        res.status==='rejected'?(getFiscalAuthorityIssue(res.recoveryCode) || `Rejeição confirmada pela SEFAZ (${res.recoveryCode}).`):
                         res.status==='authorized'?'Nota autorizada.':res.status==='cancelled'?'Nota cancelada.':
-                        res.queryScheduled?'Consulta agendada, respeitando o intervalo e o limite de consultas.':'Nota continua em acompanhamento.';
+                        (res.recoveryPhase==='pending'&&res.errorOrigin==='sefaz'?getPendingFiscalAuthorityMessage(res.recoveryCode):null) ||
+                        (res.queryScheduled?'Consulta agendada, respeitando o intervalo e o limite de consultas.':'Nota continua em acompanhamento.');
                     alert(text);
                 } else if (res.status === "error" || res.status === "rejected") {
                     let msg = res.data?.autorizacao?.motivo_status || res.data?.motivo_status || res.data?.error?.message;
@@ -245,7 +255,9 @@ export default function FiscalDashboard(props: { params: { storeId: string } }) 
         window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
     };
 
-    const getStatusBadge = (status: string,phase?:string|null) => {
+    const getStatusBadge = (invoice: Invoice) => {
+        const { status, recovery_phase: phase } = invoice;
+        if (pendingAuthorityMessage(invoice)) return <span className="bg-amber-100 text-amber-800 px-2 py-1 rounded-md text-xs font-bold">Conferência necessária</span>;
         if(phase==='blocked_local')return <span className="bg-amber-100 text-amber-800 px-2 py-1 rounded-md text-xs font-bold">Corrigir dados</span>;
         if(phase==='manual_review')return <span className="bg-amber-100 text-amber-800 px-2 py-1 rounded-md text-xs font-bold">Conferência necessária</span>;
         switch (status) {
@@ -471,7 +483,7 @@ export default function FiscalDashboard(props: { params: { storeId: string } }) 
                                                     : "—"}
                                             </td>
                                             <td className="px-5 py-4">
-                                                {getStatusBadge(inv.status,inv.recovery_phase)}
+                                                {getStatusBadge(inv)}
                                                 {inv.recovery_cancel_phase&&inv.status!=='cancelled'&&(
                                                     <p className="text-[10px] text-amber-300 mt-1">{inv.recovery_cancel_phase==='rejected'?'Cancelamento rejeitado pela SEFAZ':
                                                         inv.recovery_cancel_phase==='blocked_local'?'Cancelamento: corrigir validação interna':
@@ -480,8 +492,8 @@ export default function FiscalDashboard(props: { params: { storeId: string } }) 
                                                 {inv.error_origin&&inv.status!=='authorized'&&inv.status!=='cancelled'&&(
                                                     <p className="text-[10px] text-slate-400 mt-1">Origem: {({consumer:'programa',central:'Nuvem Local',transport:'comunicação',sefaz:'SEFAZ'} as Record<string,string>)[inv.error_origin]??'em conferência'}</p>
                                                 )}
-                                                {(inv.error_message || inv.motivo_rejeicao) && (
-                                                    <p className="text-[10px] text-red-400 mt-1 max-w-[180px] truncate" title={invoiceErrorText(inv)}>
+                                                {(inv.error_message || inv.motivo_rejeicao || pendingAuthorityMessage(inv)) && (
+                                                    <p className={`text-[10px] text-red-400 mt-1 max-w-[180px] ${pendingAuthorityMessage(inv) ? "" : "truncate"}`} title={invoiceErrorText(inv)}>
                                                         {invoiceErrorText(inv)}
                                                     </p>
                                                 )}
@@ -540,7 +552,7 @@ export default function FiscalDashboard(props: { params: { storeId: string } }) 
                                                     )}
 
                                                     {/* Detalhes erro/rejeição */}
-                                                    {(inv.status === "error" || inv.status === "rejected") && (
+                                                    {(inv.status === "error" || inv.status === "rejected" || pendingAuthorityMessage(inv)) && (
                                                         <button
                                                             onClick={() => alert(`Detalhes:\n\n${invoiceErrorText(inv, true)}`)}
                                                             className="p-2 bg-orange-500/10 text-orange-400 hover:bg-orange-500/20 rounded-lg transition"

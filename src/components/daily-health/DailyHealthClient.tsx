@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, ClipboardCheck, Gauge, Handshake, History, List, Loader2, RefreshCw, ScanSearch } from 'lucide-react'
@@ -84,6 +84,7 @@ function PeriodicSnapshotView({ snapshot, cadence, onOpenProgramUsage }: { snaps
 
 export default function DailyHealthClient({ storeId, report, weeklySnapshot, monthlySnapshot, needsPin, pausedUntil }: Props) {
   const router = useRouter()
+  const accessLoggedStoreRef = useRef<number | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [refreshError, setRefreshError] = useState<string | null>(null)
   const [needsRefreshPin, setNeedsRefreshPin] = useState(false)
@@ -96,6 +97,18 @@ export default function DailyHealthClient({ storeId, report, weeklySnapshot, mon
   const [programUsageOpen, setProgramUsageOpen] = useState(false)
   const [monthlyPreview, setMonthlyPreview] = useState<PeriodicHealthSnapshot | null>(null)
   const [latestRelevantArea, setLatestRelevantArea] = useState<DailyHealthArea | null>(null)
+
+  useEffect(() => {
+    if (needsPin || accessLoggedStoreRef.current === storeId) return
+    accessLoggedStoreRef.current = storeId
+    void fetch('/api/daily-health/access', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ storeId }),
+      keepalive: true,
+    }).catch(() => undefined)
+  }, [needsPin, storeId])
 
   const refreshReport = async () => {
     setRefreshing(true)

@@ -1,5 +1,7 @@
 # Alterações pendentes para o próximo deploy
 
+- A área Fiscal informa quando a SEFAZ rejeita a nota por falta da Inscrição Estadual do destinatário. Confirmada a rejeição, a tentativa é encerrada e é possível emitir uma nova nota com os dados corrigidos.
+
 - A troca imediata com produto cadastrado pede o PIN do funcionário responsável e registra ticket, baixa e histórico juntos. Mantém estoque negativo e impede duplicar a mesma tentativa na janela aberta; produtos externos permanecem em triagem sem baixa automática.
 
 - A confirmação de entrega salva a data, libera os envelopes NFC vinculados e registra o histórico em uma única operação, evitando entrega confirmada com envelope preso após falha intermediária.
@@ -86,4 +88,6 @@
 - Clientes Sumidos permite ajustar o período da última compra, classificar por nome, cidade, data da última compra e valor comprado, filtrar por telefone e situação no SPC, consultar dados do cliente, abrir o dossiê e retirar ou restaurar pessoas da lista; o dossiê retorna à tela de origem.
 - Falhas ao atualizar o estado auxiliar da conversa no WhatsApp não bloqueiam o envio pela Evolution conectada; a falha continua registrada no log do servidor.
 
-- O guia de instalação de Torres NeoSmart orienta da identificação do mini PC à conferência da Torre e do tablet na loja, inclui a configuração de acesso remoto e registra a preparação e os testes pendentes do atualizador Windows antes da expansão. O guia abre as ferramentas de cadastro e associação em cada etapa e mostra um QR por vez para os downloads e a preparação do Android.
+- O guia de instalação de Torres NeoSmart orienta da identificação do mini PC à conferência da Torre e do tablet na loja. Detalha as contas e o acesso de suporte, o cadastro individual do atualizador, a proteção da tela e os testes pendentes antes da expansão. O guia abre as ferramentas de cadastro e associação em cada etapa e mostra um QR por vez para os downloads e a preparação do Android.
+
+- A página Pontos de Atenção registra cada abertura autorizada com a loja, o gerente e a data, permitindo consultar quais lojas e gerentes estão acessando o recurso.

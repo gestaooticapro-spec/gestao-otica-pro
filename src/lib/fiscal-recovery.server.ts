@@ -6,6 +6,7 @@ import {resolveNuvemLocalEndpoints} from './nuvem-local-endpoints';
 import {applyRecoveryResult} from './fiscal-recovery-apply';
 import {cancelGopRecovery} from './fiscal-recovery-cancellation';
 import {associateGopLegacy} from './fiscal-recovery-legacy';
+import { getFiscalAuthorityIssue, getPendingFiscalAuthorityMessage } from './fiscal-user-message';
 
 async function rpc(database:GopRecoveryRpc,name:string,args:Record<string,unknown>) {
   const {data,error}=await database.rpc(name,args);
@@ -58,10 +59,13 @@ export function pilotActionResult(attempt:GopRecoveryAttempt) {
   if(attempt.state==='blocked_local')return {success:false,invoiceId:attempt.invoiceId,status:'processing',
     error:'Validacao local: corrija os dados e retome esta tentativa. O numero foi preservado.'};
   if(attempt.state==='rejected')return {success:false,invoiceId:attempt.invoiceId,status:'rejected',
-    error:`Rejeicao confirmada pela SEFAZ (${attempt.code}).`};
+    error:getFiscalAuthorityIssue(attempt.code) || `Rejeicao confirmada pela SEFAZ (${attempt.code}).`};
   return {success:true,invoiceId:attempt.invoiceId,status:attempt.state==='authorized'?'authorized':attempt.state==='cancelled'?'cancelled':'processing',
     message:attempt.state==='authorized'?'Nota autorizada.':attempt.state==='manual_review'?
-      'Nota exige conferencia; a origem continua reservada.':'Resultado ainda nao confirmado; nota em acompanhamento.'};
+      'Nota exige conferencia; a origem continua reservada.':
+      attempt.state==='pending'&&attempt.origin==='sefaz'
+        ? getPendingFiscalAuthorityMessage(attempt.code) || 'Resultado ainda nao confirmado; nota em acompanhamento.'
+        : 'Resultado ainda nao confirmado; nota em acompanhamento.'};
 }
 
 export async function completeGopPilot(context:GopPilotContext,payload:Record<string,unknown>,snapshot:Record<string,unknown>) {
