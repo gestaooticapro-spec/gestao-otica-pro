@@ -142,7 +142,7 @@ export async function updateStoreProfile(
     }
 
     const storeId = parseInt(formData.get('id') as string, 10)
-    if (profile.role !== 'admin' && profile.store_id !== storeId) {
+    if (profile.role === 'tower_user' || profile.role === 'platform_admin' || (profile.role !== 'admin' && profile.store_id !== storeId)) {
         return { success: false, message: 'Acesso negado.' }
     }
 
@@ -290,7 +290,7 @@ export async function updateStoreSettings(storeId: number, newSettings: Partial<
         return { success: false, message: 'Perfil não encontrado.' }
     }
 
-    if (profile.role !== 'admin' && profile.store_id !== storeId) {
+    if (profile.role === 'tower_user' || profile.role === 'platform_admin' || (profile.role !== 'admin' && profile.store_id !== storeId)) {
         return { success: false, message: 'Acesso negado.' }
     }
 
@@ -525,7 +525,7 @@ export async function uploadStoreLogo(
     if (!user) return { success: false, message: 'Sem permissao.' }
 
     const profile = await getProfileByAdmin(user.id) as ProfileRow | null
-    if (!profile || (profile.role !== 'admin' && profile.store_id !== storeId)) {
+    if (!profile || profile.role === 'tower_user' || profile.role === 'platform_admin' || (profile.role !== 'admin' && profile.store_id !== storeId)) {
         return { success: false, message: 'Acesso negado.' }
     }
 

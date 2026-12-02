@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { getProfileByAdmin } from '@/lib/supabase/admin' 
 import { getStoreModulesForStore } from '@/lib/store-modules.server'
 import { isPlatformAdminProfile } from '@/lib/auth/platform-admin'
+import { isTowerEnabledForStore, TOWER_USER_ROLE } from '@/lib/auth/tower-portal'
 
 type HomeProfile = {
   role: string | null
@@ -25,6 +26,14 @@ export default async function HomePage() {
 
     if (isPlatformAdminProfile(profile)) {
       redirect('/admin/torres')
+
+    } else if (profile?.role === TOWER_USER_ROLE && profile.store_id && profile.tenant_id) {
+      const { enabled } = await isTowerEnabledForStore(profile.store_id, profile.tenant_id)
+      if (!enabled) {
+        await supabase.auth.signOut()
+        redirect('/login?error=tower_disabled')
+      }
+      redirect('/torre/painel')
 
     } else if (profile?.role === 'admin') {
       const adminStoreId = profile.store_id || 1; 

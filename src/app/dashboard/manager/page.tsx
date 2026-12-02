@@ -20,7 +20,15 @@ export default async function ManagerDashboardPage() {
 
   const profile = (await getProfileByAdmin(user.id)) as ManagerProfile | null;
 
-  if (!profile || profile.role !== 'manager' || !profile.store_id) {
+  if (!profile) {
+    return redirect('/login');
+  }
+
+  if (profile.role === 'tower_user') {
+    return redirect('/torre/painel');
+  }
+
+  if (profile.role !== 'manager' || !profile.store_id) {
     return redirect('/dashboard');
   }
 

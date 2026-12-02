@@ -141,10 +141,35 @@ export async function authorizeTowerStoreAccess(
 
   if (user) {
     const profile = (await getProfileByAdmin(user.id)) as Database['public']['Tables']['profiles']['Row'] | null
-    if (!profile?.tenant_id) return { ok: false, message: 'Perfil do usuario sem tenant.' }
-    if (profile.role !== 'admin' && profile.store_id !== storeId) {
+    const allowedUserRoles = new Set(['tower_user', 'admin', 'manager', 'store_operator', 'vendedor', 'tecnico'])
+    if (!profile?.tenant_id || !profile.role || !allowedUserRoles.has(profile.role)) {
       return { ok: false, message: 'Acesso negado para esta loja.' }
     }
+    if (profile.role === 'tower_user') {
+      if (profile.store_id !== storeId) {
+        return { ok: false, message: 'Acesso negado para esta loja.' }
+      }
+    } else if (profile.role !== 'admin' && profile.store_id !== storeId) {
+      return { ok: false, message: 'Acesso negado para esta loja.' }
+    }
+
+    const admin = createAdminClient({ noStore: true })
+    const { data: storeRow } = await admin
+      .from('stores')
+      .select('id,tenant_id,settings')
+      .eq('id', storeId)
+      .eq('tenant_id', profile.tenant_id)
+      .maybeSingle()
+
+    const settings = (storeRow as { settings?: unknown } | null)?.settings
+    const towerEnabled = Boolean(
+      settings && typeof settings === 'object' && !Array.isArray(settings)
+      && (settings as Record<string, unknown>).tower_enabled === true,
+    )
+    if (!storeRow || !towerEnabled) {
+      return { ok: false, message: 'Torre nao habilitada para esta loja.' }
+    }
+
     return {
       ok: true,
       tenantId: profile.tenant_id,

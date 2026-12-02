@@ -4,13 +4,14 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
 import { Check, ChevronDown, ChevronUp, Database, Loader2, RefreshCw, Search, UploadCloud } from 'lucide-react'
 import type { StoreCatalogOverview, StoreCatalogVersionSummary } from '@/lib/actions/global-catalog.actions'
 
-type Props = { publicCode: string }
+type Props = { publicCode?: string; endpoint?: string }
 
 function countLabel(version: StoreCatalogVersionSummary) {
   return `${version.familiesCount} famílias · ${version.offersCount} ofertas · ${version.treatmentsCount} tratamentos`
 }
 
-export default function TowerRemoteCatalogPanel({ publicCode }: Props) {
+export default function TowerRemoteCatalogPanel({ publicCode, endpoint }: Props) {
+  const targetEndpoint = endpoint || (publicCode ? `/api/tower/remote-config/${publicCode}/catalogs` : '')
   const [overview, setOverview] = useState<StoreCatalogOverview | null>(null)
   const [search, setSearch] = useState('')
   const [message, setMessage] = useState<string | null>(null)
@@ -19,10 +20,15 @@ export default function TowerRemoteCatalogPanel({ publicCode }: Props) {
   const [pending, startTransition] = useTransition()
 
   const load = useCallback(async () => {
+    if (!targetEndpoint) {
+      setMessage('Endpoint de catalogo nao informado.')
+      setLoading(false)
+      return
+    }
     setLoading(true)
     setMessage(null)
     try {
-      const response = await fetch(`/api/tower/remote-config/${publicCode}/catalogs`, { cache: 'no-store' })
+      const response = await fetch(targetEndpoint, { cache: 'no-store' })
       const result = await response.json() as { success?: boolean; message?: string; overview?: StoreCatalogOverview }
       if (!response.ok || !result.success || !result.overview) throw new Error(result.message || 'Não foi possível carregar as tabelas.')
       setOverview(result.overview)
@@ -31,7 +37,7 @@ export default function TowerRemoteCatalogPanel({ publicCode }: Props) {
     } finally {
       setLoading(false)
     }
-  }, [publicCode])
+  }, [targetEndpoint])
 
   useEffect(() => { if (isOpen) void load() }, [isOpen, load])
 
@@ -45,9 +51,13 @@ export default function TowerRemoteCatalogPanel({ publicCode }: Props) {
 
   function activate(version: StoreCatalogVersionSummary) {
     startTransition(async () => {
+      if (!targetEndpoint) {
+        setMessage('Endpoint de catalogo nao informado.')
+        return
+      }
       setMessage(null)
       try {
-        const response = await fetch(`/api/tower/remote-config/${publicCode}/catalogs`, {
+        const response = await fetch(targetEndpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ versionId: version.id }),

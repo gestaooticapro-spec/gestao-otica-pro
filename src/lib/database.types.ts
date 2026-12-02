@@ -1464,6 +1464,104 @@ export interface Database {
         Relationships: []
       }
 
+      tower_pre_attendances: {
+        Row: {
+          id: string
+          tenant_id: string
+          store_id: number
+          customer_id: number
+          created_by_user_id: string | null
+          created_by_name: string | null
+          prescription_snapshot: Json | null
+          notes: string | null
+          status: 'queued' | 'downloaded' | 'cancelled'
+          downloaded_at: string | null
+          downloaded_by_device_id: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          store_id: number
+          customer_id: number
+          created_by_user_id?: string | null
+          created_by_name?: string | null
+          prescription_snapshot?: Json | null
+          notes?: string | null
+          status?: 'queued' | 'downloaded' | 'cancelled'
+          downloaded_at?: string | null
+          downloaded_by_device_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          store_id?: number
+          customer_id?: number
+          created_by_user_id?: string | null
+          created_by_name?: string | null
+          prescription_snapshot?: Json | null
+          notes?: string | null
+          status?: 'queued' | 'downloaded' | 'cancelled'
+          downloaded_at?: string | null
+          downloaded_by_device_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+
+      tower_pre_attendances: {
+        Row: {
+          id: string
+          tenant_id: string
+          store_id: number
+          customer_id: number
+          created_by_user_id: string | null
+          created_by_name: string | null
+          prescription_snapshot: Json | null
+          notes: string | null
+          status: 'queued' | 'downloaded' | 'cancelled'
+          downloaded_at: string | null
+          downloaded_by_device_id: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tenant_id: string
+          store_id: number
+          customer_id: number
+          created_by_user_id?: string | null
+          created_by_name?: string | null
+          prescription_snapshot?: Json | null
+          notes?: string | null
+          status?: 'queued' | 'downloaded' | 'cancelled'
+          downloaded_at?: string | null
+          downloaded_by_device_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tenant_id?: string
+          store_id?: number
+          customer_id?: number
+          created_by_user_id?: string | null
+          created_by_name?: string | null
+          prescription_snapshot?: Json | null
+          notes?: string | null
+          status?: 'queued' | 'downloaded' | 'cancelled'
+          downloaded_at?: string | null
+          downloaded_by_device_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+
       optical_evaluations: {
         Row: {
           id: number
@@ -2812,6 +2910,15 @@ export interface Database {
           p_authorizer_employee_id: number | null
         }
         Returns: undefined
+      }
+      ack_tower_pre_attendance: {
+        Args: {
+          p_device_id: string
+          p_session_id: string
+          p_local_customer_id: string
+          p_expected_updated_at?: string | null
+        }
+        Returns: string
       }
     }
     Enums: {

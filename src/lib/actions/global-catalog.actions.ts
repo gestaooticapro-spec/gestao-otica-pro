@@ -5,6 +5,7 @@ import { createAdminClient, getProfileByAdmin } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { authorizeTowerStoreAccess } from '@/lib/server/tower-device-web-session'
 import { authorizeTowerRemoteConfigSession } from '@/lib/server/tower-remote-config-session'
+import { authorizeTowerPortalSession } from '@/lib/auth/tower-portal'
 
 export type StoreCatalogVersionSummary = {
   id: string
@@ -370,6 +371,14 @@ export async function getGlobalCatalogOverviewForTowerRemote(publicCode: string)
   return getStoreGlobalCatalogOverviewWithAdmin(session.storeId, supabaseAdmin)
 }
 
+/** Leitura para o Portal da Torre autenticado por sessao de usuario da loja. */
+export async function getGlobalCatalogOverviewForTowerPortal(storeId: number): Promise<StoreCatalogOverview> {
+  const session = await authorizeTowerPortalSession(storeId)
+  if (!session.ok) throw new Error(session.message)
+  const { supabaseAdmin } = await getTowerRemoteManageContext(session.storeId)
+  return getStoreGlobalCatalogOverviewWithAdmin(session.storeId, supabaseAdmin)
+}
+
 async function activateGlobalCatalogForStoreWithContext(
   storeId: number,
   versionId: string,
@@ -639,6 +648,16 @@ export async function activateGlobalCatalogForTowerRemote(
 ): Promise<GlobalCatalogActionResult> {
   const session = await authorizeTowerRemoteConfigSession(publicCode)
   if (!session) return { success: false, message: 'Sessao comercial expirada.' }
+  return activateGlobalCatalogForStoreWithContext(session.storeId, versionId, () => getTowerRemoteManageContext(session.storeId))
+}
+
+/** Uso exclusivo pelo Portal da Torre autenticado por sessao de usuario. */
+export async function activateGlobalCatalogForTowerPortal(
+  storeId: number,
+  versionId: string,
+): Promise<GlobalCatalogActionResult> {
+  const session = await authorizeTowerPortalSession(storeId)
+  if (!session.ok) return { success: false, message: session.message }
   return activateGlobalCatalogForStoreWithContext(session.storeId, versionId, () => getTowerRemoteManageContext(session.storeId))
 }
 

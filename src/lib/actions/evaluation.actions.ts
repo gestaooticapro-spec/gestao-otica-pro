@@ -315,7 +315,7 @@ async function getAuthorizedContext(storeId: number) {
     return { ok: false as const, message: 'Perfil do usuario sem tenant.' }
   }
 
-  if (profile.role !== 'admin' && profile.store_id !== storeId) {
+  if (profile.role === 'tower_user' || profile.role === 'platform_admin' || (profile.role !== 'admin' && profile.store_id !== storeId)) {
     return { ok: false as const, message: 'Acesso negado para esta loja.' }
   }
 

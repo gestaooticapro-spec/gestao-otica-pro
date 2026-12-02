@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { isPlatformAdminProfile } from '@/lib/auth/platform-admin'
+import { isTowerEnabledForStore, TOWER_USER_ROLE } from '@/lib/auth/tower-portal'
 
 export type LoginRouteResult = {
   success: boolean
@@ -49,6 +50,25 @@ export async function resolveLoginRoute(): Promise<LoginRouteResult> {
         route: '/login?error=invalid_platform_admin_scope',
         message: 'Administrador de plataforma vinculado indevidamente a uma loja.',
       }
+    }
+
+    if (profile.role === TOWER_USER_ROLE) {
+      if (!profile.store_id || !profile.tenant_id) {
+        return {
+          success: false,
+          route: '/login?error=invalid_tower_store',
+          message: 'Usuário da Torre sem loja vinculada.',
+        }
+      }
+      const { enabled } = await isTowerEnabledForStore(profile.store_id, profile.tenant_id)
+      if (!enabled) {
+        return {
+          success: false,
+          route: '/login?error=tower_disabled',
+          message: 'A Torre Neosmart não está habilitada para esta loja.',
+        }
+      }
+      return { success: true, route: '/torre/painel' }
     }
 
     if (profile.role === 'admin') {

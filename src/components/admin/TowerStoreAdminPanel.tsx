@@ -3,11 +3,14 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { QRCodeSVG } from 'qrcode.react'
-import { Check, Copy, KeyRound, Loader2, Mail, MessageCircle, RefreshCw, Save, ShieldCheck } from 'lucide-react'
+import { Check, Copy, KeyRound, Loader2, Mail, MessageCircle, RefreshCw, Save, ShieldCheck, Trash2, UserPlus } from 'lucide-react'
 import {
   grantTowerStoreFullAccess,
+  inviteTowerPortalUser,
   issueTowerAdminPinRecovery,
   reissueTowerActivation,
+  resendTowerPortalInvite,
+  revokeTowerPortalUser,
   updateTowerStoreDetails,
   type TowerActivationCredential,
   type TowerPinRecoveryCredential,
@@ -30,6 +33,8 @@ export default function TowerStoreAdminPanel({ initialData }: Props) {
   const [reissuing, startReissuing] = useTransition()
   const [recoveringPin, startRecoveringPin] = useTransition()
   const [grantingFullAccess, startGrantingFullAccess] = useTransition()
+  const [invitingPortalUser, startInvitingPortalUser] = useTransition()
+  const [managingPortalUserId, setManagingPortalUserId] = useState<string | null>(null)
 
   const copy = async (key: string, value: string) => {
     await navigator.clipboard.writeText(value)
@@ -97,6 +102,39 @@ export default function TowerStoreAdminPanel({ initialData }: Props) {
     })
   }
 
+  const invitePortalUser = (formData: FormData) => {
+    startInvitingPortalUser(async () => {
+      const result = await inviteTowerPortalUser({
+        storeId: initialData.store.id,
+        fullName: String(formData.get('portalFullName') || ''),
+        email: String(formData.get('portalEmail') || ''),
+      })
+      setMessage(result.message)
+      if (result.success) router.refresh()
+    })
+  }
+
+  const resendPortalUser = async (userId: string) => {
+    setManagingPortalUserId(userId)
+    try {
+      const result = await resendTowerPortalInvite({ storeId: initialData.store.id, userId })
+      setMessage(result.message)
+    } finally {
+      setManagingPortalUserId(null)
+    }
+  }
+
+  const revokePortalUser = async (userId: string) => {
+    setManagingPortalUserId(userId)
+    try {
+      const result = await revokeTowerPortalUser({ storeId: initialData.store.id, userId })
+      setMessage(result.message)
+      if (result.success) router.refresh()
+    } finally {
+      setManagingPortalUserId(null)
+    }
+  }
+
   return <div className="space-y-7">
     {message && <div className="rounded-xl border border-amber-300/20 bg-amber-300/10 px-4 py-3 text-sm font-bold text-amber-100">{message}</div>}
 
@@ -129,6 +167,64 @@ export default function TowerStoreAdminPanel({ initialData }: Props) {
         <div className="sm:col-span-2"><button disabled={grantingFullAccess} className="h-11 rounded-xl bg-emerald-300 px-4 text-sm font-black text-emerald-950 hover:bg-emerald-200 disabled:opacity-50">{grantingFullAccess ? <Loader2 className="h-5 w-5 animate-spin" /> : <><Mail className="mr-2 inline h-4 w-4" />Liberar Gestao Otica e enviar convite</>}</button></div>
       </form>}
       {initialData.fullAccess && <p className="mt-6 flex items-center gap-2 text-xs font-bold text-emerald-100/75"><KeyRound className="h-4 w-4" />O responsavel define a propria senha pelo convite; ela nao e exibida nem armazenada aqui.</p>}
+    </section>
+
+    <section className="rounded-3xl border border-sky-300/20 bg-sky-300/[.05] p-6 sm:p-8">
+      <div className="flex flex-wrap items-start justify-between gap-5">
+        <div>
+          <p className="text-xs font-black uppercase tracking-[.16em] text-sky-200">Portal Web da Torre</p>
+          <h2 className="mt-2 text-xl font-black text-white">Liberar Portal da Torre</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-sky-100/75">
+            Convida operadores ou gerentes da otica para acessar apenas o portal <code>/torre/painel</code> (atendimentos, medidas e pre-atendimentos para a Torre), sem expor os modulos do ERP.
+          </p>
+        </div>
+        <span className="rounded-full border border-sky-300/25 bg-slate-950/50 px-3 py-1 text-xs font-black text-sky-200">
+          {initialData.portalUsers.length} usuario(s)
+        </span>
+      </div>
+
+      <form action={invitePortalUser} className="mt-6 grid gap-4 sm:grid-cols-2">
+        <label className="text-xs font-bold uppercase tracking-[.12em] text-sky-100">
+          Nome do operador / responsavel
+          <input name="portalFullName" required minLength={2} autoComplete="name" className="mt-2 h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3 text-sm font-semibold text-white" />
+        </label>
+        <label className="text-xs font-bold uppercase tracking-[.12em] text-sky-100">
+          E-mail de acesso ao portal
+          <input name="portalEmail" type="email" required autoComplete="email" className="mt-2 h-11 w-full rounded-xl border border-white/10 bg-slate-950 px-3 text-sm font-semibold text-white" />
+        </label>
+        <div className="sm:col-span-2">
+          <button disabled={invitingPortalUser} className="inline-flex h-11 items-center gap-2 rounded-xl bg-sky-300 px-4 text-sm font-black text-slate-950 hover:bg-sky-200 disabled:opacity-50">
+            {invitingPortalUser ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
+            Convidar usuario do Portal da Torre
+          </button>
+        </div>
+      </form>
+
+      {initialData.portalUsers.length > 0 && (
+        <div className="mt-6 space-y-2.5">
+          {initialData.portalUsers.map((portalUser) => {
+            const busy = managingPortalUserId === portalUser.id
+            return (
+              <div key={portalUser.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-slate-950/50 px-4 py-3 text-sm">
+                <div>
+                  <p className="font-bold text-white">{portalUser.fullName}</p>
+                  <p className="text-xs text-slate-400">{portalUser.email} · {portalUser.status === 'active' ? 'Ativo' : 'Convite pendente'}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" disabled={busy} onClick={() => void resendPortalUser(portalUser.id)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs font-bold text-sky-200 hover:bg-white/5 disabled:opacity-50">
+                    {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
+                    {portalUser.status === 'active' ? 'Enviar redefinicao' : 'Reenviar convite'}
+                  </button>
+                  <button type="button" disabled={busy} onClick={() => void revokePortalUser(portalUser.id)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-400/25 px-3 text-xs font-bold text-rose-200 hover:bg-rose-500/10 disabled:opacity-50">
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Revogar
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </section>
 
     <section className="rounded-3xl border border-cyan-300/15 bg-cyan-300/[.05] p-6 sm:p-8"><div className="flex flex-wrap items-start justify-between gap-5"><div><p className="text-xs font-black uppercase tracking-[.16em] text-cyan-200">Recuperacao da instalacao</p><h2 className="mt-2 text-xl font-black text-white">Reemitir QR, codigo e PIN</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-cyan-100/70">Use quando a Torre for formatada, substituida ou as credenciais de instalacao forem perdidas. A nova emissao revoga ativacoes pendentes anteriores e gera um novo PIN provisório.</p></div><form action={reissue} className="flex flex-wrap items-end gap-3"><label className="text-xs font-bold text-cyan-100">Validade<select name="validForHours" defaultValue="168" className="ml-2 rounded-lg border border-white/10 bg-slate-950 px-2 py-2 text-sm text-white"><option value="24">24 h</option><option value="168">7 dias</option><option value="720">30 dias</option></select></label><button disabled={reissuing} className="h-10 rounded-xl bg-cyan-300 px-4 text-xs font-black text-slate-950 hover:bg-cyan-200 disabled:opacity-50">{reissuing ? <Loader2 className="h-4 w-4 animate-spin" /> : <><RefreshCw className="mr-2 inline h-4 w-4" />Reemitir</>}</button></form></div></section>

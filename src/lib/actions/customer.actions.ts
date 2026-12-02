@@ -180,7 +180,7 @@ export async function getCustomerWhatsAppMessagePreferences(
   if (!user) throw new Error('Usuário não autenticado.')
 
   const profile = await getProfileByAdmin(user.id) as any
-  if (!profile?.store_id || Number(profile.store_id) !== Number(storeId)) throw new Error('Sem permissão para esta loja.')
+  if (!profile?.store_id || profile.role === 'tower_user' || profile.role === 'platform_admin' || Number(profile.store_id) !== Number(storeId)) throw new Error('Sem permissão para esta loja.')
 
   const supabaseAdmin = createAdminClient()
   const [{ data: store, error: storeError }, { data: channels, error: channelError }, customerResult] = await Promise.all([
@@ -312,8 +312,8 @@ export async function saveCustomerDetails(
   // 2. Obter Perfil
   const profile = await getProfileByAdmin(user.id) as any
 
-  if (!profile?.tenant_id || !profile?.store_id) {
-    return { success: false, message: 'Perfil do usuário incompleto (sem loja/tenant).' }
+  if (!profile?.tenant_id || !profile?.store_id || profile.role === 'tower_user' || profile.role === 'platform_admin') {
+    return { success: false, message: 'Perfil do usuário incompleto ou sem permissão para o ERP.' }
   }
 
   const { tenant_id, store_id } = profile
@@ -541,6 +541,10 @@ export async function createQuickCustomer(formData: FormData): Promise<CustomerA
   }
 
   const { store_id, full_name, fone_movel } = validated.data
+
+  if (!profile?.tenant_id || profile.role === 'tower_user' || profile.role === 'platform_admin' || (profile.role !== 'admin' && Number(profile.store_id) !== store_id)) {
+    return { success: false, message: 'Sem permissão para cadastrar cliente nesta loja.' }
+  }
 
   try {
     const { data: existe } = await (supabaseAdmin.from('customers') as any)

@@ -48,6 +48,14 @@ export type TowerDirectoryData = {
   stores: TowerStoreSummary[]
 }
 
+export type TowerPortalUserSummary = {
+  id: string
+  fullName: string
+  email: string
+  status: 'pending' | 'active'
+  createdAt: string
+}
+
 export type TowerStoreAdminData = {
   store: TowerStoreSummary & {
     address: string | null
@@ -55,6 +63,7 @@ export type TowerStoreAdminData = {
   }
   activations: TowerActivationSummary[]
   fullAccess: TowerStoreFullAccessSummary | null
+  portalUsers: TowerPortalUserSummary[]
 }
 
 export type TowerStoreFullAccessSummary = {
@@ -397,7 +406,7 @@ export async function getTowerStoreAdminData(storeId: number): Promise<TowerStor
   const store = rawStore as TowerStoreRow | null
   if (!store || store.settings?.tower_enabled !== true) return null
 
-  const [{ data: tenantRow, error: tenantError }, { data: activationRows, error: activationError }, { data: fullAccessRow, error: fullAccessError }] = await Promise.all([
+  const [{ data: tenantRow, error: tenantError }, { data: activationRows, error: activationError }, { data: fullAccessRow, error: fullAccessError }, { data: portalProfileRows }] = await Promise.all([
     admin.from('tenants').select('id,name').eq('id', store.tenant_id).maybeSingle(),
     admin.from('tower_device_activations')
       .select('id,tenant_id,store_id,status,expires_at,created_at,consumed_at,revoked_at')
@@ -408,11 +417,36 @@ export async function getTowerStoreAdminData(storeId: number): Promise<TowerStor
       .select('store_id,admin_user_id,admin_name,admin_email,status,granted_by,granted_at,invitation_sent_at,updated_at')
       .eq('store_id', store.id)
       .maybeSingle(),
+    (admin.from('profiles') as any)
+      .select('id,full_name,created_at')
+      .eq('store_id', store.id)
+      .eq('tenant_id', store.tenant_id)
+      .eq('role', 'tower_user')
+      .order('created_at', { ascending: false }),
   ])
 
   if (tenantError || activationError) throw new Error('Não foi possível carregar o histórico da Torre.')
 
   if (fullAccessError) throw new Error('Aplique a migracao de liberacao da Gestao Otica antes de abrir esta pagina.')
+
+  const portalUsers = await Promise.all(
+    ((portalProfileRows || []) as Array<{ id: string; full_name?: string | null; created_at: string }>).map(async (row) => {
+      const { data: userLookup } = await admin.auth.admin.getUserById(row.id)
+      const authUser = userLookup?.user
+      const metadataName = typeof authUser?.user_metadata?.full_name === 'string'
+        ? authUser.user_metadata.full_name.trim()
+        : ''
+      const email = authUser?.email || 'sem-email'
+      const confirmed = Boolean(authUser?.email_confirmed_at || authUser?.last_sign_in_at)
+      return {
+        id: row.id,
+        fullName: row.full_name?.trim() || metadataName || email,
+        email,
+        status: confirmed ? 'active' as const : 'pending' as const,
+        createdAt: row.created_at,
+      }
+    }),
+  )
 
   const tenant = tenantRow as TenantRow | null
   const tenantNames = new Map([[store.tenant_id, tenant?.name || 'Rede não encontrada']])
@@ -442,6 +476,7 @@ export async function getTowerStoreAdminData(storeId: number): Promise<TowerStor
       grantedAt: (fullAccessRow as TowerStoreFullAccessRow).granted_at,
       invitationSentAt: (fullAccessRow as TowerStoreFullAccessRow).invitation_sent_at,
     } : null,
+    portalUsers,
   }
 }
 
@@ -794,8 +829,58 @@ export async function grantTowerStoreFullAccess(
   })
 
   if (invitationError || !invitation.user) {
-    await admin.from('tower_store_full_access').delete().eq('store_id', store.id).eq('status', 'pending')
     const reason = actionError(invitationError, 'Nao foi possivel enviar o convite.')
+    if (/already|registered|exists/i.test(reason)) {
+      const { data: storePortalProfiles } = await (admin.from('profiles') as any)
+        .select('id')
+        .eq('store_id', store.id)
+        .eq('tenant_id', store.tenant_id)
+        .eq('role', 'tower_user')
+
+      for (const row of (storePortalProfiles || []) as Array<{ id: string }>) {
+        const { data: lookup } = await admin.auth.admin.getUserById(row.id)
+        if (lookup?.user?.email?.toLowerCase() === parsed.data.adminEmail) {
+          const { error: promoteError } = await admin
+            .from('profiles')
+            .update(asDbWrite({
+              role: 'admin',
+              full_name: parsed.data.adminName,
+            }))
+            .eq('id', row.id)
+            .eq('store_id', store.id)
+            .eq('tenant_id', store.tenant_id)
+            .eq('role', 'tower_user')
+
+          if (promoteError) {
+            await admin.from('tower_store_full_access').delete().eq('store_id', store.id).eq('status', 'pending')
+            return { success: false, message: actionError(promoteError, 'Nao foi possivel promover o acesso da loja.') }
+          }
+
+          const { error: promotionActivationError } = await admin
+            .from('tower_store_full_access')
+            .update(asDbWrite({
+              admin_user_id: row.id,
+              status: 'active',
+              invitation_sent_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            }))
+            .eq('store_id', store.id)
+
+          if (promotionActivationError) {
+            return { success: false, message: actionError(promotionActivationError, 'Perfil promovido, mas nao foi possivel registrar a liberacao.') }
+          }
+
+          revalidatePath('/admin/torres')
+          revalidatePath(`/admin/torres/${store.id}`)
+          return {
+            success: true,
+            message: `Usuario ${parsed.data.adminEmail} promovido do Portal da Torre para Gestao Otica completa.`,
+          }
+        }
+      }
+    }
+
+    await admin.from('tower_store_full_access').delete().eq('store_id', store.id).eq('status', 'pending')
     return {
       success: false,
       message: /already|registered|exists/i.test(reason)
@@ -837,4 +922,143 @@ export async function grantTowerStoreFullAccess(
   revalidatePath('/admin/torres')
   revalidatePath(`/admin/torres/${store.id}`)
   return { success: true, message: `Gestao Otica liberada. O convite para ${parsed.data.adminEmail} foi enviado.` }
+}
+
+const inviteTowerPortalUserSchema = z.object({
+  storeId: z.number().int().positive(),
+  fullName: z.string().trim().min(2, 'Informe o nome do responsavel.').max(120),
+  email: z.string().trim().email('Informe um e-mail valido.').max(254).transform((value) => value.toLowerCase()),
+})
+
+const manageTowerPortalUserSchema = z.object({
+  storeId: z.number().int().positive(),
+  userId: z.string().uuid(),
+})
+
+export async function inviteTowerPortalUser(
+  input: z.input<typeof inviteTowerPortalUserSchema>,
+): Promise<TowerAdminActionResult> {
+  await requirePlatformAdmin()
+  const parsed = inviteTowerPortalUserSchema.safeParse(input)
+  if (!parsed.success) return { success: false, message: parsed.error.issues[0]?.message || 'Revise os dados do usuario.' }
+
+  const admin = createAdminClient()
+  const { data: rawStore, error: storeError } = await admin
+    .from('stores')
+    .select('id,tenant_id,settings')
+    .eq('id', parsed.data.storeId)
+    .maybeSingle()
+
+  const store = rawStore as { id: number; tenant_id: string; settings: { tower_enabled?: unknown } | null } | null
+  if (storeError) return { success: false, message: actionError(storeError, 'Nao foi possivel carregar a loja.') }
+  if (!store?.settings?.tower_enabled) return { success: false, message: 'Loja com Torre nao encontrada.' }
+
+  const { data: invitation, error: invitationError } = await admin.auth.admin.inviteUserByEmail(parsed.data.email, {
+    data: { full_name: parsed.data.fullName },
+  })
+
+  if (invitationError || !invitation.user) {
+    const reason = actionError(invitationError, 'Nao foi possivel enviar o convite do Portal.')
+    return {
+      success: false,
+      message: /already|registered|exists/i.test(reason)
+        ? 'Este e-mail ja possui uma conta. Use outro e-mail ou reenvie o acesso pela lista de usuarios do Portal.'
+        : reason,
+    }
+  }
+
+  const { error: profileError } = await admin
+    .from('profiles')
+    .upsert(asDbWrite({
+      id: invitation.user.id,
+      role: 'tower_user',
+      tenant_id: store.tenant_id,
+      store_id: store.id,
+      full_name: parsed.data.fullName,
+    }), { onConflict: 'id' })
+
+  if (profileError) {
+    await admin.auth.admin.deleteUser(invitation.user.id)
+    return { success: false, message: actionError(profileError, 'Nao foi possivel criar o perfil do Portal da Torre.') }
+  }
+
+  revalidatePath(`/admin/torres/${store.id}`)
+  return { success: true, message: `Convite do Portal da Torre enviado para ${parsed.data.email}.` }
+}
+
+export async function resendTowerPortalInvite(
+  input: z.input<typeof manageTowerPortalUserSchema>,
+): Promise<TowerAdminActionResult> {
+  await requirePlatformAdmin()
+  const parsed = manageTowerPortalUserSchema.safeParse(input)
+  if (!parsed.success) return { success: false, message: 'Parametros invalidos.' }
+
+  const admin = createAdminClient()
+  const { data: profileRow, error: profileError } = await (admin.from('profiles') as any)
+    .select('id,full_name')
+    .eq('id', parsed.data.userId)
+    .eq('store_id', parsed.data.storeId)
+    .eq('role', 'tower_user')
+    .maybeSingle()
+
+  if (profileError || !profileRow) {
+    return { success: false, message: 'Usuario do Portal da Torre nao encontrado nesta loja.' }
+  }
+
+  const { data: userLookup, error: lookupError } = await admin.auth.admin.getUserById(parsed.data.userId)
+  const email = userLookup?.user?.email
+  if (lookupError || !email) {
+    return { success: false, message: 'E-mail do usuario nao localizado no Auth.' }
+  }
+
+  if (!userLookup.user.email_confirmed_at) {
+    const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
+      data: { full_name: profileRow.full_name || undefined },
+    })
+    if (inviteError) return { success: false, message: actionError(inviteError, 'Nao foi possivel reenviar o convite.') }
+    return { success: true, message: `Convite reenviado para ${email}.` }
+  }
+
+  const { error: resetError } = await admin.auth.resetPasswordForEmail(email)
+  if (resetError) return { success: false, message: actionError(resetError, 'Nao foi possivel enviar o link de redefinicao.') }
+  return { success: true, message: `Link de redefinicao de senha enviado para ${email}.` }
+}
+
+export async function revokeTowerPortalUser(
+  input: z.input<typeof manageTowerPortalUserSchema>,
+): Promise<TowerAdminActionResult> {
+  await requirePlatformAdmin()
+  const parsed = manageTowerPortalUserSchema.safeParse(input)
+  if (!parsed.success) return { success: false, message: 'Parametros invalidos.' }
+
+  const admin = createAdminClient()
+  const { data: profileRow, error: profileError } = await (admin.from('profiles') as any)
+    .select('id')
+    .eq('id', parsed.data.userId)
+    .eq('store_id', parsed.data.storeId)
+    .eq('role', 'tower_user')
+    .maybeSingle()
+
+  if (profileError || !profileRow) {
+    return { success: false, message: 'Usuario do Portal da Torre nao encontrado nesta loja.' }
+  }
+
+  const { error: deleteProfileError } = await admin
+    .from('profiles')
+    .delete()
+    .eq('id', parsed.data.userId)
+    .eq('store_id', parsed.data.storeId)
+    .eq('role', 'tower_user')
+
+  if (deleteProfileError) {
+    return { success: false, message: actionError(deleteProfileError, 'Nao foi possivel revogar o perfil.') }
+  }
+
+  const { error: deleteUserError } = await admin.auth.admin.deleteUser(parsed.data.userId)
+  if (deleteUserError) {
+    return { success: false, message: actionError(deleteUserError, 'Perfil revogado, mas nao foi possivel remover o usuario no Auth.') }
+  }
+
+  revalidatePath(`/admin/torres/${parsed.data.storeId}`)
+  return { success: true, message: 'Acesso ao Portal da Torre revogado.' }
 }

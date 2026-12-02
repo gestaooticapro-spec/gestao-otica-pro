@@ -311,6 +311,22 @@ export async function POST(request: NextRequest) {
       }, { status: 409 })
     }
     acknowledgedEventIds.push(event.eventId)
+    if (event.eventType === 'tower_session.upsert') {
+      try {
+        await (admin.from('tower_pre_attendances') as any)
+          .update({
+            status: 'downloaded',
+            downloaded_at: new Date().toISOString(),
+            downloaded_by_device_id: authentication.device.id,
+          })
+          .eq('id', event.entityId)
+          .eq('tenant_id', authentication.device.tenantId)
+          .eq('store_id', authentication.device.storeId)
+          .eq('status', 'queued')
+      } catch {
+        // Contingencia best-effort: nao deve interromper o sync caso a tabela ainda nao exista.
+      }
+    }
     if (event.eventType === 'tower_customer.upsert'
         && Number.isSafeInteger(remoteEntityId) && Number(remoteEntityId) > 0) {
       eventResults.push({

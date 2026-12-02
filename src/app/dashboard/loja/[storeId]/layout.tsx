@@ -57,6 +57,15 @@ export default async function StoreLayout(
   }
 
   const { store_id, role } = profile;
+
+  if (role === 'tower_user') {
+    return redirect('/torre/painel');
+  }
+
+  if (role === 'platform_admin') {
+    return redirect('/admin/torres');
+  }
+
   const userRole = role as Role;
 
   const isAuthorized = userRole === 'admin' || store_id === storeIdParam;

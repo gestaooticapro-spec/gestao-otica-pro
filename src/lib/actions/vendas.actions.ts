@@ -348,6 +348,8 @@ export async function saveServiceOrder(
 
   const canAccessStore =
     Boolean(authorizedStore)
+    && profileRow.role !== 'tower_user'
+    && profileRow.role !== 'platform_admin'
     && (profileRow.role === 'admin' || Number(profileRow.store_id) === osData.store_id)
 
   if (!canAccessStore) {
@@ -1114,6 +1116,7 @@ export async function searchCustomersByName(
   if (!user) return { success: false, message: 'Sessão inválida.' }
   const profile = await getProfileByAdmin(user.id) as any
   if (!Number.isSafeInteger(storeId) || storeId <= 0 || !profile?.tenant_id ||
+      profile.role === 'tower_user' || profile.role === 'platform_admin' ||
       (profile.role !== 'admin' && Number(profile.store_id) !== storeId)) {
     return { success: false, message: 'Sem acesso a esta loja.' }
   }
@@ -1193,6 +1196,7 @@ export async function createNewVenda(
   }
 
   if (!Number.isSafeInteger(storeId) || storeId <= 0 || !Number.isSafeInteger(customerId) || customerId <= 0 ||
+      profile.role === 'tower_user' || profile.role === 'platform_admin' ||
       (profile.role !== 'admin' && Number(profile.store_id) !== storeId)) {
     return { success: false, message: 'Sem acesso à loja informada.' }
   }
@@ -1431,7 +1435,7 @@ export async function addVendaItem(
   if (!user) return { success: false, message: 'Usuário não autenticado.' }
 
   const profile = await getProfileByAdmin(user.id)
-  if (!(profile as any)?.tenant_id) return { success: false, message: 'Perfil não encontrado.' }
+  if (!(profile as any)?.tenant_id || (profile as any)?.role === 'tower_user' || (profile as any)?.role === 'platform_admin') return { success: false, message: 'Perfil não encontrado ou sem acesso.' }
 
   const nullIfEmpty = (val: unknown) => (val === '' ? null : val)
 
@@ -1868,7 +1872,7 @@ export async function addPagamento(
   if (!user) return { success: false, message: 'Usuário não autenticado.' }
 
   const profile = await getProfileByAdmin(user.id)
-  if (!profile) return { success: false, message: 'Perfil não encontrado.' }
+  if (!profile || (profile as any).role === 'tower_user' || (profile as any).role === 'platform_admin') return { success: false, message: 'Perfil não encontrado ou sem acesso.' }
 
   const { tenant_id, store_id } = profile
 
@@ -2064,7 +2068,7 @@ export async function deletePagamento(
 
   const profile = await getProfileByAdmin(user.id) as any
   if (!profile?.tenant_id) return { success: false, message: 'Perfil sem empresa vinculada.' }
-  if (profile.role !== 'admin' && Number(profile.store_id) !== storeId) {
+  if (profile.role === 'tower_user' || profile.role === 'platform_admin' || (profile.role !== 'admin' && Number(profile.store_id) !== storeId)) {
     return { success: false, message: 'Usuario sem acesso a esta loja.' }
   }
 
@@ -2331,7 +2335,7 @@ export async function updateVendaStatus(
   } | null
 
   try {
-    if (!user || !profile?.tenant_id || (profile.role !== 'admin' && profile.store_id !== storeId)) {
+    if (!user || !profile?.tenant_id || profile.role === 'tower_user' || profile.role === 'platform_admin' || (profile.role !== 'admin' && profile.store_id !== storeId)) {
       return { success: false, message: 'Sem acesso a esta loja.', timestamp: Date.now() }
     }
     const { data: statusStore } = await supabaseAdmin.from('stores')
@@ -2812,7 +2816,7 @@ export async function saveFinanciamentoLoja(...args: any[]) {
 
   // --- TRAVA DE SEGURANÃ‡A ---
   // Se não for Admin, só pode mexer se a loja do usuário for igual Ã  da venda
-  if (profile.role !== 'admin' && profile.store_id !== vendaReal.store_id) {
+  if (profile.role === 'tower_user' || profile.role === 'platform_admin' || (profile.role !== 'admin' && profile.store_id !== vendaReal.store_id)) {
     return { success: false, message: 'Acesso Negado: Loja inválida.' };
   }
 
@@ -3426,7 +3430,7 @@ export async function receberParcela(prevState: any, formData: FormData) {
   if (!(await isStoreModuleEnabledForStore(data.store_id, 'installments'))) {
     return { success: false, message: 'Modulo de parcelamento desativado para esta loja.' }
   }
-  if (profile.role !== 'admin' && Number(profile.store_id) !== data.store_id) {
+  if (profile.role === 'tower_user' || profile.role === 'platform_admin' || (profile.role !== 'admin' && Number(profile.store_id) !== data.store_id)) {
     return { success: false, message: 'Acesso negado para esta loja.' }
   }
 
@@ -3483,7 +3487,7 @@ async function receberParcelaLegacy(prevState: any, formData: FormData) {
   if (!user) return { success: false, message: 'Usuário não autenticado.' }
 
   const profile = await getProfileByAdmin(user.id)
-  if (!profile) return { success: false, message: 'Perfil não encontrado.' }
+  if (!profile || (profile as any).role === 'tower_user' || (profile as any).role === 'platform_admin') return { success: false, message: 'Perfil não encontrado ou sem acesso.' }
 
   // --- 3. A ÚNICA ALTERAÇÃO LÓGICA ESTÁ AQUI ---
   // Usamos a função segura em vez do replace direto
@@ -3806,7 +3810,7 @@ export async function renegociarFinanciamentoLoja(input: unknown) {
   if (!(await isStoreModuleEnabledForStore(data.store_id, 'installments'))) {
     return { success: false, message: 'Módulo de parcelamento desativado para esta loja.' }
   }
-  if (profile.role !== 'admin' && profile.store_id !== data.store_id) {
+  if (profile.role === 'tower_user' || profile.role === 'platform_admin' || (profile.role !== 'admin' && profile.store_id !== data.store_id)) {
     return { success: false, message: 'Acesso negado: loja inválida.' }
   }
 
@@ -3863,7 +3867,7 @@ export async function deleteFinanciamentoLoja(vendaId: number, storeId: number) 
     return { success: false, message: 'Modulo de parcelamento desativado para esta loja.' };
   }
 
-  if (profile.role !== 'admin' && profile.store_id !== storeId) {
+  if (profile.role === 'tower_user' || profile.role === 'platform_admin' || (profile.role !== 'admin' && profile.store_id !== storeId)) {
     return { success: false, message: 'Acesso Negado: Loja inválida.' };
   }
 
@@ -4035,7 +4039,7 @@ export async function descartarVendaExpressPixCancelado(input: {
   if (!profile?.tenant_id || !Number.isSafeInteger(storeId) || !Number.isSafeInteger(vendaId) || !Number.isSafeInteger(chargeId)) {
     return { success: false, message: 'Dados da venda expressa invalidos.' }
   }
-  if (profile.role !== 'admin' && Number(profile.store_id) !== storeId) {
+  if (profile.role === 'tower_user' || profile.role === 'platform_admin' || (profile.role !== 'admin' && Number(profile.store_id) !== storeId)) {
     return { success: false, message: 'Sem permissao para esta loja.' }
   }
 
@@ -4320,6 +4324,8 @@ export async function autenticarFuncionarioPorPin(
 
     const canAccessStore =
       Boolean(store)
+      && profile.role !== 'tower_user'
+      && profile.role !== 'platform_admin'
       && (profile.role === 'admin' || Number(profile.store_id) === storeId)
 
     if (!canAccessStore) {

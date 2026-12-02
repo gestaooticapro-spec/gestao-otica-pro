@@ -7,7 +7,8 @@ import type { TowerRemoteConfig } from '@/lib/tower/remote-config'
 
 type Props = {
   storeId: number
-  publicCode: string
+  publicCode?: string
+  endpoint?: string
   initialConfig: TowerRemoteConfig
   compact?: boolean
 }
@@ -30,11 +31,12 @@ const informationOptions: Array<[keyof TowerRemoteConfig['information'], string]
   ['comparativoCampos', 'Comparativo de Campos'],
 ]
 
-export default function TowerRemoteConfigPanel({ storeId, publicCode, initialConfig, compact = false }: Props) {
+export default function TowerRemoteConfigPanel({ storeId, publicCode, endpoint, initialConfig, compact = false }: Props) {
   const [config, setConfig] = useState(initialConfig)
   const [message, setMessage] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [pending, startTransition] = useTransition()
+  const targetEndpoint = endpoint || (publicCode ? `/api/tower/remote-config/${publicCode}/configuration` : '')
 
   function setBoolean<S extends BooleanSection>(section: S, key: keyof TowerRemoteConfig[S], value: boolean) {
     setSaved(false)
@@ -54,7 +56,11 @@ export default function TowerRemoteConfigPanel({ storeId, publicCode, initialCon
     setSaved(false)
     startTransition(async () => {
       try {
-        const response = await fetch(`/api/tower/remote-config/${publicCode}/configuration`, {
+        if (!targetEndpoint) {
+          setMessage('Endpoint de configuracao nao informado.')
+          return
+        }
+        const response = await fetch(targetEndpoint, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(config),
