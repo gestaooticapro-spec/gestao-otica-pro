@@ -526,6 +526,7 @@ main { position: relative; }
     var(--bg);
 }
 .ai-grid {
+  position: relative;
   width: 100%;
   max-width: 1380px;
   margin: 0 auto;
@@ -533,6 +534,59 @@ main { position: relative; }
   grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr);
   gap: clamp(28px, 5vw, 72px);
   align-items: center;
+}
+.ai-try-arrow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 4;
+  transition: opacity .35s ease;
+}
+.ai-try-arrow.is-dimmed {
+  opacity: .22;
+}
+.ai-try-arrow path {
+  fill: none;
+  stroke: #e6bf74;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 8px rgba(230, 191, 116, .42));
+}
+.ai-try-arrow-shaft {
+  stroke-dasharray: var(--shaft-len, 600);
+  stroke-dashoffset: 0;
+}
+.ai-try-arrow-head {
+  stroke-dasharray: var(--head-len, 60);
+  stroke-dashoffset: 0;
+}
+.motion-ready .ai-try-arrow-shaft {
+  stroke-dashoffset: var(--shaft-len, 600);
+  opacity: 0;
+}
+.motion-ready .ai-try-arrow-head {
+  stroke-dashoffset: var(--head-len, 60);
+  opacity: 0;
+}
+.motion-ready .ai-try-arrow.is-visible .ai-try-arrow-shaft {
+  animation: draw-ai-shaft .92s cubic-bezier(.22, 1, .36, 1) 1.35s both;
+}
+.motion-ready .ai-try-arrow.is-visible .ai-try-arrow-head {
+  animation: draw-ai-head .32s cubic-bezier(.22, 1, .36, 1) 2.18s both;
+}
+@keyframes draw-ai-shaft {
+  0% { stroke-dashoffset: var(--shaft-len, 600); opacity: 0; }
+  8% { opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes draw-ai-head {
+  0% { stroke-dashoffset: var(--head-len, 60); opacity: 0; }
+  12% { opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
 }
 .ai-left .copy { max-width: 560px; }
 .ai-window {
@@ -962,9 +1016,82 @@ main { position: relative; }
   color: var(--muted);
   margin: 0;
 }
+.contact-gifts {
+  width: 100%;
+  max-width: 840px;
+  margin-top: 34px;
+}
+.contact-gifts-lead {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: clamp(1.15rem, 1.8vw, 1.35rem);
+  color: #f6dfaf;
+  margin: 0 0 18px;
+}
+.contact-gifts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  text-align: left;
+}
+.contact-gift {
+  padding: 20px 22px;
+  border-radius: 16px;
+  border: 1px solid rgba(223, 184, 118, .28);
+  background: linear-gradient(155deg, rgba(223, 184, 118, .08), rgba(14, 22, 36, .78) 65%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.contact-gift-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.contact-gift-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid rgba(223, 184, 118, .32);
+  background: rgba(223, 184, 118, .1);
+  color: var(--gold);
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-top: 2px;
+}
+.contact-gift-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.contact-gift h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.3rem;
+  line-height: 1.22;
+  color: var(--text);
+  margin: 0;
+}
+.gift-asterisk {
+  color: var(--gold);
+  margin-left: 2px;
+}
+.contact-gift p {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--muted);
+}
+.contact-gifts-note {
+  margin: 12px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #8f9db0;
+  text-align: center;
+}
 .contact-channels {
   width: 100%;
-  margin-top: 38px;
+  margin-top: 28px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
@@ -1141,6 +1268,7 @@ main { position: relative; }
 }
 @media (max-width: 860px) {
   .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .contact-gifts-grid { grid-template-columns: 1fr; }
   .contact-channels { grid-template-columns: 1fr; }
 }
 @media (max-width: 540px) {
@@ -1151,6 +1279,7 @@ main { position: relative; }
   .ai-showcase { padding: 96px 24px 72px; }
   .ai-grid { grid-template-columns: 1fr; gap: 32px; }
   .ai-window { height: min(580px, 78svh); }
+  .ai-try-arrow { display: none; }
 }
 @media (max-width: 800px) {
   .tour { height: 165vh; }
@@ -1211,5 +1340,13 @@ main { position: relative; }
   .contact-card,
   .contact-trigger,
   .contact-shortcut { transition: none; }
+  .motion-ready .ai-try-arrow-shaft,
+  .motion-ready .ai-try-arrow.is-visible .ai-try-arrow-shaft,
+  .motion-ready .ai-try-arrow-head,
+  .motion-ready .ai-try-arrow.is-visible .ai-try-arrow-head {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
   .guide-lines path { stroke-dasharray: none !important; stroke-dashoffset: 0 !important; }
 }

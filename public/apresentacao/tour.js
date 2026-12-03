@@ -272,11 +272,59 @@
     const aiSend = aiSection.querySelector('[data-ai-send]');
     const aiReset = aiSection.querySelector('[data-ai-reset]');
     const aiSuggestions = [...aiSection.querySelectorAll('[data-ai-suggest]')];
+    const aiGrid = aiSection.querySelector('.ai-grid');
+    const aiNote = aiSection.querySelector('.thesis-note');
+    const aiComposer = aiSection.querySelector('.ai-composer');
+    const aiArrow = aiSection.querySelector('#ai-try-arrow');
+    const aiArrowShaft = aiSection.querySelector('[data-ai-arrow-shaft]');
+    const aiArrowHead = aiSection.querySelector('[data-ai-arrow-head]');
     const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
     let history = [];
     let remaining = 3;
     let loading = false;
     let loadingEl = null;
+
+    function updateAiArrow() {
+      if (!aiGrid || !aiNote || !aiComposer || !aiArrow || !aiArrowShaft || !aiArrowHead || innerWidth <= 960) return;
+      const gridRect = aiGrid.getBoundingClientRect();
+      const noteRect = aiNote.getBoundingClientRect();
+      const compRect = aiComposer.getBoundingClientRect();
+      if (!gridRect.width || !gridRect.height || compRect.left <= noteRect.left + 40) return;
+
+      aiArrow.setAttribute('viewBox', `0 0 ${Math.round(gridRect.width)} ${Math.round(gridRect.height)}`);
+      const x1 = (noteRect.left - gridRect.left) + Math.min(46, noteRect.width * 0.14);
+      const y1 = (noteRect.bottom - gridRect.top) + 10;
+      const x2 = (compRect.left - gridRect.left) - 10;
+      const y2 = (compRect.top - gridRect.top) + compRect.height * 0.52;
+
+      const dx = x2 - x1;
+      const dipY = Math.max(y1 + 42, y2 + 44);
+      const cx1 = x1 + dx * 0.14;
+      const cy1 = dipY + 14;
+      const cx2 = x1 + dx * 0.62;
+      const cy2 = y2 + 12;
+
+      aiArrowShaft.setAttribute(
+        'd',
+        `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${cx1.toFixed(1)} ${cy1.toFixed(1)}, ${cx2.toFixed(1)} ${cy2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`
+      );
+
+      const angle = Math.atan2(y2 - cy2, x2 - cx2);
+      const w1x = x2 - 15 * Math.cos(angle - 0.46);
+      const w1y = y2 - 15 * Math.sin(angle - 0.46);
+      const w2x = x2 - 14 * Math.cos(angle + 0.54);
+      const w2y = y2 - 14 * Math.sin(angle + 0.54);
+
+      aiArrowHead.setAttribute(
+        'd',
+        `M ${w1x.toFixed(1)} ${w1y.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)} L ${w2x.toFixed(1)} ${w2y.toFixed(1)}`
+      );
+
+      const shaftLen = Math.ceil(aiArrowShaft.getTotalLength()) + 6;
+      const headLen = Math.ceil(aiArrowHead.getTotalLength()) + 4;
+      aiArrowShaft.style.setProperty('--shaft-len', String(shaftLen));
+      aiArrowHead.style.setProperty('--head-len', String(headLen));
+    }
 
     function syncQuotaUI() {
       if (aiQuota) {
@@ -372,6 +420,7 @@
       }
 
       showAlert('');
+      if (aiArrow) aiArrow.classList.add('is-dimmed');
       appendBubble('user', clean);
       if (aiInput) aiInput.value = '';
       setLoadingState(true);
@@ -446,9 +495,33 @@
         history = [];
         if (aiLog) aiLog.textContent = '';
         if (aiEmpty) aiEmpty.hidden = false;
+        if (aiArrow) aiArrow.classList.remove('is-dimmed');
         showAlert('');
         syncQuotaUI();
       });
+    }
+
+    updateAiArrow();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(updateAiArrow);
+    }
+    addEventListener('load', updateAiArrow);
+    let aiArrowResizeTimer = null;
+    addEventListener('resize', () => {
+      clearTimeout(aiArrowResizeTimer);
+      aiArrowResizeTimer = setTimeout(updateAiArrow, 120);
+    }, { passive: true });
+    if (aiArrow && 'IntersectionObserver' in window) {
+      const aiArrowObserver = new IntersectionObserver(entries => {
+        if (entries[0] && entries[0].isIntersecting) {
+          updateAiArrow();
+          aiArrow.classList.add('is-visible');
+          aiArrowObserver.disconnect();
+        }
+      }, { threshold: 0.25 });
+      aiArrowObserver.observe(aiSection);
+    } else if (aiArrow) {
+      aiArrow.classList.add('is-visible');
     }
 
     syncQuotaUI();
@@ -501,12 +574,12 @@
       const contactObserver = new IntersectionObserver(entries => {
         const entry = entries[0];
         if (!entry) return;
-        finaleVisible = entry.intersectionRatio >= 0.45;
+        finaleVisible = entry.intersectionRatio >= 0.35;
         if (finaleVisible && contactOpen) {
           contactOpen = false;
         }
         syncContactShortcut();
-      }, { threshold: [0, 0.45] });
+      }, { threshold: [0, 0.35] });
       contactObserver.observe(contactFinale);
     }
 
