@@ -62,7 +62,7 @@ test('Expressa passa o cliente escolhido ao carnê, cria uma vez em cliques simu
   assert.equal(finance.props.customer.id,20);assert.equal(finance.props.customer.cpf,customer.cpf)
   assert.equal(finance.props.customerId,20);assert.equal(finance.props.vendaId,42)
   assert.ok(!h.button('Pagamento'))
-  h.button('Continuar na Venda Experimental').props.onClick()
+  h.button('Continuar na Venda de Receituário').props.onClick()
   assert.deepEqual(h.routes,['/dashboard/loja/1/vendas/42/experimental'])
   assert.deepEqual(h.counters(),{resets:1,closed:0})
 })

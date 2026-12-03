@@ -9,7 +9,7 @@ export function getExpressPaymentError(total: number, paid: number): string | nu
     return 'Valor pago inválido.'
   }
   if (paidCents < totalCents) {
-    return 'O valor pago não pode ser inferior ao total da Venda Expressa. Para pagamento parcial, use a Venda Experimental.'
+    return 'O valor pago não pode ser inferior ao total da Venda Expressa. Para pagamento parcial, use a Venda de Receituário.'
   }
   if (paidCents > totalCents) {
     return 'O valor pago não pode superar o total da Venda Expressa. Registre somente o valor líquido, após devolver o troco.'

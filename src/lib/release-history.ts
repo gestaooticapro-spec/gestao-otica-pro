@@ -8,6 +8,11 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
+  'A Venda Expressa só conclui quando a venda, os itens e o pagamento são gravados juntos.',
+  'O recibo de carnê enviado pelo WhatsApp mostra todas as parcelas abrangidas pelo recebimento e separa os juros.',
+  'A ajuda por IA usa o nome Venda de Receituário ao orientar a equipe.',
+  'Os recibos da Venda Expressa e da Venda de Receituário abrem para impressão na própria tela da venda.',
+  'O pós-venda do WhatsApp destaca o nome do beneficiário e informa os dias de calendário desde a entrega dos óculos.',
   'O guia de instalação de Torres NeoSmart detalha a preparação individual do mini PC, o acesso de suporte, a conferência do relógio e o ensaio do kit comum do atualizador Windows.',
 ]
 

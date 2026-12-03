@@ -390,3 +390,11 @@ Limites: schema remoto não consultado; o relato de aplicação até `2026110722
 - **Próximo passo:** corrigir e testar a paginação contra o contrato real da Evolution, incluindo mais de 50 mensagens recentes, duplicidade e pausas humanas. Definir separadamente uma revisão segura do histórico represado, sem despachos automáticos indiscriminados. Nenhum reprocessamento ou envio foi feito.
 
 Para cada ponto futuro, registrar a origem, a situação, o comportamento relatado, o risco e o próximo passo. Preservar os itens até que tenham sido verificados e sua resolução ou decisão tenha sido registrada.
+
+## Auditoria das correções de dezembro de 2026
+
+Em 03/12, a auditoria confirmou falha no fechamento da Venda Expressa quando a gravação do pagamento era recusada, seleção ambígua de operação no reenvio de recibo, impressão do Pix de parcela em nova aba, orientação da ajuda para Histórico sem acesso e defeitos de apresentação no PDF. Foram feitas correções locais. A validação em produção depende da migração `20261203150000_atomic_express_sale_payment.sql` e do deploy. Vendas anteriores com baixa ausente não são alteradas pela migração.
+
+Permanece a limitação do navegador: fechar a prévia nativa, mesmo por cancelamento, não informa se o recibo foi efetivamente impresso. A marca de reimpressão representa a abertura do diálogo, não a confirmação de impressão física.
+
+A reauditoria apontou risco de repetir uma venda após perda de resposta, vínculo de produto de outra loja e confirmação sem prova do PIN. As correções locais usam a chave da tentativa, a validação de loja e empresa no produto e a autorização assinada. A verificação no banco de destino continua pendente.

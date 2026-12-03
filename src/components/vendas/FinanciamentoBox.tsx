@@ -4,6 +4,8 @@
 
 'use client'
 
+import { printReceiptInPlace } from '@/lib/print-receipt-in-place'
+
 import { useState, useEffect, useRef } from 'react'
 import { useFormState } from 'react-dom'
 
@@ -459,14 +461,16 @@ export default function FinanciamentoBox({
                     ? (res as any).payment_ids.filter((id: unknown): id is number => typeof id === 'number')
                     : []
                 if (paymentIds.length > 0) {
-                    window.open(`/print/recibo/${paymentIds.join('-')}?t=${Date.now()}`, '_blank')
+                    void printReceiptInPlace(`/print/recibo/${paymentIds.join('-')}?t=${Date.now()}`).catch(() => {
+                        toast.error('Recebimento registrado. Abra Recibos para tentar imprimir novamente.')
+                    })
                 }
             }
             else { alert(res.message); }
         });
     }
 
-    const handleSendInstallmentReceipt = async (installmentId: number) => {
+    const handleSendInstallmentReceipt = async (installmentId: number, receiptOperationId?: number) => {
         if (sendingReceiptInstallmentId === installmentId) return
 
         setSendingReceiptInstallmentId(installmentId)
@@ -474,6 +478,7 @@ export default function FinanciamentoBox({
             const result = await sendInstallmentReceiptWhatsApp({
                 storeId,
                 installmentId,
+                receiptOperationId,
             })
 
             if (!result.success) {
@@ -565,6 +570,8 @@ export default function FinanciamentoBox({
                             const valorRestante = getInstallmentOutstanding(p)
                             const isParcialmentePaga = !isPago && valorPago > 0.01
                             const recibosDaParcela = recebimentosPorParcela.get(p.id) || []
+                            const idsDasOperacoes = new Set(pagamentos.filter(payment => payment.parcela_id === p.id).map(payment => payment.receipt_operation_id))
+                            const operacoesParaEnviar = recebimentosDoCarne.filter(operation => idsDasOperacoes.has(operation.id))
                             const valorAReceber = recibosDaParcela[0]?.saldoAntes ?? valorRestante
                             const isAtrasado = !isPago && new Date(p.data_vencimento) < new Date(new Date().setHours(0, 0, 0, 0));
                             const pixCharge = pixCharges[Number(p.id)]
@@ -614,8 +621,20 @@ export default function FinanciamentoBox({
                                     </div>
                                     <div className="flex justify-end">
                                         <div className="flex items-center justify-end gap-2">
+                                            {whatsappReceiptEnabled && operacoesParaEnviar.length > 0 && (
+                                                <div className="flex flex-col items-end gap-1">
+                                                    {operacoesParaEnviar.map(operation => (
+                                                        <button key={operation.id} type="button"
+                                                            onClick={() => void handleSendInstallmentReceipt(p.id, operation.id)}
+                                                            disabled={sendingReceiptInstallmentId === p.id}
+                                                            className="text-right text-[10px] font-bold text-emerald-400 underline disabled:opacity-50">
+                                                            Enviar recibo #{operation.id} de {formatDate(operation.received_on)} (R$ {formatCurrency(operation.received_amount)})
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            )}
                                             {isPago ? (
-                                                whatsappReceiptEnabled ? (
+                                                whatsappReceiptEnabled && operacoesParaEnviar.length === 0 ? (
                                                     <button
                                                         type="button"
                                                         onClick={() => void handleSendInstallmentReceipt(p.id)}

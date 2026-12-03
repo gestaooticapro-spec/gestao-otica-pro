@@ -471,11 +471,11 @@ export default function ParcelasInterface({ storeId, reportMode = false }: { sto
                                                                                             onClick={() => handleSendReceipt(p.id)}
                                                                                             disabled={isSendingReceipt}
                                                                                             className="inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500 hover:text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-                                                                                            title="Enviar comprovante desta parcela por WhatsApp"
+                                                                                            title="Enviar o último recibo desta parcela por WhatsApp"
                                                                                         >
                                                                                             {isSendingReceipt ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageCircle className="h-3.5 w-3.5" />}
                                                                                             <span className="text-[10px] font-bold uppercase tracking-wide">
-                                                                                                {isSendingReceipt ? 'Enviando' : receiptSent ? 'Reenviar' : 'Enviar'}
+                                                                                                {isSendingReceipt ? 'Enviando' : receiptSent ? 'Reenviar último recibo' : 'Enviar último recibo'}
                                                                                             </span>
                                                                                         </button>
                                                                                         ) : null}
@@ -577,11 +577,11 @@ export default function ParcelasInterface({ storeId, reportMode = false }: { sto
                                                             onClick={() => handleSendReceipt(p.id)}
                                                             disabled={isSendingReceipt}
                                                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500 hover:text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-                                                            title="Enviar comprovante desta parcela por WhatsApp"
+                                                            title="Enviar o último recibo desta parcela por WhatsApp"
                                                         >
                                                             {isSendingReceipt ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageCircle className="h-3.5 w-3.5" />}
                                                             <span className="text-[10px] font-bold uppercase tracking-wide">
-                                                                {isSendingReceipt ? 'Enviando' : receiptSent ? 'Reenviar' : 'Enviar'}
+                                                                {isSendingReceipt ? 'Enviando' : receiptSent ? 'Reenviar último recibo' : 'Enviar último recibo'}
                                                             </span>
                                                         </button>
                                                     ) : (

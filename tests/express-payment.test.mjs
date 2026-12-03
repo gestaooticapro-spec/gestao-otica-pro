@@ -20,17 +20,26 @@ function load(path, mocks = {}, globals = {}) {
     // Dependências não exercidas neste teste ficam sem implementação, sem I/O real.
     return {}
   }
-  runInNewContext(code, { module, exports: module.exports, require, console, FormData, ...globals })
+  runInNewContext(code, { module, exports: module.exports, require, console, FormData, crypto: globalThis.crypto, ...globals })
   return module.exports
 }
 
 const { getExpressPaymentError } = load('src/lib/express-payment.ts')
 const cart = [{ originalId: 7, type: 'produtos_gerais', description: 'Produto', price: 100, quantity: 1 }]
 
-function actionHarness() {
+function actionHarness({ rejectPayment = false, token = 'synthetic' } = {}) {
   const writes = [], calls = []
   let savedItems = []
   const admin = {
+    async rpc(name, args) {
+      assert.equal(name, 'create_paid_express_sale')
+      calls.push(name)
+      if (rejectPayment) return { data: null, error: { message: 'Pagamento recusado' } }
+      savedItems = args.p_items.map(item => ({ product_id: item.originalId, quantidade: item.quantity }))
+      writes.push({ table: 'vendas', value: { status: 'Fechada', valor_final: args.p_amount, valor_restante: 0 } })
+      writes.push({ table: 'pagamentos', value: { valor_pago: args.p_amount } })
+      return { data: { sale_id: 42, payment_id: 8 }, error: null }
+    },
     from(table) {
       calls.push(table)
       let operation = 'read', value
@@ -62,13 +71,15 @@ function actionHarness() {
     '@/lib/supabase/admin': { createAdminClient: () => admin, getProfileByAdmin: async () => ({ tenant_id: 'tenant', store_id: 1 }) },
     '@/lib/billing/billing-guard': { getNewSaleBillingGuard: async () => ({ blocked: false }) },
     '@/lib/store-modules.server': { isStoreModuleEnabledForStore: async () => true },
-    '@/lib/server/employee-authorization': { verifyEmployeeAuthorization: () => ({ employeeId: 2 }) },
+    '@/lib/server/employee-authorization': { verifyEmployeeAuthorization: token => token === 'synthetic' ? { employeeId: 2 } : null },
     './commission.actions': { calcularERegistrarComissao: async () => calls.push('commission'), calcularComissaoMedico: async () => calls.push('doctorCommission') },
     'next/cache': { revalidatePath() {} },
   })
   const pay = (amount, items = cart) => {
     const fd = new FormData()
     fd.set('store_id', '1'); fd.set('employee_id', '2')
+    fd.set('request_id', '00000000-0000-0000-0000-000000000001')
+    if (token) fd.set('authorization_token', token)
     fd.set('itens', JSON.stringify(items))
     fd.set('pagamento', JSON.stringify({ valor: amount, forma: 'Dinheiro', parcelas: 1, data: '2026-11-06' }))
     return actions.finalizarVendaExpress(fd)
@@ -81,7 +92,7 @@ for (const amount of [60, 99.99, 0, -1, null, 'inválido']) {
     const h = actionHarness()
     const result = await h.pay(amount)
     assert.equal(result.success, false)
-    if (amount > 0) assert.match(result.message, /inferior.*Venda Expressa.*Venda Experimental/)
+    if (amount > 0) assert.match(result.message, /inferior.*Venda Expressa.*Venda de Receituário/)
     assert.equal(h.writes.length, 0)
     assert.equal(h.calls.length, 0)
   })
@@ -144,7 +155,7 @@ test('Pix Sicredi recusa um centavo a menos antes de preparar venda ou cobrança
   assert.equal(h.writes.length, 0)
 })
 
-function modalHarness() {
+function modalHarness({ loseFirstResponse = false } = {}) {
   const state = [], alerts = [], submissions = []
   let cursor = 0
   const jsx = (type, props) => ({ type, props })
@@ -155,13 +166,16 @@ function modalHarness() {
         if (!(i in state)) state[i] = initial
         return [state[i], value => { state[i] = value }]
       },
-      useRef: initial => ({ current: initial }),
+      useRef(initial) {
+        const i = cursor++
+        return (state[i] ??= { current: initial })
+      },
       useEffect() {}, useTransition: () => [false, fn => fn()],
     },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     '@/lib/contexts/StoreModulesContext': { useStoreModules: () => ({ installments: true }) },
     '@/components/modals/EmployeeAuthModal': { default: 'auth' },
-    '@/lib/actions/vendas.actions': { finalizarVendaExpress: async fd => { submissions.push(fd); return { success: false, message: 'synthetic' } } },
+    '@/lib/actions/vendas.actions': { finalizarVendaExpress: async fd => { submissions.push(fd); if (loseFirstResponse && submissions.length === 1) throw Error('disconnected'); return { success: false, message: 'synthetic' } } },
   }, { alert: message => alerts.push(message) }).default
   const nodes = node => !node || typeof node !== 'object' ? []
     : Array.isArray(node) ? node.flatMap(nodes) : [node, ...nodes(node.props?.children)]
@@ -178,7 +192,7 @@ function modalHarness() {
 test('modal bloqueia valor parcial antes do PIN e libera pagamento integral', () => {
   const h = modalHarness()
   h.setAmount('99,99'); h.confirm()
-  assert.match(h.alerts[0], /inferior.*Venda Experimental/)
+  assert.match(h.alerts[0], /inferior.*Venda de Receituário/)
   assert.ok(!h.nodes(h.render()).some(n => n.type === 'auth'))
   assert.equal(h.submissions.length, 0)
   h.setAmount('100,00'); h.confirm()
@@ -200,4 +214,36 @@ test('modal da Expressa recusa excedente antes do PIN',()=>{
   assert.match(h.alerts[0],/superar.*troco/)
   assert.ok(!h.nodes(h.render()).some(n=>n.type==='auth'))
   assert.equal(h.submissions.length,0)
+})
+
+test('falha ao confirmar o pagamento não finaliza a Expressa nem aciona comissão ou estoque', async () => {
+  const h = actionHarness({ rejectPayment: true })
+  const result = await h.pay(100)
+  assert.equal(result.success, false)
+  assert.match(result.message, /confirmar o pagamento/)
+  assert.deepEqual(h.calls, ['create_paid_express_sale'])
+  assert.equal(h.writes.length, 0)
+})
+
+test('sem prova do PIN, pagamento integral nao chega ao banco', async () => {
+  const h = actionHarness({ token: null })
+  assert.equal((await h.pay(100)).success, false)
+  assert.deepEqual(h.calls, [])
+})
+
+test('modal reutiliza a tentativa e a data depois de perder a resposta', async () => {
+  const h = modalHarness({ loseFirstResponse: true })
+  for (let i = 0; i < 2; i++) {
+    h.confirm()
+    const auth = h.nodes(h.render()).find(node => node.type === 'auth')
+    assert.equal(auth.props.purpose, 'express_payment')
+    auth.props.onSuccess({ id: 2, full_name: 'Vendedor', authorization_token: 'synthetic' })
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  assert.equal(h.submissions.length, 2)
+  const [first, second] = h.submissions
+  assert.ok(first.get('request_id'))
+  assert.equal(first.get('request_id'), second.get('request_id'))
+  assert.equal(first.get('pagamento'), second.get('pagamento'))
+  assert.match(h.alerts[0], /resultado da venda ficou incerto/)
 })

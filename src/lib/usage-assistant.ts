@@ -113,17 +113,24 @@ export function parseUsageAnswer(value: unknown, available: UsageDestination[]) 
   if (typeof output.answer !== 'string' || !output.answer.trim() || output.answer.length > USAGE_ANSWER_LIMIT) return null
   const allowed = new Map(available.map(item => [item.id, item]))
   const selected = new Set<string>()
+  const suggestsHistory = /\]\(historico\)|\bhist[oó]rico\s+de\s+vendas\b|\b(?:abra|acesse|use|consulte|entre)\b[^.!?\n]{0,36}\bhist[oó]rico\b/i.test(output.answer)
+  if (!allowed.has('historico') && suggestsHistory) {
+    const link = allowed.has('busca') ? ' Para localizar a venda, use [Busca](busca).' : ''
+    return { answer: 'O Histórico de Vendas não está disponível para seu perfil.' + link,
+      destinations: allowed.has('busca') ? [allowed.get('busca')!] : [] }
+  }
   const answer = output.answer.trim().replace(/\[([^\]\n]+)\]\(([^)]+)\)/g, (_match, label: string, id: string) => {
     if (!allowed.has(id)) return label
     selected.add(id)
     return `[${allowed.get(id)!.label}](${id})`
-  })
+  }).replace(/\bvenda(?:\*{1,3}|_{1,3}|`)?\s+(?:\*{1,3}|_{1,3}|`)?experimental\b/gi, 'Venda de Receituário')
+  if (suggestsHistory && allowed.has('historico')) selected.add('historico')
   if (Array.isArray(output.destinationIds)) {
     output.destinationIds.forEach(id => { if (typeof id === 'string' && allowed.has(id)) selected.add(id) })
   }
-  // A venda experimental exige identificador real. Se o modelo não sugerir
+  // A Venda de Receituário exige identificador real. Se o modelo não sugerir
   // nenhum caminho para localizá-la, ofereça a busca autorizada da loja.
-  if (selected.size === 0 && /\bvenda experimental\b/i.test(answer) && allowed.has('busca')) selected.add('busca')
+  if (selected.size === 0 && /\bvenda de receitu[aá]rio\b/i.test(answer) && allowed.has('busca')) selected.add('busca')
   return { answer, destinations: [...selected].map(id => allowed.get(id)!).slice(0, 6) }
 }
 
@@ -254,7 +261,7 @@ export function resolveSalePaymentGuidance(input: {
       : 'Se o seu perfil não tiver Rastrear Lentes, peça a quem tenha o quadro para conferir se a OS está em **Óculos Montado**.'
     return {
       destinationIds: ids,
-      answer: `${delivery} A lista só mostra OS montada, ainda não entregue, desta loja, de venda que não está cancelada nem devolvida.\n\n- Se a OS não aparece, ${lab} ${drawer} OS já entregue, de outra loja ou de venda cancelada ou devolvida também fica fora da lista.\n- Se o botão for **Ir para Fechamento**, a venda está **Em Aberto**. Esse caminho abre a venda experimental e não confirma a retirada. Depois do fechamento, volte à entrega.\n- **Confirmar Entrega** pede laboratório, chegada da lente, montagem e a data **Entregue Cliente**. Não pede PIN. A mensagem de sucesso é **Entrega confirmada**.\n\nDiga se a OS não aparece ou se o botão mostrado é **Ir para Fechamento**.`,
+      answer: `${delivery} A lista só mostra OS montada, ainda não entregue, desta loja, de venda que não está cancelada nem devolvida.\n\n- Se a OS não aparece, ${lab} ${drawer} OS já entregue, de outra loja ou de venda cancelada ou devolvida também fica fora da lista.\n- Se o botão for **Ir para Fechamento**, a venda está **Em Aberto**. Esse caminho abre a Venda de Receituário e não confirma a retirada. Depois do fechamento, volte à entrega.\n- **Confirmar Entrega** pede laboratório, chegada da lente, montagem e a data **Entregue Cliente**. Não pede PIN. A mensagem de sucesso é **Entrega confirmada**.\n\nDiga se a OS não aparece ou se o botão mostrado é **Ir para Fechamento**.`,
     }
   }
 
@@ -302,8 +309,8 @@ export function resolveSalePaymentGuidance(input: {
   if (asksLaterDownPayment || asksLaterDownFollowUp) {
     const ids = ['busca'].filter(id => input.destinations.some(item => item.id === id))
     const findSale = ids.includes('busca')
-      ? 'Localize a venda em [Busca](busca) e abra a venda experimental.'
-      : 'Peça a quem tenha acesso à busca para abrir a venda experimental.'
+      ? 'Localize a venda em [Busca](busca) e abra a Venda de Receituário.'
+      : 'Peça a quem tenha acesso à busca para abrir a Venda de Receituário.'
     return {
       destinationIds: ids,
       answer: `A entrada posterior depende do status da venda. Não registre o dinheiro antes de saber isso e não lance o mesmo valor duas vezes.\n\nUm carnê sem entrada que cobre o saldo inteiro deixa a venda **Fechada**. Nesse estado, **Renegociar** não reduz o valor: só redistribui o saldo em aberto entre quantidade e vencimentos. **Novo Pagamento** não registra essa entrada. Não crie outro Pix nem outro pagamento direto por cima do carnê.\n\nSe a venda ainda estiver **Em Aberto**, o carnê não cobriu todo o saldo. ${findSale}\n1. Em **Parcelamento**, escolha **Renegociar** e confirme que os recebimentos já feitos serão preservados.\n2. No campo **Novo saldo parcelado**, diminua apenas o saldo ainda em aberto pelo valor da entrada. O novo saldo não pode ser maior que o saldo atual nem ficar zerado.\n3. Ajuste a quantidade, de 1 a 24, e o **1º Vencimento**. Os vencimentos seguintes ficam mensais. Escolha **Calcular** e confira a soma. Os valores de cada parcela podem ser ajustados, desde que a soma feche o novo saldo.\n4. Escolha **Confirmar renegociação** e informe o PIN na janela **Autorizar renegociação**.\n5. A diferença volta para **A Receber**. A renegociação não recebe o dinheiro. Quando o cliente pagar, registre esse valor uma única vez em **Pagamentos → Novo Pagamento**.\n\nSe já houve recebimento de parcela, esse dinheiro permanece no carnê. A renegociação altera só o que ainda está em aberto. Depois dela, aquele recebimento não volta pela ação **Reverter**.\n\nSe não souber se a venda está **Em Aberto** ou **Fechada**, confira o status antes de renegociar. Não presuma que está aberta.`,
@@ -321,7 +328,7 @@ export function resolveSalePaymentGuidance(input: {
       : 'Peça a quem tenha acesso à busca para localizar a venda.'
     return {
       destinationIds: ids,
-      answer: `Não registre de novo, na venda, um valor que já entrou como parcela do carnê.\n\nO saldo **A Receber** diminui com pagamento direto ou com o valor formalizado no carnê. ${receipt} Esse recebimento não deve ser lançado outra vez em **Pagamentos → Novo Pagamento**.\n\nSe o carnê cobre o saldo, **A Receber** fica zero, **Novo Pagamento** deixa de aparecer e a venda pode ser fechada mesmo com parcelas futuras abertas. Um Pix direto adicional cobraria o cliente duas vezes.\n\nSe já existe carnê e ainda há saldo **A Receber**, esse saldo pode receber um pagamento direto. Isso não quita a parcela. Com a venda fora de **Em Aberto** ou com saldo zerado, o sistema recusa o pagamento direto e orienta renegociar o carnê da venda em aberto.\n\nSe o mesmo valor já foi lançado nos dois lugares, não apague nada pelo Livro Caixa. A parcela se corrige pela ação **Reverter**, quando existir. O pagamento direto excedente se remove pela lixeira em **Pagamentos** da venda experimental, somente enquanto a venda estiver aberta. ${findSale} Se não tiver certeza de qual lançamento está sobrando, pare e procure o responsável.`,
+      answer: `Não registre de novo, na venda, um valor que já entrou como parcela do carnê.\n\nO saldo **A Receber** diminui com pagamento direto ou com o valor formalizado no carnê. ${receipt} Esse recebimento não deve ser lançado outra vez em **Pagamentos → Novo Pagamento**.\n\nSe o carnê cobre o saldo, **A Receber** fica zero, **Novo Pagamento** deixa de aparecer e a venda pode ser fechada mesmo com parcelas futuras abertas. Um Pix direto adicional cobraria o cliente duas vezes.\n\nSe já existe carnê e ainda há saldo **A Receber**, esse saldo pode receber um pagamento direto. Isso não quita a parcela. Com a venda fora de **Em Aberto** ou com saldo zerado, o sistema recusa o pagamento direto e orienta renegociar o carnê da venda em aberto.\n\nSe o mesmo valor já foi lançado nos dois lugares, não apague nada pelo Livro Caixa. A parcela se corrige pela ação **Reverter**, quando existir. O pagamento direto excedente se remove pela lixeira em **Pagamentos** da Venda de Receituário, somente enquanto a venda estiver aberta. ${findSale} Se não tiver certeza de qual lançamento está sobrando, pare e procure o responsável.`,
     }
   }
 
@@ -342,7 +349,7 @@ export function resolveSalePaymentGuidance(input: {
     const expressSteps = available.has('venda-rapida')
       ? 'Na [Venda Rápida](venda-rapida), enquanto o QR Code da venda estiver pendente, escolha **Cancelar Pix e voltar a venda** e autorize com o PIN na janela do sistema. Isso cancela a cobrança e a venda provisória, devolvendo o carrinho, desde que ainda não exista pagamento. Se o Pix já tiver sido pago, siga a mensagem da tela.'
       : 'Na venda rápida, quando o módulo estiver disponível, o QR Code pendente usa **Cancelar Pix e voltar a venda** e pede PIN. Isso cancela a cobrança e a venda provisória somente se ainda não existir pagamento.'
-    const experimentalSteps = 'Na venda experimental, abra o aviso **Pix aguardando pagamento** ou **Pagamentos → Novo Pagamento → Pix Sicredi → Acompanhar Pix existente**. Na janela **Pix da venda**, se a situação for **Aguardando pagamento**, escolha **Cancelar cobrança** e autorize com o PIN. Cancelar a cobrança não cancela a venda nem remove um pagamento já confirmado.'
+    const experimentalSteps = 'Na Venda de Receituário, abra o aviso **Pix aguardando pagamento** ou **Pagamentos → Novo Pagamento → Pix Sicredi → Acompanhar Pix existente**. Na janela **Pix da venda**, se a situação for **Aguardando pagamento**, escolha **Cancelar cobrança** e autorize com o PIN. Cancelar a cobrança não cancela a venda nem remove um pagamento já confirmado.'
     const answer = express && !experimental
       ? expressSteps
       : experimental && !express
@@ -358,7 +365,7 @@ export function resolveSalePaymentGuidance(input: {
       : ''
     return {
       destinationIds: ids,
-      answer: `${method}Para remover o valor de um pagamento direto, não use o Livro Caixa e não use **Reverter**. **Reverter** é só para recebimento de parcela.\n\n1. Localize a venda em [Busca](busca) e abra a venda experimental.\n2. Em **Pagamentos**, o recebimento direto aparece como **Entrada / pagamento direto**. Passe o mouse e use a lixeira **Estornar / Remover**. Confirme **Remover pagamento**. Essa confirmação não pede PIN.\n3. A lixeira fica desabilitada quando a venda está **Fechada**, **Cancelada** ou **Devolvida**. Um pagamento direto que zera o saldo, sem carnê, fecha a venda na hora; a venda rápida confirmada também já nasce fechada. **Reabrir**, quando o botão aparecer, pede PIN do vendedor original ou de um gerente e só é oferecido no dia da criação ou em até dois dias depois do fechamento. Reabrir também desfaz as saídas de estoque e as comissões daquele fechamento. Se **Reabrir** não aparecer, procure o responsável.\n4. A remoção devolve o valor ao saldo **A Receber** e também remove os recebíveis de cartão ou cheque ligados àquele pagamento. Ela não mexe em parcela de carnê. Venda histórica importada não aceita essa remoção.\n\nO Livro Caixa pode mostrar o pagamento, mas o ícone de apagar dessa tela vale para lançamento manual. No pagamento da venda, o lápis só altera a forma.\n\nSe a forma foi **Crédito em Loja**, não está confirmado que a remoção devolve o crédito da carteira. Procure o responsável antes de remover esse pagamento. Se a tela mostrar erro, pare e não lance outro pagamento para compensar enquanto o valor errado continuar na venda.`,
+      answer: `${method}Para remover o valor de um pagamento direto, não use o Livro Caixa e não use **Reverter**. **Reverter** é só para recebimento de parcela.\n\n1. Localize a venda em [Busca](busca) e abra a Venda de Receituário.\n2. Em **Pagamentos**, o recebimento direto aparece como **Entrada / pagamento direto**. Passe o mouse e use a lixeira **Estornar / Remover**. Confirme **Remover pagamento**. Essa confirmação não pede PIN.\n3. A lixeira fica desabilitada quando a venda está **Fechada**, **Cancelada** ou **Devolvida**. Um pagamento direto que zera o saldo, sem carnê, fecha a venda na hora; a venda rápida confirmada também já nasce fechada. **Reabrir**, quando o botão aparecer, pede PIN do vendedor original ou de um gerente e só é oferecido no dia da criação ou em até dois dias depois do fechamento. Reabrir também desfaz as saídas de estoque e as comissões daquele fechamento. Se **Reabrir** não aparecer, procure o responsável.\n4. A remoção devolve o valor ao saldo **A Receber** e também remove os recebíveis de cartão ou cheque ligados àquele pagamento. Ela não mexe em parcela de carnê. Venda histórica importada não aceita essa remoção.\n\nO Livro Caixa pode mostrar o pagamento, mas o ícone de apagar dessa tela vale para lançamento manual. No pagamento da venda, o lápis só altera a forma.\n\nSe a forma foi **Crédito em Loja**, não está confirmado que a remoção devolve o crédito da carteira. Procure o responsável antes de remover esse pagamento. Se a tela mostrar erro, pare e não lance outro pagamento para compensar enquanto o valor errado continuar na venda.`,
     }
   }
 
@@ -373,7 +380,7 @@ export function resolveSalePaymentGuidance(input: {
   if (asksAmbiguousCorrection) {
     return {
       destinationIds: [],
-      answer: 'Ainda não dá para indicar a correção: pagamento da venda e recebimento de parcela são fluxos diferentes.\n\n- Se foi parcela do carnê, a correção é **Reverter** na parcela, quando o botão existir. Não use o Livro Caixa.\n- Se foi pagamento direto da venda, a correção do valor é a lixeira **Estornar / Remover** em **Pagamentos** da venda experimental, somente com a venda aberta. O Livro Caixa não apaga esse valor; no máximo altera a forma.\n\nDiga qual dos dois foi lançado e se a venda está **Em Aberto** ou **Fechada**.',
+      answer: 'Ainda não dá para indicar a correção: pagamento da venda e recebimento de parcela são fluxos diferentes.\n\n- Se foi parcela do carnê, a correção é **Reverter** na parcela, quando o botão existir. Não use o Livro Caixa.\n- Se foi pagamento direto da venda, a correção do valor é a lixeira **Estornar / Remover** em **Pagamentos** da Venda de Receituário, somente com a venda aberta. O Livro Caixa não apaga esse valor; no máximo altera a forma.\n\nDiga qual dos dois foi lançado e se a venda está **Em Aberto** ou **Fechada**.',
     }
   }
 

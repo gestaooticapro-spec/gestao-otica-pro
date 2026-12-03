@@ -2228,12 +2228,16 @@ export async function registrarSaidaVenda(vendaId: number, storeId: string | num
     const { data: produto } = await (supabaseAdmin.from('products') as any)
       .select('estoque_atual, preco_custo')
       .eq('id', item.product_id)
+      .eq('store_id', storeId)
+      .eq('tenant_id', tenantId)
       .single()
 
     if (produto) {
       await (supabaseAdmin.from('products') as any)
         .update({ estoque_atual: Math.max(0, (produto.estoque_atual || 0) - qtdReal) })
         .eq('id', item.product_id)
+      .eq('store_id', storeId)
+      .eq('tenant_id', tenantId)
 
       // 2. Log na stock_movements
       await (supabaseAdmin.from('stock_movements') as any).insert({
@@ -4096,7 +4100,6 @@ export async function finalizarVendaExpress(formData: FormData) {
 
   // CORREÃ‡ÃƒO 1: Conversão explícita para Number
   const storeId = parseInt(formData.get('store_id') as string)
-  const employeeId = parseInt(formData.get('employee_id') as string)
   const billingGuard = await getNewSaleBillingGuard(storeId)
   if (billingGuard.blocked) {
     return { success: false, message: billingGuard.message || 'Novas vendas estao bloqueadas para esta loja.' }
@@ -4105,95 +4108,43 @@ export async function finalizarVendaExpress(formData: FormData) {
     return { success: false, message: 'Modulo de venda rapida desativado para esta loja.' }
   }
 
-  const data = {
-    store_id: storeId,
-    employee_id: employeeId,
-    itens: formData.get('itens'),
-    pagamento: rawPagamento,
-    cpf_nota: formData.get('cpf_nota')
+  const tenantId = (profile as { tenant_id?: string } | null)?.tenant_id
+  if (!tenantId) return { success: false, message: 'Sem permissão.' }
+  const requestId = formData.get('request_id')
+  const token = formData.get('authorization_token')
+  if (typeof requestId !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId)) {
+    return { success: false, message: 'Tentativa da venda inválida.' }
+  }
+  const authorization = verifyEmployeeAuthorization(typeof token === 'string' ? token : null, {
+    userId: user.id, tenantId, storeId, purpose: 'express_payment',
+    context: requestId + ':' + Number(rawPagamento.valor).toFixed(2),
+  })
+  if (!authorization) return { success: false, message: 'Autorização inválida ou expirada. Informe o PIN.' }
+  const cpfNota = formData.get('cpf_nota')
+  const { data: result, error } = await (supabaseAdmin as any).rpc('create_paid_express_sale', {
+    p_store_id: storeId, p_tenant_id: tenantId, p_user_id: user.id, p_employee_id: authorization.employeeId,
+    p_request_id: requestId,
+    p_items: rawItens, p_amount: rawPagamento.valor, p_method: rawPagamento.forma,
+    p_installments: rawPagamento.parcelas, p_paid_on: rawPagamento.data,
+    p_note: cpfNota ? 'CPF Nota: ' + cpfNota : null,
+  })
+  if (error || !result?.sale_id || !result?.payment_id) {
+    return { success: false, message: 'Não foi possível confirmar o pagamento. Confira a venda na Busca antes de tentar novamente.' }
   }
 
-  // 1. Busca Consumidor Final (ou cria)
-  let customerId: number
-
-  // CORREÃ‡ÃƒO: Usamos .select().limit(1) em vez de .maybeSingle().
-  // Isso garante que se houver 50 "Consumidor Final", ele pega o primeiro e não dá erro.
-  const { data: clientesExistentes } = await (supabaseAdmin
-    .from('customers') as any)
-    .select('id')
-    .eq('store_id', storeId)
-    .ilike('full_name', 'Consumidor Final')
-    .limit(1)
-
-
-  if (clientesExistentes && clientesExistentes.length > 0) {
-    // Pega o primeiro que encontrar (reutiliza)
-    customerId = clientesExistentes[0].id
-  } else {
-    // Se não existir NENHUM, cria um novo
-    const { data: novo } = await (supabaseAdmin.from('customers') as any).insert({
-      store_id: storeId,
-      tenant_id: (profile as any).tenant_id,
-      full_name: 'Consumidor Final'
-    }).select().single()
-
-    customerId = (novo as any).id
+  const vendaId = Number(result.sale_id)
+  let followupPending = Boolean(result.replayed)
+  if (!result.replayed) {
+    const outcomes = await Promise.allSettled([
+      calcularERegistrarComissao(vendaId), calcularComissaoMedico(vendaId),
+      registrarSaidaVenda(vendaId, storeId, user.id, tenantId),
+    ])
+    followupPending = outcomes.some(outcome => outcome.status === 'rejected')
   }
-
-  // 3. INSERÃ‡ÃƒO (Venda)
-  const { data: novaVenda, error: errVenda } = await (supabaseAdmin.from('vendas') as any).insert({
-    store_id: storeId,
-    tenant_id: (profile as any).tenant_id,
-    customer_id: customerId,
-    employee_id: employeeId,
-    created_by_user_id: user.id,
-    status: 'Fechada',
-    data_fechamento: new Date().toISOString(),
-    valor_total: totalVenda,
-    valor_final: totalVenda,
-    valor_restante: 0
-  }).select().single()
-
-  if (errVenda) return { success: false, message: 'Erro ao criar venda.' }
-
-  // 4. INSERÃ‡ÃƒO (Itens)
-  const itensToInsert = rawItens.map((item: any) => ({
-    tenant_id: (profile as any).tenant_id,
-    store_id: storeId,
-    venda_id: novaVenda.id,
-    item_tipo: item.type === 'armacoes' ? 'Armacao' : 'Outro',
-    descricao: item.description,
-    quantidade: item.quantity,
-    valor_unitario: item.price,
-    valor_total_item: item.price * item.quantity,
-    product_id: item.originalId,
-    variant_id: null
-  }))
-
-  await (supabaseAdmin.from('venda_itens') as any).insert(itensToInsert)
-
-  // 5. INSERÃ‡ÃƒO (Pagamento)
-  const { data: novoPagamento } = await (supabaseAdmin.from('pagamentos') as any).insert({
-    tenant_id: (profile as any).tenant_id,
-    store_id: storeId,
-    venda_id: novaVenda.id,
-    created_by_user_id: user.id,
-    valor_pago: data.pagamento.valor,
-    forma_pagamento: data.pagamento.forma,
-    parcelas: data.pagamento.parcelas,
-    data_pagamento: data.pagamento.data,
-    obs: data.cpf_nota ? `CPF Nota: ${data.cpf_nota}` : null
-  }).select('id').single()
-
-  await calcularERegistrarComissao(novaVenda.id)
-  await calcularComissaoMedico(novaVenda.id)
-
-  // Registra saídas de estoque
-  await registrarSaidaVenda(novaVenda.id, storeId, user.id, (profile as any).tenant_id)
 
   revalidatePath(`/dashboard/loja/${storeId}/vendas`)
   revalidatePath(`/dashboard/loja/${storeId}/financeiro/comissoes`)
-  return { success: true, message: 'Venda finalizada!', vendaId: novaVenda.id, pagamentoId: novoPagamento?.id as number | undefined }
+  return { success: true, message: followupPending ? 'Pagamento confirmado. Confira estoque e comissões da venda.' : 'Venda finalizada!', followupPending, vendaId, pagamentoId: Number(result.payment_id) }
 }
 
 // ================================================================
@@ -4285,6 +4236,7 @@ export async function autenticarFuncionarioPorPin(
   const authorizationPurpose: EmployeeAuthorizationPurpose | null =
     requestedPurpose === 'evaluation_unlink'
       || requestedPurpose === 'installment_receipt_reversal'
+      || requestedPurpose === 'express_payment'
       || requestedPurpose === 'pix_charge_create'
       || requestedPurpose === 'pix_charge_cancel'
       || requestedPurpose === 'pix_charge_recover'
@@ -4335,6 +4287,8 @@ export async function autenticarFuncionarioPorPin(
         ? /^\d+:\d+$/.test(authorizationContext)
         : authorizationPurpose === 'installment_receipt_reversal'
           ? /^(?:\d+|legacy:\d+)$/.test(authorizationContext)
+          : authorizationPurpose === 'express_payment'
+            ? /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:\d+\.\d{2}$/i.test(authorizationContext)
           : authorizationPurpose === 'pix_charge_create'
             ? (/^\d+:\d+\.\d{2}:\d+\.\d{2}:(?:quitacao_total|baixa_parcial|somar_proxima)$/.test(authorizationContext) || /^express:\d+\.\d{2}$/.test(authorizationContext) || /^sale:\d+:\d+\.\d{2}$/.test(authorizationContext))
             : authorizationPurpose === 'pix_charge_cancel' || authorizationPurpose === 'pix_charge_recover'
