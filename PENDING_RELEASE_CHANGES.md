@@ -1,5 +1,9 @@
 # Alterações pendentes para o próximo deploy
 
+- O card Histórico (Vendas) facilita localizar vendas anteriores. O Pergunte pra IA usa os menus atuais e orienta localizar vendas existentes por esse card, conforme o acesso, antes de alterações ou cancelamento.
+
+- O modal de adicionar produtos na Venda Experimental ficou mais amplo, e a lista de resultados pode ultrapassar os limites do modal para facilitar a escolha.
+
 - A área Fiscal informa quando a SEFAZ rejeita a nota por falta da Inscrição Estadual do destinatário. Confirmada a rejeição, a tentativa é encerrada e é possível emitir uma nova nota com os dados corrigidos.
 
 - A troca imediata com produto cadastrado pede o PIN do funcionário responsável e registra ticket, baixa e histórico juntos. Mantém estoque negativo e impede duplicar a mesma tentativa na janela aberta; produtos externos permanecem em triagem sem baixa automática.

@@ -192,6 +192,7 @@ export default async function PrintReciboPage(
 function PrintTrigger() {
     const printScript = `
         (() => {
+            if (window.parent !== window) return
             const closeAfterPrint = () => {
                 window.removeEventListener('afterprint', closeAfterPrint)
                 window.close()
@@ -213,6 +214,6 @@ function PrintTrigger() {
     `
 
     return (
-        <script dangerouslySetInnerHTML={{ __html: printScript }} />
+        <script id="receipt-print-ready" dangerouslySetInnerHTML={{ __html: printScript }} />
     )
 }

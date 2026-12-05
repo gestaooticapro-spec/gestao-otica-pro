@@ -1,3 +1,4 @@
+import type { InstallmentReceiptLine } from '@/lib/installment-receipt-allocation'
 import jsPDF from 'jspdf'
 import { Database } from '@/lib/database.types'
 import { loadStoreLogoDataUrl } from '@/lib/store-logo.server'
@@ -165,6 +166,7 @@ export async function generateReceiptPDF(data: ReceiptData): Promise<Buffer> {
 }
 
 export interface InstallmentReceiptData {
+  allocation?: { installments: InstallmentReceiptLine[]; interest: number }
   customerName: string
   installmentNumber: number
   totalInstallments: number
@@ -596,7 +598,10 @@ export async function generateCustomerPrescriptionSummaryPDF(data: CustomerPresc
 }
 
 export async function generateInstallmentReceiptPDF(data: InstallmentReceiptData): Promise<Buffer> {
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [85, 150] })
+  const allocation = data.allocation
+  const detailsHeight = allocation ? 17 + 5 * (allocation.installments.length + (allocation.interest > 0 ? 1 : 0)) : 0
+  const receiptHeight = 89 + detailsHeight
+  const doc = new jsPDF({ orientation: receiptHeight > 150 ? 'portrait' : 'landscape', unit: 'mm', format: [150, receiptHeight] })
   const pageWidth = doc.internal.pageSize.getWidth()
   const pageHeight = doc.internal.pageSize.getHeight()
   const amount = formatMoneyBR(Number(data.amount))
@@ -610,12 +615,15 @@ export async function generateInstallmentReceiptPDF(data: InstallmentReceiptData
   const receiptGeneratedAt = new Date().toLocaleDateString('pt-BR')
   const logoDataUrl = await loadStoreLogoDataUrl(data.store.logoFile)
   const contentLeft = logoDataUrl ? 28 : 10
-  const referenceLabel = data.referenceLabel || 'PARCELA'
-  const referenceValue = data.referenceValue || `${data.installmentNumber} de ${data.totalInstallments}`
+  const referenceLabel = allocation ? 'RECEBIMENTO DO CARNÊ' : data.referenceLabel || 'PARCELA'
+  const referenceValue = allocation
+    ? `${allocation.installments.length} ${allocation.installments.length === 1 ? 'parcela' : 'parcelas'} neste recebimento`
+    : data.referenceValue || `${data.installmentNumber} de ${data.totalInstallments}`
   const receiptTitle = data.receiptTitle || 'RECIBO DE PAGAMENTO'
-  const defaultDeclaration = `Recebemos de ${data.customerName || 'Consumidor Final'} a importancia de ${amount}, referente ao pagamento da parcela ${data.installmentNumber}/${data.totalInstallments}, com vencimento em ${dueDate}.`
-  const declaration = data.declarationText || defaultDeclaration
-  const footerNote = data.footerNote || 'Documento nao fiscal emitido para comprovacao de recebimento desta parcela.'
+  const declaration = data.declarationText || (allocation
+    ? 'O recebimento foi distribuído entre as parcelas abaixo.'
+    : 'Comprovante do pagamento referente à parcela identificada acima.')
+  const footerNote = data.footerNote || 'Documento não fiscal. Comprovante de recebimento.'
 
   doc.setFillColor(15, 23, 42)
   doc.rect(0, 0, pageWidth, 21, 'F')
@@ -682,23 +690,23 @@ export async function generateInstallmentReceiptPDF(data: InstallmentReceiptData
   if (data.isReprint) {
     doc.setDrawColor(234, 88, 12)
     doc.setTextColor(234, 88, 12)
-    doc.roundedRect(pageWidth - 39, 29, 29, 5, 2, 2)
+    doc.roundedRect(pageWidth - 39, 14, 29, 5, 2, 2)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(6)
-    doc.text('REIMPRESSAO', pageWidth - 24.5, 32.3, { align: 'center' })
+    doc.text('REIMPRESSÃO', pageWidth - 24.5, 17.3, { align: 'center' })
   }
 
   doc.setTextColor(17, 24, 39)
   doc.setDrawColor(226, 232, 240)
   doc.setFillColor(248, 250, 252)
-  doc.roundedRect(10, 31, 78, 14, 3, 3, 'FD')
-  doc.roundedRect(92, 31, pageWidth - 102, 14, 3, 3, 'FD')
+  doc.roundedRect(10, 31, 78, 18, 3, 3, 'FD')
+  doc.roundedRect(92, 31, pageWidth - 102, 18, 3, 3, 'FD')
 
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(6.1)
   doc.setTextColor(100, 116, 139)
   doc.text('CLIENTE', 14, 35.8)
-  doc.text(referenceLabel, 14, 41.8)
+  doc.text(referenceLabel, 14, 45.8)
 
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(8.4)
@@ -706,37 +714,37 @@ export async function generateInstallmentReceiptPDF(data: InstallmentReceiptData
   const customerLines = doc.splitTextToSize(data.customerName || 'Consumidor Final', 70)
   doc.text(customerLines.slice(0, 2), 14, 39)
   doc.setFontSize(7.6)
-  doc.text(referenceValue, 14, 44.2)
+  doc.text(referenceValue, 14, 48.2)
 
   doc.setFontSize(6.1)
   doc.setTextColor(100, 116, 139)
-  doc.text('VENCIMENTO', 96, 35.8)
+  if (!allocation) doc.text('VENCIMENTO', 96, 35.8)
   doc.text('PAGO EM', 96, 41.8)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(7.6)
   doc.setTextColor(15, 23, 42)
-  doc.text(dueDate, 96, 39)
+  if (!allocation) doc.text(dueDate, 96, 39)
   doc.text(paymentDate, 96, 44.2)
 
   doc.setFillColor(239, 246, 255)
   doc.setDrawColor(147, 197, 253)
-  doc.roundedRect(10, 48.5, pageWidth - 20, 12.5, 3, 3, 'FD')
+  doc.roundedRect(10, 52.5, pageWidth - 20, 12.5, 3, 3, 'FD')
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(6.1)
   doc.setTextColor(37, 99, 235)
-  doc.text('VALOR RECEBIDO', 14, 53.5)
+  doc.text('VALOR RECEBIDO', 14, 57.5)
   doc.setFontSize(14)
   doc.setTextColor(30, 41, 59)
-  doc.text(amount, 14, 58.8)
+  doc.text(amount, 14, 62.8)
 
   if (data.contractSummary) {
     const summaryLines = [
       ['Contrato', formatMoneyBR(data.contractSummary.contractAmount)],
-      ['Pago', formatMoneyBR(data.contractSummary.paidAmount)],
-      ['Falta', formatMoneyBR(data.contractSummary.remainingAmount)],
+      [allocation ? 'Total já pago' : 'Pago', formatMoneyBR(data.contractSummary.paidAmount)],
+      [allocation ? 'Saldo atual' : 'Falta', formatMoneyBR(data.contractSummary.remainingAmount)],
     ]
     summaryLines.forEach(([label, value], index) => {
-      const lineY = 52.4 + (index * 3.1)
+      const lineY = 56.4 + (index * 3.1)
       doc.setFont('helvetica', 'normal')
       doc.setFontSize(5.2)
       doc.setTextColor(100, 116, 139)
@@ -752,10 +760,36 @@ export async function generateInstallmentReceiptPDF(data: InstallmentReceiptData
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(6.3)
   const declarationLines = doc.splitTextToSize(declaration, pageWidth - 24)
-  doc.text(declarationLines.slice(0, 2), 10, 65.5, {
+  doc.text(declarationLines.slice(0, 2), 10, 69.5, {
     maxWidth: pageWidth - 24,
     lineHeightFactor: 1,
   })
+
+  if (allocation) {
+    const headerY = 79
+    doc.setFillColor(241, 245, 249)
+    doc.rect(10, headerY - 3.6, pageWidth - 20, 5, 'F')
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(6.4)
+    doc.text('Parcela', 12, headerY)
+    doc.text('Vencimento', 34, headerY)
+    doc.text('Principal aplicado', 91, headerY, { align: 'right' })
+    doc.text('Situação após o pagamento', 101, headerY)
+    doc.setFont('helvetica', 'normal')
+    allocation.installments.forEach((row, i) => {
+      const y = headerY + 5 * (i + 1)
+      const label = row.status === 'settled' ? 'Quitada' : row.status === 'partial' ? 'Pagamento parcial' : 'Somente juros'
+      doc.text(String(row.number), 12, y)
+      doc.text(formatDateBR(row.dueDate), 34, y)
+      doc.text(formatMoneyBR(row.principal), 91, y, { align: 'right' })
+      doc.text(label, 101, y)
+    })
+    if (allocation.interest > 0) {
+      const y = headerY + 5 * (allocation.installments.length + 1)
+      doc.text('Juros recebidos', 12, y)
+      doc.text(formatMoneyBR(allocation.interest), 91, y, { align: 'right' })
+    }
+  }
 
   doc.setDrawColor(203, 213, 225)
   doc.line(10, pageHeight - 12, pageWidth - 10, pageHeight - 12)

@@ -6,16 +6,16 @@ Referência para conhecer o produto, apoiar futuras peças de apresentação e o
 
 - O MB Optical acompanha a operação de uma ótica: atendimento, venda, ordem de serviço (OS), laboratório, entrega, financeiro, relacionamento e gestão.
 - Esta base segue a jornada da loja e inclui recursos de apoio que participam dessa jornada. Páginas internas de criação de gabaritos, modelos de lentes e outras ferramentas que não pertencem ao fluxo da loja ficam fora do escopo.
-- **As telas de venda consideradas operacionais são a venda expressa e a venda experimental.** Segundo o responsável pelo produto, a outra tela de venda não funciona; não usá-la como referência de funcionalidade ou como caminho de atendimento.
+- **As telas de venda consideradas operacionais são a venda expressa e a Venda de Receituário.** Segundo o responsável pelo produto, a outra tela de venda não funciona; não usá-la como referência de funcionalidade ou como caminho de atendimento.
 - Uma capacidade descrita aqui pode depender de módulo, configuração, perfil, integração, equipamento ou disponibilidade por loja. Os detalhes estão na seção **Configurações e disponibilidade** e também junto aos fluxos relevantes.
 - A Neosmart é um produto e repositório separado. Este sistema mantém o backoffice e endpoints de integração; não apresentar a experiência da Neosmart como função nativa deste produto sem explicar a integração.
 - Os possíveis diferenciais reunidos ao fim são pistas para a landing page. A comparação com concorrentes exige pesquisa específica antes de afirmar exclusividade ou superioridade.
 
-Fontes gerais: `README.md`, `src/components/SideNav.tsx`, `src/components/operator-menu/OperatorMenuAtendimento.tsx`, `src/components/operator-menu/OperatorMenuLojaVazia.tsx`, `src/lib/store-modules.ts`.
+Fontes gerais: `README.md`, `src/components/operator-menu/OperatorMenuAtendimento.tsx`, `src/components/operator-menu/OperatorMenuLojaVazia.tsx`, `src/lib/store-modules.ts`.
 
 ## Visão da jornada
 
-Uma jornada típica de óculos pode começar na busca ou cadastro do cliente, seguir pela venda experimental e pela OS, passar pelo laboratório e pela entrega, e continuar no pós-venda. Pagamentos, carnê e cobrança acompanham o compromisso financeiro em paralelo. A venda expressa atende uma jornada mais curta de produtos de balcão.
+Uma jornada típica de óculos pode começar na busca ou cadastro do cliente, seguir pela Venda de Receituário e pela OS, passar pelo laboratório e pela entrega, e continuar no pós-venda. Pagamentos, carnê e cobrança acompanham o compromisso financeiro em paralelo. A venda expressa atende uma jornada mais curta de produtos de balcão.
 
 Essas etapas não são obrigatórias para toda venda: o caminho depende do que está sendo vendido e dos recursos da loja. O histórico permite voltar a vendas, receitas, ordens e informações financeiras relacionadas ao cliente.
 
@@ -27,7 +27,7 @@ Na Central de Operações, abaixo de **Pontos de Atenção**, use **Não sabe co
 
 As respostas usam esta base de conhecimento e as configurações da loja ativa. As páginas sugeridas podem aparecer como links; funções como recebimento de parcelas podem abrir a janela correspondente. O acesso continua sujeito às permissões e aos módulos da loja. A assistente orienta o uso; as operações e autorizações são realizadas pela pessoa nas telas próprias do sistema.
 
-Esta seção descreve caminhos e procedimentos identificados no código local. Os nomes abaixo correspondem à Central de Operações com os cartões **Atendimento** e **Loja Vazia**; em uma navegação com barra lateral, os nomes equivalentes aparecem no mapa de destinos. Alguns botões só aparecem conforme o módulo, o papel do usuário, o estado da venda e a configuração da loja. Se a tela apresentada for diferente, confirme o que a pessoa está vendo antes de indicar o próximo passo.
+Esta seção descreve caminhos e procedimentos identificados no código local. Os nomes abaixo correspondem à Central de Operações com os cartões **Atendimento** e **Loja Vazia**. Alguns botões só aparecem conforme o módulo, o papel do usuário, o estado da venda e a configuração da loja. Se a tela apresentada for diferente, confirme o que a pessoa está vendo antes de indicar o próximo passo.
 
 Para uma futura assistente: explique o caminho e depois os passos; use apenas destinos confirmados nesta base e os dados da loja ativa. Não invente botões, permissões, resultados ou identificadores. Um link para uma página não autoriza o acesso: respeite os mesmos controles do sistema. Não peça senha ou PIN na conversa; a identificação deve ser feita somente na janela própria do sistema. A assistente não deve afirmar que registrou, enviou, recebeu ou confirmou uma operação que o usuário ainda precisa realizar.
 
@@ -35,44 +35,44 @@ Para uma futura assistente: explique o caminho e depois os passos; use apenas de
 
 Os endereços abaixo são **modelos de rota**, não links prontos: `{storeId}` representa a loja ativa autorizada. Só construir um endereço de registro específico quando o sistema fornecer o identificador certo e verificar o acesso. Não substituir o identificador por um número adivinhado, nem criar um link direto para uma janela que não possui rota própria.
 
-| Destino | Caminho pela Central ou pela barra lateral | Rota ou tipo de acesso | Condição relevante |
+| Destino | Caminho pela Central | Rota ou tipo de acesso | Condição relevante |
 | --- | --- | --- | --- |
-| Atendimento / Receituário | **Atendimento → Receituário**; na barra lateral, **Atendimento → Venda Óculos** | `/dashboard/loja/{storeId}/atendimento` | Selecionar cliente e vendedor antes de abrir a venda. |
+| Atendimento / Receituário | **Atendimento → Receituário** | `/dashboard/loja/{storeId}/atendimento` | Selecionar cliente e vendedor antes de abrir a venda. |
 | Venda rápida | **Atendimento → Venda Rápida** | `/dashboard/loja/{storeId}/pdv-express` | Módulo de venda rápida habilitado. |
-| Parcelas no atendimento | **Atendimento → Parcelas**; na barra lateral, **Baixa Parcelas** | Abre um modal, sem página própria para essa ação. | Módulo de parcelamento e acesso permitido. |
-| Entrega | **Atendimento → Entrega**; na barra lateral, **Entrega Óculos** | `/dashboard/loja/{storeId}/entrega` | Apresenta OSs prontas ainda não entregues. |
+| Parcelas no atendimento | **Atendimento → Parcelas** | Abre um modal, sem página própria para essa ação. | Módulo de parcelamento e acesso permitido. |
+| Entrega | **Atendimento → Entrega** | `/dashboard/loja/{storeId}/entrega` | Apresenta OSs prontas ainda não entregues. |
 | Assistência | **Atendimento → Assistência** | `/dashboard/loja/{storeId}/assistencia` | Conforme o acesso da pessoa. |
 | Clientes | **Atendimento → Clientes** | `/dashboard/loja/{storeId}/clientes` | Conforme o acesso da pessoa. |
-| Busca | **Atendimento → Busca**; na barra lateral, **Busca Universal** | `/dashboard/loja/{storeId}/consultas` | Conforme o acesso da pessoa. |
+| Busca | **Atendimento → Busca** | `/dashboard/loja/{storeId}/consultas` | Conforme o acesso da pessoa. |
 | Dossiê | **Atendimento → Dossiê** | Busca em modal e abre o histórico do cliente selecionado. | Não há um endereço genérico para o histórico sem identificar o cliente. |
-| Enviar Informação | **Atendimento → Enviar Informação**; na barra lateral, **Consulta Cliente** | Abre um modal, sem página própria para essa ação. | O envio por WhatsApp depende do canal e do contato. |
+| Enviar Informação | **Atendimento → Enviar Informação** | Abre um modal, sem página própria para essa ação. | O envio por WhatsApp depende do canal e do contato. |
 | Avaliação | **Atendimento → Avaliação** | `/dashboard/loja/{storeId}/avaliacao` | Análise pré-venda habilitada para a loja. |
 | Tabela de Preços | **Atendimento → Tabela de Preços** | `/dashboard/loja/{storeId}/tabela-precos` | Tabelas globais habilitadas e catálogo disponível. |
-| Laboratório | **Loja Vazia → Laboratório**; na barra lateral, **Rastrear Lentes** | `/dashboard/loja/{storeId}/laboratorio` | Conforme o acesso da pessoa. |
-| Gaveta | **Loja Vazia → Gaveta**; na barra lateral, **Gaveta (Prontos)** | `/dashboard/loja/{storeId}/gaveta` | Consulta dos óculos prontos que aguardam retirada. |
-| Histórico de vendas | **Loja Vazia → Histórico**; na barra lateral, **Histórico Vendas** | `/dashboard/loja/{storeId}/vendas?mode=historico` | Há filtros de período; o acesso depende do perfil. |
+| Laboratório | **Loja Vazia → Laboratório** | `/dashboard/loja/{storeId}/laboratorio` | Conforme o acesso da pessoa. |
+| Gaveta | **Loja Vazia → Gaveta** | `/dashboard/loja/{storeId}/gaveta` | Consulta dos óculos prontos que aguardam retirada. |
+| Histórico de vendas | **Loja Vazia → Histórico (Vendas)** | `/dashboard/loja/{storeId}/vendas?mode=historico` | Há filtros de período; o acesso depende do perfil. |
 | Cobrança | **Loja Vazia → Cobrança** | `/dashboard/loja/{storeId}/cobranca` | Módulo de parcelamento e acesso permitido. |
 | Consulta de parcelas | **Loja Vazia → Parcelamentos** | `/dashboard/loja/{storeId}/financeiro/parcelas` | Módulo de parcelamento e acesso permitido. É a consulta, distinta do modal de recebimento do Atendimento. |
 | Pós-venda | **Loja Vazia → Pós-Venda** | `/dashboard/loja/{storeId}/pos-venda` | Módulo de pós-venda e acesso permitido. |
-| Movimentações de estoque | **Loja Vazia → Movimentação**; na barra lateral, **Movimentações** | `/dashboard/loja/{storeId}/estoque/movimentacoes` | A confirmação de movimentação solicita identificação. |
-| Produtos | **Loja Vazia → Cadastros**; na barra lateral, **Produtos & Preços** | `/dashboard/loja/{storeId}/cadastros` | Conforme o acesso da pessoa. |
-| Importação XML | **Loja Vazia → XML**; na barra lateral, **Importar XML** | `/dashboard/loja/{storeId}/importacao` | Conforme o acesso da pessoa. |
+| Movimentações de estoque | **Loja Vazia → Movimentação** | `/dashboard/loja/{storeId}/estoque/movimentacoes` | A confirmação de movimentação solicita identificação. |
+| Produtos | **Loja Vazia → Cadastros** | `/dashboard/loja/{storeId}/cadastros` | Conforme o acesso da pessoa. |
+| Importação XML | **Loja Vazia → XML** | `/dashboard/loja/{storeId}/importacao` | Conforme o acesso da pessoa. |
 | Etiquetas | **Loja Vazia → Etiquetas** | `/dashboard/loja/{storeId}/estoque/etiquetas` | Módulo de etiquetas e acesso permitido. |
-| Livro caixa | **Loja Vazia → Caixa**; na barra lateral, **Livro Caixa** | `/dashboard/loja/{storeId}/financeiro/caixa` | Conforme o acesso da pessoa e a situação do caixa. |
+| Livro caixa | **Loja Vazia → Caixa** | `/dashboard/loja/{storeId}/financeiro/caixa` | Conforme o acesso da pessoa e a situação do caixa. |
 | Contas a pagar | **Gerência → Contas a Pagar** | `/dashboard/loja/{storeId}/financeiro/contas` | Acesso gerencial. |
 | Comissões | **Gerência → Comissões** | `/dashboard/loja/{storeId}/financeiro/comissoes` | Acesso gerencial. |
 | Relatórios | **Gerência → Central de Relatórios** | `/dashboard/loja/{storeId}/reports` | Acesso gerencial; alguns relatórios dependem de módulos. |
 | Configurações | **Gerência → Configuração** | `/dashboard/loja/{storeId}/config` | Acesso gerencial. |
 
-Uma venda específica é aberta na rota `/dashboard/loja/{storeId}/vendas/{vendaId}/experimental` depois de identificada em uma busca, histórico ou outro fluxo válido. Nunca orientar pela antiga página de venda. As rotas da tabela foram conferidas em `src/components/SideNav.tsx`, `src/components/operator-menu/OperatorMenuAtendimento.tsx`, `src/components/operator-menu/OperatorMenuLojaVazia.tsx` e `src/components/manager-menu/ManagerLayout.tsx`.
+Uma venda específica é aberta na rota `/dashboard/loja/{storeId}/vendas/{vendaId}/experimental` depois de identificada em uma busca, histórico ou outro fluxo válido. Nunca orientar pela antiga página de venda. As rotas da tabela foram conferidas em `src/components/operator-menu/OperatorMenuAtendimento.tsx`, `src/components/operator-menu/OperatorMenuLojaVazia.tsx` e `src/components/manager-menu/ManagerLayout.tsx`.
 
 ### Como localizar ou cadastrar um cliente?
 
-1. Para iniciar uma venda de óculos, abra **Atendimento → Receituário**. Na barra lateral, o nome é **Venda Óculos**. Em **Selecione o cliente**, digite nome, razão social, nome fantasia, CPF, CNPJ, celular ou telefone. Para telefone, use ao menos três dígitos; números completos funcionam com ou sem máscara e com +55. A busca fica na loja autorizada e mostra até 50 cadastros. Confira o titular antes de escolher entre resultados parecidos.
+1. Para iniciar uma venda de óculos, abra **Atendimento → Receituário**. Em **Selecione o cliente**, digite nome, razão social, nome fantasia, CPF, CNPJ, celular ou telefone. Para telefone, use ao menos três dígitos; números completos funcionam com ou sem máscara e com +55. A busca fica na loja autorizada e mostra até 50 cadastros. Confira o titular antes de escolher entre resultados parecidos.
 2. Confira o nome e o CPF ou CNPJ antes de selecionar. O aviso **Inadimplente** sinaliza parcelas vencidas e permite continuar a venda. **Observação para atendimento** mostra em âmbar as orientações do cadastro. As anotações identificadas como migração ficam disponíveis no cadastro do cliente.
 3. Se for um cliente novo, use **Novo Cadastro**, informe nome completo e celular e escolha **Salvar e selecionar**. O cadastro rápido não abre a venda sozinho.
 4. Depois da seleção, a tela mostra as duas vendas mais recentes, com paciente, produtos e receita quando existirem. Essa lista não abre a venda. **Raio-X** abre o histórico completo do cliente. O **Dossiê**, no menu Atendimento, também busca o cliente e abre esse histórico.
-5. O dependente ou paciente não é escolhido nesta tela. Ele entra depois, na OS da venda experimental.
+5. O dependente ou paciente não é escolhido nesta tela. Ele entra depois, na OS da Venda de Receituário.
 
 Para pesquisar sem começar uma venda, use **Atendimento → Busca** ou **Clientes**. A Busca procura na mesma loja por nome, CPF, telefone, código de barras, número da venda ou da OS. Uma venda encontrada abre a tela experimental; uma venda histórica importada abre a tela própria de histórico importado.
 
@@ -82,7 +82,7 @@ Fontes: `src/app/dashboard/loja/[storeId]/atendimento/page.tsx`, `src/components
 
 A venda rápida depende do módulo correspondente. Se **Venda Rápida** não aparecer, confirme a loja e peça ao responsável para verificar o módulo.
 
-1. Abra **Atendimento → Venda Rápida**. Na barra lateral, o nome também é **Venda Rápida**.
+1. Abra **Atendimento → Venda Rápida**.
 2. Em **Vendedor Responsável**, selecione o vendedor. Sem vendedor, **Pagar agora** não abre o pagamento e a tela avisa para selecionar o vendedor. Com a cesta e o vendedor prontos, F2 também abre o pagamento.
 3. Em **Adicionar Produto**, bipe ou digite o produto e selecione o resultado para a **Cesta de Compras**. O preço exibido pode ser ajustado. Cada item pode ser removido; **Limpar tudo** esvazia a cesta.
 4. Confira **Total do Investimento** e escolha **Pagar agora**.
@@ -93,8 +93,8 @@ Na aba **Pagamento**:
 - A forma inicial é **PIX Remoto**. Também podem aparecer **PIX na maquininha**, **Dinheiro**, **Cartão Débito** e **Cartão Crédito**. **Pix Sicredi** só aparece quando a loja tem essa integração. Esta aba não oferece cheque, transferência, boleto nem crédito em loja.
 - **PIX Remoto** e as demais formas, exceto Pix Sicredi, registram o recebimento informado pela equipe. Não geram cobrança Pix integrada e não confirmam, por si sós, que o dinheiro foi transferido.
 - A data dessa tela é o dia atual e não pode ser alterada. O campo **Observação / CPF**, quando preenchido, fica registrado na observação do pagamento.
-- O seletor **Parcelas** dessa aba não é o carnê da loja. Confirmar a venda rápida também não gera o controle de parcelas de cartão ou cheque que o pagamento da venda experimental gera. Para carnê, use a aba **Carnê**. Para esse controle de cartão ou cheque, registre o pagamento na venda experimental.
-- Escolha **Confirmar Pagamento** e informe o PIN na janela do sistema. Se o valor pago for inferior ao total da cesta, a conclusão é bloqueada antes de criar a venda, mesmo que falte apenas um centavo. Para pagamentos parciais, use a **Venda Experimental**. Na confirmação aceita, a Venda Expressa é gravada como **Fechada**, com saldo a receber zerado.
+- O seletor **Parcelas** dessa aba não é o carnê da loja. Confirmar a venda rápida também não gera o controle de parcelas de cartão ou cheque que o pagamento da Venda de Receituário gera. Para carnê, use a aba **Carnê**. Para esse controle de cartão ou cheque, registre o pagamento na Venda de Receituário.
+- Escolha **Confirmar Pagamento** e informe o PIN na janela do sistema. Se o valor pago for inferior ao total da cesta, a conclusão é bloqueada antes de criar a venda, mesmo que falte apenas um centavo. Para pagamentos parciais, use a **Venda de Receituário**. Na confirmação aceita, a Venda Expressa é gravada como **Fechada**, com saldo a receber zerado.
 - **Pix Sicredi** usa **Gerar Pix da venda** e exige PIN. O valor precisa ser o total da cesta. O pagamento só entra na venda depois da confirmação do Sicredi. Enquanto o QR Code estiver pendente, **Cancelar Pix e voltar a venda** cancela a cobrança e a venda provisória e devolve o carrinho, desde que ainda não exista pagamento. Isso não é estorno de um pagamento já confirmado. Se o Pix já tiver sido pago, siga a mensagem da tela.
 
 Depois da confirmação, a tela mostra **Venda Realizada**, pode abrir o recibo e oferece **Reimprimir Recibo** e **Nova Venda (Sair)**. **Emitir NFC-e** só aparece com o módulo fiscal. Essa tela concluída não remove o pagamento. O pagamento direto da venda rápida fica no cliente **Consumidor Final**.
@@ -116,13 +116,13 @@ A nova venda não começa nestes casos:
 - Se o cliente tem avaliação atualizada nos últimos 7 dias, ainda sem venda exportada e sem desfecho, a tela avisa e pergunta se deseja abrir **Avaliação**. Recusar o aviso não cria a venda. A avaliação pode estar no titular ou no responsável. O menu **Avaliação** só aparece quando o módulo está habilitado.
 - Se a mensalidade da loja bloqueia novas vendas, a mensagem diz para consultar o aviso de cobrança. Não há outro caminho para iniciar.
 
-Para continuar uma venda já criada, use **Atendimento → Busca** e abra o resultado em **Vendas**. **Loja Vazia → Histórico** abre a **Central de Vendas** no modo histórico; na barra lateral, o nome é **Histórico Vendas** e o acesso é de administração, gerência ou operação da loja. Vendedor e técnico usam a Busca. A venda normal abre na experimental. A venda histórica importada abre a tela de histórico importado. Nunca use a página antiga de venda. O dossiê das duas últimas compras no Receituário não é o caminho para retomar a venda.
+Para localizar, cancelar, alterar ou continuar uma venda já criada, abra **Loja Vazia → Histórico (Vendas)** e selecione a venda na **Central de Vendas**. O acesso é de administração, gerência ou operação da loja. Vendedor e técnico usam **Atendimento → Busca** e abrem o resultado em **Vendas**. A venda normal abre na experimental. A venda histórica importada abre a tela própria de histórico importado. **Atendimento → Receituário** inicia uma nova venda e não deve ser indicado como caminho para abrir uma venda existente. A lista das duas compras recentes nessa tela não abre a venda.
 
 Fontes: `src/app/dashboard/loja/[storeId]/atendimento/page.tsx`, `src/components/vendas/VendaInterfaceExperimental.tsx`, `src/components/vendas/AddItemFormExperimental.tsx`, `src/components/vendas/VendasListInterface.tsx`.
 
 ### Como incluir ou remover um produto na venda de óculos?
 
-Na venda experimental aberta, use **Produtos → Novo Produto**.
+Na Venda de Receituário aberta, use **Produtos → Novo Produto**.
 
 1. Em **Descrição / Busca**, digite nome ou código e escolha o produto na lista. A lista mostra tipo, estoque quando existir e preço.
 2. Confira o **Tipo**. As opções são **Lente**, **Armação**, **Solar**, **Tratamento**, **Serviço** e **Outro**.
@@ -173,7 +173,7 @@ Se não houver carnê e o pagamento deixar **A Receber** zerado, a venda é fech
 
 Para o carnê, a venda precisa estar aberta, o módulo de parcelamento precisa estar habilitado e ainda não pode existir carnê nessa venda. Só existe um carnê por venda.
 
-1. Na venda experimental, abra **Parcelamento → Novo Parcelamento**. Se faltar CPF ou CNPJ, ou telefone, a tela pede para completar o cadastro antes de abrir o formulário.
+1. Na Venda de Receituário, abra **Parcelamento → Novo Parcelamento**. Se faltar CPF ou CNPJ, ou telefone, a tela pede para completar o cadastro antes de abrir o formulário.
 2. O campo **Valor Total** começa com **A Receber**. Informe o **1º Vencimento**; a sugestão usa o mesmo dia do mês seguinte no calendário local do navegador. Se esse dia não existir, usa o último dia do mês, como 31 de janeiro → 28 de fevereiro (29 em ano bissexto). Você pode ajustar a data. Escolha a quantidade, de 1 a 24.
 3. Clique em **Calcular**. As parcelas seguintes vencem mês a mês. Os valores podem ser ajustados parcela a parcela. A soma precisa corresponder ao valor financiado; se não corresponder, a tela mostra **Soma inválida** e não confirma.
 4. A observação desse formulário de criação pode ser preenchida. Escolha **Gerar Carnê**. Se faltar o documento ou o celular do cadastro, complete os dados na janela apresentada. Depois informe o PIN na janela **Autorizar Emissão**. O funcionário precisa estar ativo na loja.
@@ -188,7 +188,7 @@ Se o carnê cobrir todo o saldo, a venda é fechada automaticamente, mesmo com p
 A correção depende do que foi lançado errado. Não use o Livro Caixa para apagar o valor e não use **Reverter**: **Reverter** é o fluxo da parcela.
 
 - Para mudar somente a forma ou o parcelamento, com o valor certo, o Livro Caixa tem o lápis **Alterar forma de pagamento**. Ele pede o PIN de quem registrou o pagamento, quando esse responsável está gravado. A janela oferece **PIX Remoto**, **PIX na maquininha**, **Dinheiro**, **Cartão Débito**, **Cartão Crédito** e **Cheque-Pré**. Confira a quantidade de parcelas, inclusive ao manter a mesma forma. Cartão de crédito e cheque refazem os recebíveis pendentes; dinheiro, Pix manual e débito retiram essa agenda pendente. O valor e a data original do pagamento são preservados. Se já houver recebimento ou conciliação, a edição é bloqueada: procure o responsável financeiro. Crédito em Loja, Pix integrado e recebimentos de carnê exigem seus fluxos próprios. A alteração não movimenta dinheiro no banco ou operadora.
-- Para remover o valor, abra a venda experimental. Em **Pagamentos**, passe o mouse sobre a linha **Entrada / pagamento direto** e use a lixeira **Estornar / Remover**. Confirme **Remover pagamento**. Não há PIN nessa confirmação. A remoção devolve o valor a **A Receber** e também remove os recebíveis de cartão ou cheque ligados àquele pagamento. Pagamento de parcela não aparece nessa lista e não pode ser removido por ela.
+- Para remover o valor, abra a Venda de Receituário. Em **Pagamentos**, passe o mouse sobre a linha **Entrada / pagamento direto** e use a lixeira **Estornar / Remover**. Confirme **Remover pagamento**. Não há PIN nessa confirmação. A remoção devolve o valor a **A Receber** e também remove os recebíveis de cartão ou cheque ligados àquele pagamento. Pagamento de parcela não aparece nessa lista e não pode ser removido por ela.
 - A lixeira fica desabilitada com a venda **Fechada**, **Cancelada** ou **Devolvida**. A venda rápida confirmada já nasce fechada. **Reabrir**, quando aparecer, pede PIN do vendedor original ou de um gerente e só é oferecido no dia da criação ou até dois dias depois do fechamento. Reabrir também desfaz saídas de estoque e comissões daquele fechamento. Se o botão não aparecer, procure o responsável.
 - Venda histórica importada não aceita essa remoção. Para **Crédito em Loja**, a confirmação informa que o valor será devolvido à carteira do cliente que pagou, mesmo se a venda mudou de titular. A remoção registra o estorno no extrato e recalcula o saldo da venda. Se a carteira original ou o débito não puderem ser conferidos, o sistema bloqueia a operação; procure o responsável para revisar o lançamento.
 - Nas outras formas, a remoção exige venda **Em Aberto** e exclui o pagamento e seus recebíveis juntos, atualizando o saldo. Se qualquer etapa falhar, nenhuma dessas alterações é salva. O lançamento original fica preservado no histórico de auditoria. **Pix Sicredi** ou pagamento ligado à cobrança integrada exige revisão da conciliação; não use a lixeira para apagar esse recebimento. Remover um registro local não devolve dinheiro pelo banco ou cartão. Se a tela informar comissão pendente de revisão após a remoção, encaminhe esse acerto ao responsável.
@@ -197,20 +197,20 @@ O ícone de apagar do Livro Caixa vale para lançamento manual. No pagamento vin
 
 ### Como fechar, cancelar ou reabrir a venda?
 
-Na venda experimental aberta, a barra inferior oferece **Cancelar**, **Abandonada** e **Finalizar Venda** ou **Falta Destinar**.
+Para localizar uma venda existente, abra **Loja Vazia → Histórico (Vendas)** e selecione a venda; vendedor e técnico usam **Atendimento → Busca**. Não indique **Atendimento → Receituário** para localizar uma venda existente: esse caminho inicia uma nova venda. Na Venda de Receituário aberta, a barra inferior oferece **Cancelar**, **Abandonada** e **Finalizar Venda** ou **Falta Destinar**.
 
 - **Finalizar Venda** pede PIN na janela **Confirmar Fechamento**. Ele aparece quando não há saldo a receber; ter carnê não libera saldo ainda descoberto. O servidor confere novamente o saldo ao fechar. Um pagamento direto que zera o saldo sem carnê, ou um carnê que cobre o saldo, já fecha a venda sem esse clique.
 - **Cancelar** pede confirmação e só aparece na venda aberta. Não é o caminho para apagar um pagamento isolado.
 - **Abandonada** abre uma janela que pede o motivo e oferece **Devolver ao Estoque**, **Lançar como PERDA** ou **Nenhuma Ação** para a lente, antes de **Confirmar Abandono**. A venda fica cancelada. Também não serve para corrigir um pagamento.
 - Com a venda **Fechada**, **Reabrir** segue as condições acima. **Devolução** aparece quando o status é **Fechada**, mas só conclui para venda integralmente quitada, sem carnê e não histórica. A janela inclui todos os itens e mostra o valor final, com desconto, que será devolvido em **Crédito em Loja**. Informe a condição de cada item e autorize pelo PIN. Devolução parcial, venda com carnê e estorno em dinheiro estão indisponíveis. Itens intactos com saída comprovada retornam ao estoque; defeitos não sofrem nova baixa. Itens sem produto cadastrado não geram entrada de estoque. Sobras exigem uma lente individual com variante original identificada. A venda fica **Devolvida** e não pode ser reaberta por esse fluxo. Comissões pendentes são estornadas; se houver comissão já paga, a confirmação avisa que é necessário acerto manual. O procedimento não cancela a nota fiscal nem devolve dinheiro pelo banco/cartão. Se houver Pix pendente ou registro antigo de devolução, siga a mensagem e peça revisão do histórico.
-- Para devolver uma venda originada na **Venda Expressa**, abra a venda na **Venda Experimental**. Se o titular ainda for **Consumidor Final**, identifique o cliente titular antes de continuar: esse cadastro é compartilhado e não pode receber o crédito da devolução.
+- Para devolver uma venda originada na **Venda Expressa**, abra a venda na **Venda de Receituário**. Se o titular ainda for **Consumidor Final**, identifique o cliente titular antes de continuar: esse cadastro é compartilhado e não pode receber o crédito da devolução.
 - **Recibos** permanece disponível para impressão dos pagamentos. **NFC-e** só aparece com o módulo fiscal.
 
 Fontes: `README.md` — regra financeira; `src/components/vendas/VendaInterfaceExperimental.tsx`, `src/components/vendas/FinanciamentoBox.tsx`, `src/components/vendas/VendaActions.tsx`.
 
 ### Como renegociar o carnê ou receber uma entrada depois?
 
-**Renegociar** fica no carnê já emitido, na seção **Parcelamento** da venda experimental. O botão não aparece em venda cancelada, em carnê histórico importado nem quando todas as parcelas estão pagas. Ele aparece em venda **Fechada** enquanto ainda houver saldo no carnê.
+**Renegociar** fica no carnê já emitido, na seção **Parcelamento** da Venda de Receituário. O botão não aparece em venda cancelada, em carnê histórico importado nem quando todas as parcelas estão pagas. Ele aparece em venda **Fechada** enquanto ainda houver saldo no carnê.
 
 1. Escolha **Renegociar**. A tela pede confirmação e avisa que os recebimentos já feitos serão preservados. Se não houver saldo em aberto, a renegociação não começa.
 2. O campo **Novo saldo parcelado** começa com o saldo ainda em aberto. Esse saldo desconta o que já foi recebido, transferido ou encerrado em renegociação anterior. Não inclui o dinheiro já pago.
@@ -233,7 +233,7 @@ Fontes: `README.md` — regra financeira; `src/components/vendas/FinanciamentoBo
 
 Receber parcela não é pagamento direto da venda e não é contato de cobrança. O módulo de parcelamento precisa estar habilitado. O acesso à janela pode existir para o vendedor; a lista **Parcelamentos** e a tela **Cobrança** dependem do perfil.
 
-1. Abra **Atendimento → Parcelas**. Na barra lateral, o acesso equivalente é **Baixa Parcelas**. Isso abre uma janela de busca, sem página própria.
+1. Abra **Atendimento → Parcelas**. Isso abre uma janela de busca, sem página própria.
 2. Busque o cliente. A busca mostra quem tem parcela pendente; quem não tem pode não aparecer. Na lista de compras, localize a venda, confira vencimento, valor da parcela, o que já foi recebido, valores transferidos e **Valor a Receber**. Selecione a parcela pendente.
 3. **Total Recebido** começa com o saldo da parcela. Distribua o valor em **Formas de recebimento**. A primeira forma sugerida é **PIX Remoto**; as opções são **PIX Remoto**, **PIX na maquininha**, **Dinheiro**, **Cartão Débito** e **Cartão Crédito**. **Adicionar forma** inclui outra linha, inicialmente em **Dinheiro**. A soma das formas precisa ser igual ao total recebido. Esta janela não oferece cheque, transferência, boleto, crédito em loja nem Pix Sicredi como forma manual.
 4. A data do recebimento é o dia atual no calendário local do navegador e não é escolhida nesse formulário. O envio não converte esse dia para UTC. Confira o relógio e a data do computador antes de confirmar.
@@ -254,9 +254,9 @@ Fontes: `src/components/operator-menu/OperatorMenuAtendimento.tsx`, `src/compone
 
 ### Como saber onde estão os óculos e atualizar o laboratório?
 
-O quadro de laboratório não aparece para todos os perfis. Na barra lateral, **Rastrear Lentes** está disponível para administração, gerência, operação e técnico. O vendedor acompanha a retirada por **Entrega Óculos** e **Gaveta (Prontos)**.
+O quadro de laboratório não aparece para todos os perfis. **Loja Vazia → Laboratório** está disponível para administração, gerência, operação e técnico. O vendedor acompanha a retirada por **Atendimento → Entrega** e **Loja Vazia → Gaveta**.
 
-1. Abra **Loja Vazia → Laboratório**. Na barra lateral, o nome é **Rastrear Lentes**.
+1. Abra **Loja Vazia → Laboratório**.
 2. Busque por OS, protocolo, cliente ou dependente. As colunas são **Falta Pedir**, **Lentes Pedidas**, **Lentes Chegaram** e **Óculos Montado**.
 3. Arraste o cartão para avançar ou voltar a etapa, ou clique nele para editar o acompanhamento. Confira os dados antes de salvar.
 4. **Avisar no WhatsApp** pode aparecer quando a lente chegou ou o óculos está montado, se houver telefone e canal. Mover o cartão não prova que a mensagem foi enviada.
@@ -267,18 +267,18 @@ Fontes: `src/app/dashboard/loja/[storeId]/laboratorio/page.tsx`, `src/app/nfc/[s
 
 ### Como confirmar a entrega dos óculos?
 
-1. Abra **Atendimento → Entrega**. Na barra lateral, o nome é **Entrega Óculos**. Busque por OS, protocolo, cliente ou dependente.
+1. Abra **Atendimento → Entrega**. Busque por OS, protocolo, cliente ou dependente.
 2. A lista mostra OS montadas e ainda não entregues, da loja atual, cuja venda não está cancelada nem devolvida. Confira paciente e situação da venda.
-3. Se o botão for **Ir para Fechamento**, a venda ainda está **Em Aberto**. Esse botão abre a venda experimental para o fechamento. Ele não confirma a entrega.
+3. Se o botão for **Ir para Fechamento**, a venda ainda está **Em Aberto**. Esse botão abre a Venda de Receituário para o fechamento. Ele não confirma a entrega.
 4. Se o botão for **Confirmar Entrega**, a janela mostra laboratório, data em que a lente chegou, data da montagem e **Entregue Cliente**. A data de entrega começa com o momento atual e pode ser conferida. Não há PIN nessa confirmação. Aguarde **Entrega confirmada**. A data, a liberação dos envelopes NFC vinculados e seus eventos são salvos juntos; falha na liberação impede confirmar a entrega. Se houver erro ou resposta incerta, atualize a OS e confira seu estado antes de repetir. Remover a data de entrega não reassocia o envelope automaticamente.
 
-Se a OS não aparecer, ela pode não estar montada, já ter sido entregue, estar em outra loja ou pertencer a venda cancelada ou devolvida. **Loja Vazia → Gaveta**, na barra lateral **Gaveta (Prontos)**, lista os mesmos prontos aguardando retirada e mostra há quantos dias estão prontos. A gaveta não confirma a entrega. Se estiver vazia e houver óculos físicos, confira se a OS foi marcada como montada. O aviso de WhatsApp da gaveta ou da entrega depende de telefone e canal e não substitui **Confirmar Entrega**.
+Se a OS não aparecer, ela pode não estar montada, já ter sido entregue, estar em outra loja ou pertencer a venda cancelada ou devolvida. **Loja Vazia → Gaveta**, lista os mesmos prontos aguardando retirada e mostra há quantos dias estão prontos. A gaveta não confirma a entrega. Se estiver vazia e houver óculos físicos, confira se a OS foi marcada como montada. O aviso de WhatsApp da gaveta ou da entrega depende de telefone e canal e não substitui **Confirmar Entrega**.
 
 Fontes: `src/app/dashboard/loja/[storeId]/entrega/page.tsx`, `src/app/dashboard/loja/[storeId]/gaveta/page.tsx`.
 
 ### Como acompanhar a adaptação no pós-venda?
 
-O pós-venda só aparece com o módulo habilitado. Na barra lateral, **Pós-Venda** está para administração, gerência, operação e vendedor. O técnico não tem esse menu.
+O pós-venda só aparece com o módulo habilitado. **Loja Vazia → Pós-Venda** está disponível para administração, gerência, operação e vendedor. O técnico não tem esse menu.
 
 1. Abra **Loja Vazia → Pós-Venda**. Em **Fila de Adaptação**, busque pelo nome e selecione a pessoa.
 2. Confira titular, paciente, situação da venda e o histórico de contatos. **Ver Detalhes / Receita** mostra os dados da venda. O saldo exibido não recebe pagamento.
@@ -292,7 +292,7 @@ Fontes: `src/components/pos-venda/PostSalesInterface.tsx`, `README.md` — conti
 
 ### Como abrir e acompanhar uma assistência?
 
-**Assistência** está no atendimento e na barra lateral para administração, gerência, operação, vendedor e técnico.
+**Assistência** está em **Atendimento → Assistência** para administração, gerência, operação, vendedor e técnico.
 
 1. Escolha **Nova Assistência**, busque o cliente e selecione um produto da compra ou **Produto Não Cadastrado / Externo**.
 2. Descreva o defeito e escolha a modalidade. A tela explica o efeito: **Padrão** deixa o produto para análise; **Garantida** o cliente leva o produto e a loja pede outro ao fornecedor; **Imediata**, com produto cadastrado, pede o PIN de um funcionário ativo e registra ticket, baixa de uma unidade e histórico juntos. Estoque negativo é permitido. Se falhar, a troca não é confirmada. Sem produto cadastrado, permanece em triagem e não faz baixa automática. Não há prazo de garantia calculado nessa tela. Confira o texto antes de **Abrir ticket**.
@@ -321,8 +321,8 @@ Fontes: `src/components/cobranca/CobrancaInterface.tsx`, `src/components/modals/
 
 Essas telas ficam com administração, gerência, operação e técnico. O vendedor não tem esse menu.
 
-1. Para consultar produtos e preços, abra **Loja Vazia → Cadastros**. Na barra lateral, o nome é **Produtos & Preços**. A busca é por item. Produto com grade exige a variante correspondente. Esta consulta não inclui páginas internas de gabarito ou modelo de lente.
-2. Para lançar ou rever movimento, abra **Loja Vazia → Movimentação**. Na barra lateral, o nome é **Movimentações**. Escolha **Nova Movimentação**.
+1. Para consultar produtos e preços, abra **Loja Vazia → Cadastros**. A busca é por item. Produto com grade exige a variante correspondente. Esta consulta não inclui páginas internas de gabarito ou modelo de lente.
+2. Para lançar ou rever movimento, abra **Loja Vazia → Movimentação**. Escolha **Nova Movimentação**.
 3. Busque por nome, código de barras ou referência e selecione o produto. Se ele tiver grade, selecione a variante. Sem a variante, **Confirmar Movimentação** fica desabilitado.
 4. O **Tipo de Movimento** pode ser **Entrada (Compra/Retorno)**, **Saída (Venda/Baixa)**, **Perda / Quebra**, **Brinde / Cortesia** ou **Ajuste de Inventário**. Informe a quantidade. O motivo pode ficar em branco e recebe um texto padrão. **Venda Vinculada** só deve ser preenchida com o número da venda correspondente.
 5. Escolha **Confirmar Movimentação** e informe o PIN na janela **Autorizar Movimentação**. Aguarde a confirmação antes de olhar o saldo de novo.
@@ -337,7 +337,7 @@ Fontes: `src/app/dashboard/loja/[storeId]/estoque/movimentacoes/_components/Stoc
 
 ### Onde consultar caixa, relatórios e configurações?
 
-- **Livro Caixa:** abra **Loja Vazia → Caixa** ou **Livro Caixa** na barra lateral. O acesso é de administração, gerência ou operação. A tela oferece lançamento manual e atualização; confira tipo, valor e descrição antes de confirmar. Apagar ou editar valor vale para lançamento manual. Um pagamento vindo da venda pode ter a forma alterada pelo lápis **Alterar forma de pagamento**, com PIN, mas não é apagado ali. Não use o Livro Caixa para remover pagamento direto, reverter parcela nem substituir uma movimentação de estoque.
+- **Livro Caixa:** abra **Loja Vazia → Caixa**. O acesso é de administração, gerência ou operação. A tela oferece lançamento manual e atualização; confira tipo, valor e descrição antes de confirmar. Apagar ou editar valor vale para lançamento manual. Um pagamento vindo da venda pode ter a forma alterada pelo lápis **Alterar forma de pagamento**, com PIN, mas não é apagado ali. Não use o Livro Caixa para remover pagamento direto, reverter parcela nem substituir uma movimentação de estoque.
 - **Contas a pagar** e **Comissões** ficam em **Gerência** e só aparecem para administração e gerência. Não descreva o cálculo da comissão sem a configuração da loja.
 - **Relatórios:** abra **Gerência → Central de Relatórios**. O acesso é de administração e gerência. Escolha a visão e o período. Alguns relatórios dependem de módulo. O resultado mostra o que está registrado, não uma previsão.
 - **Configurações:** abra **Gerência → Configuração**, também só para administração e gerência. As abas são **Dados da Loja**, **WhatsApp**, **Horários**, **Recursos**, **Equipe & Acesso** e **Senhas**. Confirme a loja antes de salvar. Vendedor, técnico e operação não alteram essa tela.
@@ -347,7 +347,7 @@ Fontes: `src/components/financeiro/CaixaInterface.tsx`, `src/app/dashboard/loja/
 
 ### Recebi uma parcela errada. Como corrigir?
 
-1. Em **Loja Vazia → Parcelamentos**, pesquise o cliente, localize a venda e confira a parcela e o recebimento. Também é possível localizar a venda pela **Busca**, abrir a venda experimental e consultar suas parcelas em **Parcelamento**.
+1. Em **Loja Vazia → Parcelamentos**, pesquise o cliente, localize a venda e confira a parcela e o recebimento. Também é possível localizar a venda pela **Busca**, abrir a Venda de Receituário e consultar suas parcelas em **Parcelamento**.
 2. Se o recebimento tiver a ação **Reverter**, escolha essa ação junto à parcela. Confira o valor, a data, a forma de pagamento e a quantidade de parcelas afetadas na janela **Reverter quitação**.
 3. Informe o motivo da correção com pelo menos cinco caracteres e escolha **Autorizar com PIN de gerente**. Um gerente ativo da loja deve autorizar com seu PIN na janela do sistema; nunca informe o PIN na conversa com a IA.
 4. Aguarde a confirmação, confira novamente o saldo e, se necessário, registre o recebimento correto pelo fluxo de parcelas.
@@ -371,17 +371,17 @@ Fontes: `src/components/financeiro/ParcelasInterface.tsx`, `src/components/finan
 - **“A venda está fechada, mas ainda existem parcelas.”** A venda pode estar fechada porque o saldo foi formalizado no carnê. As parcelas continuam sendo acompanhadas e recebidas no fluxo de carnê; o fechamento da venda não é quitação de todas elas.
 - **“Não consigo reabrir uma venda.”** A ação depende das regras de prazo, do estado da venda e da identificação autorizada. A interface verifica o vendedor original ou um gerente. Consulte a mensagem apresentada e procure a gerência quando necessário.
 - **“A OS não aparece em Entrega.”** A lista só mostra OS montada, ainda não entregue, da loja atual e de venda que não está cancelada nem devolvida. Confira a coluna **Óculos Montado** no laboratório, quando o perfil tiver esse quadro, e a **Gaveta**.
-- **“A entrega pede fechamento.”** **Ir para Fechamento** significa que a venda está **Em Aberto**. Abra a venda experimental e conclua o fechamento. A entrega só é confirmada quando o botão for **Confirmar Entrega**.
+- **“A entrega pede fechamento.”** **Ir para Fechamento** significa que a venda está **Em Aberto**. Abra a Venda de Receituário e conclua o fechamento. A entrega só é confirmada quando o botão for **Confirmar Entrega**.
 - **“O recibo ou WhatsApp não funcionou.”** Confira a mensagem de erro e o recurso utilizado. Impressão depende do navegador e da impressora; envio depende do canal e dos dados de contato. Não afirme que um envio chegou ao cliente apenas porque houve uma tentativa.
 - **“O Pix ou a nota está pendente.”** Acompanhe o estado exibido na própria tela e procure a pessoa responsável pela operação ou configuração. Não registre outro pagamento para o mesmo compromisso sem conferir a cobrança existente; uma tentativa fiscal não equivale a nota autorizada.
-- **“Não encontro uma função ou a tela difere.”** Pergunte se a pessoa está na Central com cartões ou na barra lateral, qual loja está ativa e o nome que aparece na tela. Nunca recomende contornar permissões ou usar credenciais de outra pessoa.
+- **“Não encontro uma função ou a tela difere.”** Pergunte qual loja está ativa e o nome que aparece na tela. Nunca recomende contornar permissões ou usar credenciais de outra pessoa.
 
 As orientações acima foram conferidas por leitura de código e documentação; não são uma homologação interativa de todos os perfis, configurações, integrações ou ambientes. Se a base não confirmar uma etapa, diga que é necessário conferi-la na tela ou com o responsável.
 
 ## 1. Início do atendimento e cliente
 
 - No menu **Atendimento**, a equipe encontra entradas para venda de óculos, venda rápida, entrega, recebimento de parcelas, assistência, clientes e busca universal. Os botões apresentados variam conforme o módulo e o perfil.
-- Em **Venda Óculos**, a equipe busca ou cadastra o cliente, seleciona o vendedor e inicia a venda. A tela mostra só as duas vendas mais recentes; essa lista não abre a venda. O histórico completo fica no **Raio-X** ou no **Dossiê**.
+- Em **Atendimento → Receituário**, a equipe busca ou cadastra o cliente, seleciona o vendedor e inicia a venda. A tela mostra só as duas vendas mais recentes; essa lista não abre a venda. O histórico completo fica no **Raio-X** ou no **Dossiê**.
 - A criação da venda encaminha para a tela **experimental**. Pode haver aviso de avaliação recente em aberto, conforme as regras daquele fluxo.
 - A busca universal oferece consulta por dados como nome, CPF, telefone ou número de OS e dá acesso aos registros encontrados. O cadastro e o histórico do cliente apoiam a continuidade do atendimento.
 - O atalho **Dossiê** inicia a consulta do histórico do cliente, incluindo compras anteriores e dados de visão disponíveis, como receita e DNP.
@@ -392,7 +392,7 @@ Fontes: `src/components/operator-menu/OperatorMenuAtendimento.tsx`, `src/app/das
 
 - Quando a análise pré-venda está habilitada, o menu oferece **Avaliação** para registrar análises e manter histórico por titular ou dependente. O fluxo oferece importação de PDF do iVision e, quando os dados e o catálogo ativo permitem, comparação da indicação importada com sugestões geradas com apoio de IA.
 - A equipe pode aplicar uma indicação e iniciar venda/OS pelo fluxo da avaliação. A existência da interface não garante que um catálogo esteja ativo ou que uma sugestão esteja disponível para todo caso; a avaliação apoia a equipe e não substitui a prescrição profissional.
-- Com tabelas globais habilitadas e catálogo disponível, a loja pode consultar ofertas, tratamentos e preços. Uma oferta pode ser encaminhada para uma venda experimental nova ou aberta.
+- Com tabelas globais habilitadas e catálogo disponível, a loja pode consultar ofertas, tratamentos e preços. Uma oferta pode ser encaminhada para uma Venda de Receituário nova ou aberta.
 - Esta seção trata das telas de atendimento existentes neste sistema. A experiência da Neosmart continua pertencendo ao produto separado, conforme o README.
 
 Fontes: `src/app/dashboard/loja/[storeId]/avaliacao/page.tsx`, `src/components/evaluation/EvaluationInterface.tsx`, `src/app/dashboard/loja/[storeId]/tabela-precos/page.tsx`, `src/components/catalog/CatalogLensSaleActions.tsx`.
@@ -400,17 +400,17 @@ Fontes: `src/app/dashboard/loja/[storeId]/avaliacao/page.tsx`, `src/components/e
 ## 2. Venda expressa: atendimento de balcão
 
 - A **Venda Rápida / PDV Express** permite selecionar o vendedor, buscar produtos, montar a cesta, ajustar preço, remover itens e seguir para o pagamento. A interface oferece busca compatível com código de barras e atalho de teclado para finalizar.
-- A aba **Pagamento** registra o valor e a forma recebidos. A forma inicial é **PIX Remoto**; Pix Sicredi só aparece com a integração da loja. A confirmação sem Pix pendente grava a venda fechada e sem saldo. O seletor de parcelas dessa aba não é o carnê e não gera o controle de cartão ou cheque da venda experimental.
+- A aba **Pagamento** registra o valor e a forma recebidos. A forma inicial é **PIX Remoto**; Pix Sicredi só aparece com a integração da loja. A confirmação sem Pix pendente grava a venda fechada e sem saldo. O seletor de parcelas dessa aba não é o carnê e não gera o controle de cartão ou cheque da Venda de Receituário.
 - A confirmação pede PIN. O fluxo abre o recibo e, com o módulo fiscal, oferece NFC-e. A tela concluída não remove o pagamento.
-- Com parcelamento ativo, a aba **Carnê** identifica o cliente pelo nome. Essa seleção já cria a venda e registra a saída de estoque. **Gerar Carnê** usa os dados do cliente selecionado: se faltar CPF/CNPJ ou celular, complete o cadastro e depois informe o PIN. Se precisar sair, o X ou **Continuar na Venda Experimental** abre a mesma venda e limpa a cesta da Expressa; não inicie outra venda para os mesmos itens. Se houver erro de rede e não for possível confirmar a criação, confira a lista de vendas antes de repetir. Se o carnê cobrir o total, a venda fecha. As parcelas continuam sendo recebidas no fluxo de carnê, sem novo pagamento direto.
+- Com parcelamento ativo, a aba **Carnê** identifica o cliente pelo nome. Essa seleção já cria a venda e registra a saída de estoque. **Gerar Carnê** usa os dados do cliente selecionado: se faltar CPF/CNPJ ou celular, complete o cadastro e depois informe o PIN. Se precisar sair, o X ou **Continuar na Venda de Receituário** abre a mesma venda e limpa a cesta da Expressa; não inicie outra venda para os mesmos itens. Se houver erro de rede e não for possível confirmar a criação, confira a lista de vendas antes de repetir. Se o carnê cobrir o total, a venda fecha. As parcelas continuam sendo recebidas no fluxo de carnê, sem novo pagamento direto.
 
 **Valor para a apresentação:** uma venda de balcão tem uma entrada própria, sem exigir que toda compra seja contada como uma venda de óculos com ficha técnica.
 
 Fontes: `src/app/dashboard/loja/[storeId]/pdv-express/page.tsx`, `src/components/vendas/PdvExpressInterface.tsx`, `src/components/modals/PaymentModal.tsx`, `src/lib/actions/vendas.actions.ts`.
 
-## 3. Venda experimental: venda de óculos e OS
+## 3. Venda de Receituário: venda de óculos e OS
 
-Na venda experimental, a equipe trabalha com o cliente e o vendedor vinculados à venda, produtos, pagamentos, parcelamento, observações e protocolo/OS. A interface reúne a situação financeira e a linha do tempo da venda.
+Na Venda de Receituário, a equipe trabalha com o cliente e o vendedor vinculados à venda, produtos, pagamentos, parcelamento, observações e protocolo/OS. A interface reúne a situação financeira e a linha do tempo da venda.
 
 ### Produtos e registro financeiro
 
@@ -425,7 +425,7 @@ Na venda experimental, a equipe trabalha com o cliente e o vendedor vinculados �
 - A OS associa informações da venda ao paciente, que pode ser o titular ou um dependente, e ao profissional responsável pela receita quando informado.
 - A ficha contempla dados como esférico, cilíndrico, eixo e adição, além de medidas como DNP, altura, diâmetro e dimensões da armação. A consulta de receita anterior fica na ficha separada, pelo botão **Histórico**, não na ficha embutida.
 - A OS pode relacionar lentes dos olhos direito e esquerdo e armação aos itens da venda. A ficha técnica também oferece consulta e reserva de lentes em estoque no fluxo correspondente.
-- A loja pode trabalhar com **uma OS embutida na venda experimental** ou com **várias fichas técnicas por venda**. Isso altera a forma de preencher e navegar, não transforma a tela antiga de venda em uma opção funcional.
+- A loja pode trabalhar com **uma OS embutida na Venda de Receituário** ou com **várias fichas técnicas por venda**. Isso altera a forma de preencher e navegar, não transforma a tela antiga de venda em uma opção funcional.
 - A ficha permite gerar o protocolo impresso. A numeração local automática é opcional e específica da loja.
 
 Fontes: `src/app/dashboard/loja/[storeId]/vendas/[vendaId]/experimental/page.tsx`, `src/components/vendas/VendaInterfaceExperimental.tsx`, `src/components/vendas/AddItemFormExperimental.tsx`, `src/components/vendas/VendaActions.tsx`, `src/app/dashboard/loja/[storeId]/vendas/[vendaId]/os/ServiceOrderForm.tsx`, `src/components/config/ConfigInterface.tsx`.
@@ -453,7 +453,7 @@ A bandeja NFC só existe com tag e aparelho compatível. A leitura identifica o 
 
 ### Entrega
 
-Em **Entrega Óculos**, a equipe localiza a OS e acompanha a retirada. A tela permite chegar à venda experimental relacionada quando necessário. A área **Gaveta (Prontos)** ajuda a consultar óculos prontos que aguardam retirada.
+Em **Atendimento → Entrega**, a equipe localiza a OS e acompanha a retirada. A tela permite chegar à Venda de Receituário relacionada quando necessário. A área **Loja Vazia → Gaveta** ajuda a consultar óculos prontos que aguardam retirada.
 
 Fontes: `src/app/dashboard/loja/[storeId]/laboratorio/page.tsx`, `src/lib/actions/lab.actions.ts`, `src/app/nfc/[storeId]/bandeja/[trayId]/NfcTrayClient.tsx`, `src/lib/actions/nfc.actions.ts`, `src/app/dashboard/loja/[storeId]/entrega/page.tsx`, `src/app/dashboard/loja/[storeId]/gaveta/page.tsx`.
 
@@ -487,12 +487,12 @@ Fontes: `README.md` — WhatsApp e continuidade do pós-venda; `src/components/p
 
 - **Produtos e preços:** consulta e manutenção do catálogo usado nas vendas, incluindo armações, lentes e outros produtos. A busca e os itens disponíveis dependem do cadastro da loja e das tabelas habilitadas.
 - **Estoque:** movimentações de entrada, saída, perda, brinde e ajuste, com variante quando o produto tem grade. A importação de XML confere a nota fiscal; ela não substitui a movimentação. Etiquetas dependem do módulo.
-- **Histórico e consulta:** lista de vendas, acesso à venda experimental, histórico do cliente e busca por identificadores ajudam a retomar o atendimento. Vendas históricas importadas possuem tela própria; não presumir que tenham todos os vínculos de uma venda criada no sistema.
+- **Histórico e consulta:** lista de vendas, acesso à Venda de Receituário, histórico do cliente e busca por identificadores ajudam a retomar o atendimento. Vendas históricas importadas possuem tela própria; não presumir que tenham todos os vínculos de uma venda criada no sistema.
 - **Financeiro da loja:** livro caixa, contas a pagar, comissões e consultas de parcelas apoiam a gestão, observados os papéis e as configurações da loja.
 - **Relatórios:** a central inclui visões de vendas, caixa e banco, parcelamento, cobrança, produtos e estoque, movimento operacional, clientes, pós-venda e médicos. Alguns relatórios dependem do módulo correspondente; a leitura reflete os dados registrados e o período escolhido.
 - **Fiscal:** o menu e os fluxos de nota são condicionados ao módulo e à integração fiscal. O repositório também descreve operações em piloto; não afirmar que todas as lojas emitem todos os tipos de documento ou que uma nota foi autorizada apenas porque houve uma tentativa de envio.
 
-Fontes: `src/components/operator-menu/OperatorMenuLojaVazia.tsx`, `src/components/SideNav.tsx`, `src/app/dashboard/loja/[storeId]/importacao/page.tsx`, `src/app/dashboard/loja/[storeId]/estoque/movimentacoes/page.tsx`, `src/components/vendas/VendasListInterface.tsx`, `src/components/history/HistoricalImportedSalePage.tsx`, `src/app/dashboard/loja/[storeId]/reports/page.tsx`, `src/components/manager-menu/ManagerLayout.tsx`.
+Fontes: `src/components/operator-menu/OperatorMenuLojaVazia.tsx`, `src/app/dashboard/loja/[storeId]/importacao/page.tsx`, `src/app/dashboard/loja/[storeId]/estoque/movimentacoes/page.tsx`, `src/components/vendas/VendasListInterface.tsx`, `src/components/history/HistoricalImportedSalePage.tsx`, `src/app/dashboard/loja/[storeId]/reports/page.tsx`, `src/components/manager-menu/ManagerLayout.tsx`.
 
 ## Configurações e disponibilidade por loja
 
@@ -514,7 +514,7 @@ O sistema trabalha com contexto de loja. Configurações e módulos podem mudar 
 | Pix | O provedor é configurado por loja; a geração de cobrança integrada exige o provedor correspondente e sua configuração. |
 | WhatsApp | Canal, automações, tipos de acompanhamento e horários dependem da configuração e dos serviços necessários. Há regras específicas de piloto. |
 
-Fontes: `src/lib/store-modules.ts`, `src/lib/store-modules.server.ts`, `src/components/config/ConfigInterface.tsx`, `src/components/config/WhatsAppChannelPanel.tsx`, `src/components/SideNav.tsx`.
+Fontes: `src/lib/store-modules.ts`, `src/lib/store-modules.server.ts`, `src/components/config/ConfigInterface.tsx`, `src/components/config/WhatsAppChannelPanel.tsx`.
 
 ## Pontos para explorar na futura landing page
 

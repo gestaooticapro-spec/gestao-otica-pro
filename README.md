@@ -212,6 +212,10 @@ encontrou falhas ainda abertas, registradas em
 [docs/AUDITORIA_PENDENCIAS.md](docs/AUDITORIA_PENDENCIAS.md). A publicacao do aplicativo e a
 validacao operacional das correcoes continuam pendentes de confirmacao.
 
+## Confirmação da Venda Expressa
+
+A migração `20261203150000_atomic_express_sale_payment.sql` precisa estar aplicada antes do deploy que chama `create_paid_express_sale`. A operação confirma venda, itens e pagamento na mesma transação. Se o banco recusar o pagamento, a venda e os itens da tentativa também são revertidos. A confirmação exige autorização por PIN e confere produtos da própria loja. Repetir a mesma tentativa no modal recupera a venda e o pagamento originais. Se fechar o modal ou recarregar a página após perder a resposta, confira primeiro a venda na Busca. Estoque e comissões seguem depois da confirmação.
+
 ## Deploy
 
 ### App principal

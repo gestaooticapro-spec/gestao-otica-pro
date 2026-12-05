@@ -50,6 +50,7 @@ test('rotulo clicavel identifica o destino real em vez de prometer abrir uma ven
 
 test('indicacao da venda experimental sem destino oferece somente a busca da loja autorizada', () => {
   const result = parseUsageAnswer({ answer: 'Abra a venda experimental para continuar.', destinationIds: [] }, getUsageDestinations(3, 'store_operator', null))
+  assert.equal(result?.answer, 'Abra a Venda de Receituário para continuar.')
   assert.deepEqual(result?.destinations.map(item => item.id), ['busca'])
   assert.equal(result?.destinations[0].kind === 'page' && result.destinations[0].href, '/dashboard/loja/3/consultas')
 })
@@ -407,4 +408,19 @@ test('chaves seguem ordem numerica, descartam vazias e duplicadas e preservam fa
   assert.deepEqual(getUsageKeys({ GEMINI_SECRET_KEY_10: 'dez', GEMINI_SECRET_KEY_2: ' dois ', GEMINI_SECRET_KEY_1: 'um', GEMINI_SECRET_KEY_3: '', GEMINI_SECRET_KEY_4: 'um', GOOGLE_API_KEY: 'legado' }), ['um', 'dois', 'dez'])
   assert.deepEqual(getUsageKeys({ GOOGLE_API_KEY: 'legado' }), ['legado'])
   assert.deepEqual(getUsageKeys({}), [])
+})
+
+test('normaliza o nome interno em Markdown e impede orientar Histórico sem acesso', () => {
+  const available = getUsageDestinations(3, 'vendedor', null)
+  assert.equal(parseUsageAnswer({ answer: 'Abra **Venda** **Experimental**.' }, available)?.answer,
+    'Abra **Venda de Receituário**.')
+  const restricted = parseUsageAnswer({ answer: 'Abra [Histórico](historico).' }, available)
+  assert.match(restricted?.answer || '', /não está disponível/)
+  assert.ok(restricted?.destinations.every(item => item.id !== 'historico'))
+})
+
+test('admin recebe atalho para Histórico de Vendas mesmo sem link sugerido', () => {
+  const available = getUsageDestinations(3, 'admin', null)
+  const result = parseUsageAnswer({ answer: 'Abra Histórico.' }, available)
+  assert.ok(result?.destinations.some(item => item.id === 'historico' && item.label === 'Histórico de Vendas'))
 })

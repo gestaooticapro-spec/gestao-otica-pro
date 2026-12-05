@@ -100,7 +100,7 @@ interface VendaInterfaceProps {
 }
 
 // Componente de Modal Simples Local
-function SimpleModal({ isOpen, onClose, title, children, headerClass = "bg-white/5 text-slate-200" }: { isOpen: boolean; onClose: () => void; title: string; children: React.ReactNode, headerClass?: string }) {
+function SimpleModal({ isOpen, onClose, title, children, headerClass = "bg-white/5 text-slate-200", productLayout = false }: { isOpen: boolean; onClose: () => void; title: string; children: React.ReactNode, headerClass?: string; productLayout?: boolean }) {
     const [mounted, setMounted] = useState(false)
     const mouseDownTargetRef = useRef<EventTarget | null>(null)
 
@@ -129,8 +129,8 @@ function SimpleModal({ isOpen, onClose, title, children, headerClass = "bg-white
             onMouseDown={handleMouseDown}
             onClick={handleClick}
         >
-            <div className="bg-slate-900 border border-white/10 rounded-xl shadow-2xl w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
-                <div className={`${headerClass} px-4 py-3 border-b border-white/10 flex justify-between items-center shadow-sm`}>
+            <div className={`bg-slate-900 border border-white/10 rounded-xl shadow-2xl w-full animate-in zoom-in-95 duration-200 ${productLayout ? 'max-w-3xl overflow-visible' : 'max-w-lg overflow-hidden'}`} onClick={e => e.stopPropagation()}>
+                <div className={`${headerClass} ${productLayout ? 'rounded-t-xl' : ''} px-4 py-3 border-b border-white/10 flex justify-between items-center shadow-sm`}>
                     <h3 className="font-bold flex items-center gap-2 text-sm uppercase tracking-wide text-white">
                         {title}
                     </h3>
@@ -138,7 +138,7 @@ function SimpleModal({ isOpen, onClose, title, children, headerClass = "bg-white
                         <X className="h-4 w-4" />
                     </button>
                 </div>
-                <div className="p-4 max-h-[80vh] overflow-y-auto custom-scrollbar">
+                <div className={productLayout ? 'p-6' : 'p-4 max-h-[80vh] overflow-y-auto custom-scrollbar'}>
                     {children}
                 </div>
             </div>
@@ -1349,6 +1349,7 @@ export default function VendaInterfaceExperimental({
                 onClose={closeModal}
                 title="Adicionar Produto"
                 headerClass="bg-blue-600/20 text-white border-b border-white/10"
+                productLayout
             >
                 <AddItemFormExperimental
                     vendaId={venda.id}

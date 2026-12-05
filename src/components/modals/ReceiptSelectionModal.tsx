@@ -1,5 +1,7 @@
 'use client'
 
+import { printReceiptInPlace } from '@/lib/print-receipt-in-place'
+
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Printer, CheckSquare, Square, Loader2 } from 'lucide-react'
@@ -54,7 +56,7 @@ export default function ReceiptSelectionModal({ isOpen, onClose, pagamentos, onR
             const reprintParam = shouldStampGroupedReceipt(selectedPagamentos) ? '&reprint=true' : ''
             const allSelectedAreInstallments = selectedPagamentos.length > 0 && selectedPagamentos.every(p => p.parcela_id != null)
             const installmentReceiptParam = allSelectedAreInstallments ? '&installment_receipt=true' : ''
-            window.open(`/print/recibo/${idsString}?t=${Date.now()}${reprintParam}${installmentReceiptParam}`, '_blank')
+            await printReceiptInPlace(`/print/recibo/${idsString}?t=${Date.now()}${reprintParam}${installmentReceiptParam}`)
 
             // Marca como impresso no banco
             await markPaymentsAsPrinted(selectedIds)

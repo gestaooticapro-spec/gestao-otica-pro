@@ -23,6 +23,7 @@ import { getPixProviderForStore } from '@/lib/actions/pix-installment.actions'
 import { createPixSaleChargeWithExpressAuthorization } from '@/lib/actions/pix-sale.actions'
 import PixSaleChargeModal from '@/components/modals/PixSaleChargeModal'
 import { getExpressPaymentError } from '@/lib/express-payment'
+import { printReceiptInPlace } from '@/lib/print-receipt-in-place'
 
 // Tipo para o funcionário autenticado
 type Employee = Database['public']['Tables']['employees']['Row']
@@ -74,6 +75,8 @@ export default function PaymentModal({
     const [selectedCustomer, setSelectedCustomer] = useState<CustomerSearchResult | null>(null)
     const [vendaParcialId, setVendaParcialId] = useState<number | null>(null)
     const creatingCarneSale = useRef(false)
+    const directAttempt = useRef<{ id: string; paymentDate: string; submitted: boolean } | null>(null)
+    const postingDirectPayment = useRef(false)
 
     // Estados da NFC-e
     const [isFiscalModalOpen, setIsFiscalModalOpen] = useState(false)
@@ -96,7 +99,7 @@ export default function PaymentModal({
         try {
             const reprint = await shouldStampReceiptReprint([pagamentoId])
             const reprintParam = reprint ? '&reprint=true' : ''
-            window.open(`/print/recibo/${pagamentoId}?t=${Date.now()}${reprintParam}`, '_blank')
+            await printReceiptInPlace(`/print/recibo/${pagamentoId}?t=${Date.now()}${reprintParam}`)
             await markPaymentsAsPrinted([pagamentoId])
             return true
         } catch (err) {
@@ -118,6 +121,14 @@ export default function PaymentModal({
             return
         }
         // Se passou na validação, abre a senha
+        if (postingDirectPayment.current) return
+        if (directAttempt.current?.submitted && formaPagamento === 'Pix Sicredi') {
+            alert('Confira o recebimento anterior antes de trocar a forma de pagamento.')
+            return
+        }
+        if (formaPagamento !== 'Pix Sicredi' && !directAttempt.current) {
+            directAttempt.current = { id: crypto.randomUUID(), paymentDate: getToday(), submitted: false }
+        }
         setIsAuthOpen(true)
     }
 
@@ -148,7 +159,11 @@ export default function PaymentModal({
             return
         }
 
+        const attempt = directAttempt.current
+        if (!attempt || !authedEmployee.authorization_token || postingDirectPayment.current) return
         const formData = new FormData()
+        formData.append('request_id', attempt.id)
+        formData.append('authorization_token', authedEmployee.authorization_token)
         formData.append('store_id', storeId.toString())
 
         // AQUI ESTÁ A LIGAÇÃO: Usamos o ID de quem digitou a senha [cite: 1502]
@@ -160,23 +175,33 @@ export default function PaymentModal({
             valor: valorNumerico,
             forma: formaPagamento,
             parcelas: parcelas,
-            data: getToday()
+            data: attempt.paymentDate
         }
         formData.append('pagamento', JSON.stringify(pgtoData))
         if (cpfNota) formData.append('cpf_nota', cpfNota)
 
+        attempt.submitted = true
+        postingDirectPayment.current = true
         startProcess(async () => {
-            const res = await finalizarVendaExpress(formData)
-            if (res.success) {
-                setVendaIdGerada(res.vendaId!)
-                setPagamentoIdGerado(res.pagamentoId ?? null)
-                setIsCompleted(true)
-                if (res.pagamentoId) {
-                    setIsPrinting(true)
-                    triggerPrint(res.pagamentoId).finally(() => setIsPrinting(false))
+            try {
+                const res = await finalizarVendaExpress(formData)
+                if (res.success) {
+                    setVendaIdGerada(res.vendaId!)
+                    setPagamentoIdGerado(res.pagamentoId ?? null)
+                    setIsCompleted(true)
+                    attempt.submitted = false
+                    if (res.followupPending) alert(res.message)
+                    if (res.pagamentoId) {
+                        setIsPrinting(true)
+                        triggerPrint(res.pagamentoId).finally(() => setIsPrinting(false))
+                    }
+                } else {
+                    alert(res.message)
                 }
-            } else {
-                alert(res.message)
+            } catch {
+                alert('O resultado da venda ficou incerto. Confirme novamente neste mesmo pagamento para recuperar o recibo, ou confira a venda na Busca.')
+            } finally {
+                postingDirectPayment.current = false
             }
         })
     }
@@ -215,7 +240,9 @@ export default function PaymentModal({
     }
 
     const handleClose = () => {
-        if (creatingCarneSale.current || isProcessing) return
+        if (creatingCarneSale.current || isProcessing || postingDirectPayment.current) return
+        if (isCompleted) { onReset(); return }
+        if (directAttempt.current?.submitted && !window.confirm('Confira esta venda na Busca antes de voltar e tentar um novo pagamento. Fechar mesmo assim?')) return
         if (vendaParcialId) {
             // A venda ja existe: consumir a cesta e continuar pelo mesmo registro.
             onReset()
@@ -315,7 +342,7 @@ export default function PaymentModal({
                                         <button onClick={() => { if (!creatingCarneSale.current) setActiveTab('pagamento') }} className={`flex-1 py-3 text-xs font-black uppercase tracking-widest rounded-xl flex items-center justify-center gap-2 transition-all ${activeTab === 'pagamento' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 shadow-lg' : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'}`}>
                                             <CreditCard className="h-4 w-4" /> Pagamento
                                         </button>
-                                        {modules.installments && <button onClick={() => setActiveTab('carne')} className={`flex-1 py-3 text-xs font-black uppercase tracking-widest rounded-xl flex items-center justify-center gap-2 transition-all ${activeTab === 'carne' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/20 shadow-lg' : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'}`}>
+                                        {modules.installments && <button onClick={() => { if (!directAttempt.current?.submitted) setActiveTab('carne') }} className={`flex-1 py-3 text-xs font-black uppercase tracking-widest rounded-xl flex items-center justify-center gap-2 transition-all ${activeTab === 'carne' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/20 shadow-lg' : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'}`}>
                                             <FileText className="h-4 w-4" /> Carnê
                                         </button>}
                                     </div>
@@ -412,8 +439,8 @@ export default function PaymentModal({
                                             ) : (
                                                 <>
                                                 <div className="mb-4 text-sm text-amber-200">
-                                                    Venda #{vendaParcialId} já criada. Ao sair, continue por ela na Venda Experimental.
-                                                    <button type="button" onClick={handleClose} className="block mt-2 underline">Continuar na Venda Experimental</button>
+                                                    Venda #{vendaParcialId} já criada. Ao sair, continue por ela na Venda de Receituário.
+                                                    <button type="button" onClick={handleClose} className="block mt-2 underline">Continuar na Venda de Receituário</button>
                                                 </div>
                                                 <FinanciamentoBox
                                                     financiamento={null}
@@ -447,8 +474,8 @@ export default function PaymentModal({
                     onSuccess={handleAuthSuccess}
                     title={formaPagamento === 'Pix Sicredi' ? 'Autorizar geração do Pix' : 'Autorizar Pagamento'}
                     description={formaPagamento === 'Pix Sicredi' ? 'Insira seu PIN para gerar o QR Code Sicredi.' : 'Insira seu PIN para confirmar o recebimento.'}
-                    purpose={formaPagamento === 'Pix Sicredi' ? 'pix_charge_create' : undefined}
-                    authorizationContext={formaPagamento === 'Pix Sicredi' ? `express:${(parseFloat(valorPago.replace(/[^\d,]/g, '').replace(',', '.')) || 0).toFixed(2)}` : undefined}
+                    purpose={formaPagamento === 'Pix Sicredi' ? 'pix_charge_create' : 'express_payment'}
+                    authorizationContext={formaPagamento === 'Pix Sicredi' ? `express:${(parseFloat(valorPago.replace(/[^\d,]/g, '').replace(',', '.')) || 0).toFixed(2)}` : directAttempt.current?.id + ':' + (parseFloat(valorPago.replace(/[^\d,]/g, '').replace(',', '.')) || 0).toFixed(2)}
                 />
             )}
 

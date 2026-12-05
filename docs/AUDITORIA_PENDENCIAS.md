@@ -390,3 +390,30 @@ Limites: schema remoto não consultado; o relato de aplicação até `2026110722
 - **Próximo passo:** corrigir e testar a paginação contra o contrato real da Evolution, incluindo mais de 50 mensagens recentes, duplicidade e pausas humanas. Definir separadamente uma revisão segura do histórico represado, sem despachos automáticos indiscriminados. Nenhum reprocessamento ou envio foi feito.
 
 Para cada ponto futuro, registrar a origem, a situação, o comportamento relatado, o risco e o próximo passo. Preservar os itens até que tenham sido verificados e sua resolução ou decisão tenha sido registrada.
+
+### 25. Verificações de acesso às configurações da loja
+
+- **Origem:** auditoria independente do Fechamento Diário recebida em 04/12/2026; confirmação por leitura do checkout local na mesma data.
+- **Situação:** verificações ausentes nas funções observadas; alcance efetivo e impacto em dados não investigados. Não há correção preparada nesta conferência.
+- **Evidência:** `getStoreProfile`, em `src/lib/actions/store.actions.ts`, consulta a loja por ID com cliente administrativo e retorna a linha completa sem verificar sessão ou vínculo na própria função. A action `updateStoreSettings` no mesmo arquivo verifica sessão/perfil e loja para perfis diferentes de `admin`, mas não confere explicitamente o tenant da loja antes de atualizar o JSON de configurações. A action homônima em `src/lib/actions/settings.actions.ts` exige papel `admin` ou `manager` e grava usando o `store_id` recebido, sem conferir nessa action o vínculo da loja ao usuário ou tenant.
+- **Risco a investigar:** dependendo das possibilidades reais de chamada das actions e das demais proteções, pode haver leitura ou alteração de configurações fora do escopo autorizado. Escritas concorrentes do JSON completo também podem perder alterações. Não foi demonstrada exploração nem quantificado impacto.
+- **Próximo passo:** revisar as chamadas e fronteiras efetivas, validar sessão, tenant, loja e papel em cada operação, examinar as atualizações concorrentes e definir correção e testes antes de reutilizar essas rotinas no Fechamento Diário. Preservar os registros existentes.
+- **Limites:** somente leitura estática; sem testes, chamadas às actions, consulta ao banco remoto ou alteração de configurações. O problema de isolamento do carnê parcial já consta como item 3 da auditoria consolidada e não foi duplicado aqui.
+
+### Reauditoria do plano do Fechamento Diário
+
+- O parecer final considerou resolvida, no contrato documental, a recuperação da Expressa quando há chave local e a reserva ainda não está visível. A especificação está pronta para orientar a implementação desse fluxo. A homologação deve confirmar, com transações concorrentes nos três caminhos da Expressa, que a leitura feita após o bloqueio enxerga o estado confirmado e que a repetição preserva o resultado original. O supervisor real de e-mail ainda precisa demonstrar o término verificável da execução e preservar o estado de entrega incerta.
+
+- O novo parecer considerou suficiente o contrato documental do envio e identificou uma lacuna na Expressa quando a recarga encontra a chave local sem a reserva no servidor. O plano agora descreve o encerramento dessa chave e sua concorrência com a primeira reserva. As corridas da Expressa e as garantias do supervisor de envio continuam sujeitas à homologação. [Prompt desta reauditoria](PROMPT_REAUDITORIA_FECHAMENTO_DIARIO_RESERVA_AUSENTE.md).
+
+- O parecer mais recente identificou perda de resposta ao criar o job de envio e risco de reutilização de reservas da Expressa após expirar seus dados. A especificação passou a exigir identidade persistida antes das chamadas, recuperação idempotente e registro mínimo da chave encerrada. As garantias do supervisor e a concorrência das reservas ainda precisam ser demonstradas em homologação. [Novo prompt de reauditoria](PROMPT_REAUDITORIA_FECHAMENTO_DIARIO_RESERVAS.md).
+
+- A leitura local confirmou que o fechamento da venda pode perder a data original em reaberturas, que fluxos do Pix integrado preenchem datas com o relógio local ou o dia UTC da baixa e que o Livro Caixa pode derivar o saldo final anterior da abertura seguinte. Essas fontes exigem evidência complementar para o relatório proposto. O plano especifica a captura futura e o tratamento conservador do histórico. A disponibilidade de horário de liquidação do provedor, as migrations e a cobertura real ainda precisam ser verificadas em homologação.
+
+## Auditoria das correções de dezembro de 2026
+
+Em 03/12, a auditoria confirmou falha no fechamento da Venda Expressa quando a gravação do pagamento era recusada, seleção ambígua de operação no reenvio de recibo, impressão do Pix de parcela em nova aba, orientação da ajuda para Histórico sem acesso e defeitos de apresentação no PDF. Foram feitas correções locais. A validação em produção depende da migração `20261203150000_atomic_express_sale_payment.sql` e do deploy. Vendas anteriores com baixa ausente não são alteradas pela migração.
+
+Permanece a limitação do navegador: fechar a prévia nativa, mesmo por cancelamento, não informa se o recibo foi efetivamente impresso. A marca de reimpressão representa a abertura do diálogo, não a confirmação de impressão física.
+
+A reauditoria apontou risco de repetir uma venda após perda de resposta, vínculo de produto de outra loja e confirmação sem prova do PIN. As correções locais usam a chave da tentativa, a validação de loja e empresa no produto e a autorização assinada. A verificação no banco de destino continua pendente.

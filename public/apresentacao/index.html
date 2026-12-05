@@ -1,0 +1,1414 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#070b12">
+  <title>MB Optical: feito para o ritmo da sua ótica</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --font-display: "Newsreader", Georgia, serif;
+      --font-sans: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+      --bg: #070b12;
+      --surface: #0e1624;
+      --text: #f5f1e8;
+      --muted: #b7c0ce;
+      --gold: #dfb876;
+      --blue: #79c8ff;
+      --text-heading: clamp(2.35rem, 4.4vw, 4rem);
+      --text-body: 1.0625rem;
+      --text-sm: 0.875rem;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: var(--text-body);
+      line-height: 1.65;
+      overflow-x: clip;
+    }
+    a { color: inherit; text-decoration: none; }
+
+    .site-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      height: 76px;
+      padding: 0 clamp(24px, 6vw, 96px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      border-bottom: 1px solid transparent;
+      transition: background-color .24s cubic-bezier(.22, 1, .36, 1), border-color .24s ease, backdrop-filter .24s ease;
+    }
+    .site-header.is-scrolled {
+      background: rgba(7, 11, 18, .84);
+      backdrop-filter: blur(14px);
+      border-bottom-color: rgba(255, 255, 255, .1);
+    }
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 1.0625rem;
+      font-weight: 700;
+      letter-spacing: -.015em;
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .mark {
+      width: 34px;
+      height: 34px;
+      object-fit: contain;
+      border-radius: 50%;
+      flex: none;
+    }
+    .site-nav {
+      display: flex;
+      align-items: center;
+      gap: clamp(14px, 2.2vw, 28px);
+    }
+    .site-nav a {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--muted);
+      white-space: nowrap;
+      transition: color .2s ease;
+    }
+    .site-nav a:hover,
+    .site-nav a:focus-visible {
+      color: var(--text);
+    }
+
+    .panel {
+      position: relative;
+      min-height: 100svh;
+      background: var(--bg);
+    }
+    .panel-sticky {
+      position: relative;
+      min-height: 100svh;
+      isolation: isolate;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      padding: 112px clamp(24px, 7vw, 112px) 76px;
+    }
+    .photo {
+      position: absolute;
+      inset: 0;
+      z-index: -2;
+      background-position: center;
+      background-size: cover;
+    }
+    .first .photo { background-image: url('/apresentacao/otica.png'); }
+    .second .photo { background-image: url('/apresentacao/detalhes.png'); }
+    .panel-sticky:after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+    }
+    .first .panel-sticky:after {
+      background:
+        linear-gradient(90deg, rgba(6, 10, 16, .92) 0%, rgba(6, 10, 16, .76) 36%, rgba(6, 10, 16, .24) 68%, rgba(6, 10, 16, .08) 100%),
+        linear-gradient(0deg, rgba(7, 11, 18, .82) 0%, transparent 32%, rgba(7, 11, 18, .34) 100%);
+    }
+    .second .panel-sticky:after {
+      background:
+        linear-gradient(90deg, rgba(7, 11, 18, .95) 0%, rgba(7, 11, 18, .85) 38%, rgba(7, 11, 18, .28) 74%, rgba(7, 11, 18, .08) 100%),
+        linear-gradient(0deg, rgba(7, 11, 18, .72) 0%, transparent 34%, rgba(7, 11, 18, .3) 100%);
+    }
+
+    .copy { max-width: 680px; }
+    .first h1 {
+      font-family: var(--font-display);
+      font-weight: 400;
+      font-size: clamp(3.1rem, 5.8vw, 5.4rem);
+      line-height: 1.02;
+      letter-spacing: -.035em;
+      margin: 0 0 24px;
+      text-wrap: balance;
+    }
+    .copy h2 {
+      font-family: var(--font-display);
+      font-weight: 400;
+      font-size: var(--text-heading);
+      line-height: 1.06;
+      letter-spacing: -.03em;
+      margin: 0 0 22px;
+      text-wrap: balance;
+    }
+    .second h2 {
+      color: var(--gold);
+      max-width: 15ch;
+    }
+    .copy p {
+      font-size: var(--text-body);
+      line-height: 1.65;
+      color: var(--muted);
+      margin: 0;
+      max-width: 54ch;
+    }
+    .thesis-note {
+      margin-top: 26px !important;
+      padding-top: 22px;
+      border-top: 1px solid rgba(223, 184, 118, .42);
+      color: #ebd3a6 !important;
+      font-weight: 500;
+    }
+
+    .cta-primary {
+      margin-top: 32px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 24px;
+      border-radius: 999px;
+      background: var(--gold);
+      color: #09101a;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      letter-spacing: -.01em;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, .38);
+      transition: transform .2s cubic-bezier(.22, 1, .36, 1), background-color .2s ease;
+    }
+    .cta-primary:hover {
+      transform: translateY(-2px);
+      background: #ebd09b;
+    }
+    .cta-primary:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 3px;
+    }
+
+    .third .panel-sticky {
+      background:
+        radial-gradient(ellipse at 72% 24%, #16283b 0, transparent 46%),
+        radial-gradient(ellipse at 18% 82%, #191822 0, transparent 44%),
+        var(--bg);
+    }
+    .third .panel-sticky:after {
+      background: linear-gradient(0deg, rgba(7, 11, 18, .72), transparent 36%);
+    }
+    .third-body {
+      width: 100%;
+      max-width: 1380px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+      gap: clamp(32px, 6vw, 96px);
+      align-items: center;
+    }
+    .paths {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+    .path {
+      display: flex;
+      flex-direction: column;
+    }
+    .path-copy {
+      min-height: 112px;
+      margin-bottom: 18px;
+    }
+    .path-copy h3 {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 400;
+      line-height: 1.2;
+      margin: 0 0 8px;
+      color: var(--text);
+    }
+    .path-copy p {
+      font-size: var(--text-body);
+      line-height: 1.55;
+      color: var(--muted);
+      margin: 0;
+    }
+    .demo-card {
+      min-height: 245px;
+      padding: 24px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      border-radius: 22px;
+      border: 1px solid rgba(255, 255, 255, .14);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, .42);
+    }
+    .service { background: linear-gradient(150deg, #1a3b6c, #0c172c 66%, #060a12); }
+    .empty { background: linear-gradient(150deg, #57351e, #241610 66%, #0c0909); }
+    .card-icon {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      margin-bottom: 18px;
+    }
+    .service .card-icon {
+      background: #1e4883;
+      border: 1px solid rgba(78, 135, 212, .55);
+      color: #bfdbff;
+    }
+    .empty .card-icon {
+      background: #72420f;
+      border: 1px solid rgba(210, 149, 52, .52);
+      color: #ffdc82;
+    }
+    .card-icon svg {
+      width: 32px;
+      height: 32px;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .demo-card strong {
+      font-size: 1.375rem;
+      font-weight: 700;
+      letter-spacing: -.025em;
+      color: var(--text);
+    }
+    .demo-card small {
+      margin-top: 6px;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: #b5c6dc;
+    }
+    .empty small { color: #d8be90; }
+    .demo-card i {
+      width: 38px;
+      height: 3px;
+      border-radius: 2px;
+      background: #4388df;
+      margin-top: 16px;
+    }
+    .empty i { background: #c9912c; }
+
+    .copy .section-subtitle {
+      font-family: var(--font-display);
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(1.4rem, 2.2vw, 1.9rem);
+      line-height: 1.25;
+      letter-spacing: -.015em;
+      color: #f7f3eb;
+      margin: -6px 0 22px;
+      max-width: none;
+    }
+    .diff-num {
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+    .motion-ready .copy .word {
+      display: inline-block;
+      opacity: 0;
+      transform: translateY(18px);
+      filter: blur(4px);
+      will-change: transform, opacity, filter;
+    }
+    .motion-ready .copy.is-visible .word {
+      animation: word-in .72s cubic-bezier(.22, 1, .36, 1) both;
+      animation-delay: var(--delay);
+    }
+    .motion-ready .copy > p,
+    .motion-ready .copy > .section-subtitle,
+    .motion-ready .copy > .cta-primary {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    .motion-ready .copy.is-visible > p {
+      animation: rise-in .72s cubic-bezier(.22, 1, .36, 1) both;
+      animation-delay: var(--p-delay, .72s);
+    }
+    .motion-ready .copy.is-visible > p.section-subtitle {
+      animation-delay: var(--sub-delay, .55s);
+    }
+    .motion-ready .copy.is-visible > .thesis-note {
+      animation-delay: var(--note-delay, 1.08s);
+    }
+    .motion-ready .copy.is-visible > .cta-primary {
+      animation: rise-in .68s cubic-bezier(.22, 1, .36, 1) both;
+      animation-delay: var(--cta-delay, 1.05s);
+    }
+    .motion-ready .paths .path {
+      opacity: 0;
+      transform: translateY(22px);
+    }
+    .motion-ready .paths.is-visible .path {
+      animation: rise-in .85s cubic-bezier(.22, 1, .36, 1) both;
+    }
+    .motion-ready .paths.is-visible .path:nth-child(1) { animation-delay: .45s; }
+    .motion-ready .paths.is-visible .path:nth-child(2) { animation-delay: .85s; }
+    @keyframes word-in {
+      from { opacity: 0; transform: translateY(18px); filter: blur(4px); }
+      to { opacity: 1; transform: translateY(0); filter: blur(0); }
+    }
+    @keyframes rise-in {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .diff-mark {
+      position: relative;
+      display: inline-block;
+      padding: 0 .14em;
+      z-index: 0;
+      white-space: nowrap;
+    }
+    .diff-mark .word {
+      transition: color .45s ease;
+    }
+    .copy.is-visible .diff-mark .word {
+      color: #f6dfaf;
+    }
+    .diff-ring {
+      position: absolute;
+      overflow: visible;
+      pointer-events: none;
+      z-index: -1;
+    }
+    .diff-ring path {
+      fill: none;
+      stroke: #e6bf74;
+      stroke-width: 2.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      filter: drop-shadow(0 0 8px rgba(230, 191, 116, .42));
+      stroke-dasharray: var(--ring-len, 800);
+      stroke-dashoffset: 0;
+    }
+    .motion-ready .diff-ring path {
+      stroke-dashoffset: var(--ring-len, 800);
+      opacity: 0;
+    }
+    .motion-ready .copy.is-visible .diff-ring path {
+      animation: draw-ring .85s cubic-bezier(.22, 1, .36, 1) both;
+      animation-delay: var(--ring-delay, .78s);
+    }
+    @keyframes draw-ring {
+      0% { stroke-dashoffset: var(--ring-len, 800); opacity: 0; }
+      8% { opacity: 1; }
+      100% { stroke-dashoffset: 0; opacity: 1; }
+    }
+
+    @media (max-width: 860px) {
+      .third-body {
+        grid-template-columns: 1fr;
+        gap: 36px;
+      }
+      .path-copy { min-height: auto; }
+    }
+    @media (max-width: 720px) {
+      .site-header { height: 68px; }
+      .site-nav { gap: 16px; }
+      .panel-sticky { padding: 96px 24px 64px; }
+      .first .photo { background-position: 64% center; }
+      .second .photo { background-position: 62% center; }
+      .first .panel-sticky:after {
+        background:
+          linear-gradient(90deg, rgba(6, 10, 16, .9), rgba(6, 10, 16, .52)),
+          linear-gradient(0deg, rgba(6, 10, 16, .94), transparent 72%);
+      }
+      .second .panel-sticky:after {
+        background:
+          linear-gradient(90deg, rgba(7, 11, 18, .94), rgba(7, 11, 18, .62)),
+          linear-gradient(0deg, rgba(7, 11, 18, .92), transparent 68%);
+      }
+      .paths { gap: 16px; }
+      .demo-card { min-height: 196px; }
+    }
+    @media (max-width: 960px) {
+      .site-nav a:first-child { display: none; }
+    }
+    @media (max-width: 760px) {
+      .site-nav a:nth-child(2),
+      .site-nav a:nth-child(3) { display: none; }
+    }
+    @media (max-width: 520px) {
+      .site-nav a:nth-child(4) { display: none; }
+      .paths { grid-template-columns: 1fr; }
+      .demo-card { min-height: 170px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .panel { height: auto; min-height: 100svh; }
+      .panel-sticky { position: relative; height: auto; min-height: 100svh; }
+      .photo { transform: none !important; }
+      .motion-ready .copy .word,
+      .motion-ready .copy.is-visible .word,
+      .motion-ready .copy > p,
+      .motion-ready .copy.is-visible > p,
+      .motion-ready .copy > .section-subtitle,
+      .motion-ready .copy.is-visible > .section-subtitle,
+      .motion-ready .copy > .cta-primary,
+      .motion-ready .copy.is-visible > .cta-primary,
+      .motion-ready .paths .path,
+      .motion-ready .paths.is-visible .path {
+        animation: none;
+        opacity: 1;
+        transform: none;
+        filter: none;
+      }
+      .motion-ready .diff-ring path,
+      .motion-ready .copy.is-visible .diff-ring path {
+        animation: none;
+        stroke-dashoffset: 0;
+        opacity: 1;
+      }
+    }
+  </style>
+  <link rel="stylesheet" href="/apresentacao/tour.css">
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <a class="brand-link" href="#inicio">
+      <img class="mark" src="/favicon.svg" alt="" width="34" height="34">
+      <span>MB Optical</span>
+    </a>
+    <nav class="site-nav" aria-label="Navegação principal">
+      <a href="#diferenca">A diferença</a>
+      <a href="#menu-diferenca">O menu</a>
+      <a href="#acompanhamento-os">Acompanhamento</a>
+      <a href="#pergunte-ia">IA de ajuda</a>
+      <a href="#tudo-no-sistema">Tudo no sistema</a>
+      <a href="#contato">Contato</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="panel first" id="inicio" aria-labelledby="titulo">
+      <div class="panel-sticky">
+        <div class="photo" role="img" aria-label="Atendente e cliente conversam em uma ótica acolhedora"></div>
+        <div class="copy">
+          <h1 id="titulo">Uma ótica inteira em movimento.</h1>
+          <p>Lentes para conferir, pedidos para acompanhar e clientes para lembrar. Dar conta de tudo não precisa complicar o seu balcão.</p>
+          <a class="cta-primary" href="#diferenca">Ver o que muda</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel second" id="diferenca" aria-labelledby="titulo-diferenca">
+      <div class="panel-sticky">
+        <div class="photo" role="img" aria-label="Óculos e lente sobre o balcão de uma ótica"></div>
+        <div class="copy">
+          <h2 id="titulo-diferenca">O que faz o MB Optical diferente?</h2>
+          <p class="section-subtitle">Vamos ver agora 3 funções</p>
+          <p>Todo sistema de ótica promete controlar tudo. Nós escolhemos desenhar cada tela em torno de como a sua loja trabalha de verdade.</p>
+          <p class="thesis-note">Em vez de listar dezenas de funções, vamos mostrar o que fazemos diferente. A primeira mudança começa no menu.</p>
+          <a class="cta-primary" href="#menu-diferenca">Começar pelo menu</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel third" id="menu-diferenca" aria-labelledby="titulo-menu">
+      <div class="panel-sticky">
+        <div class="third-body">
+          <div class="third-intro copy">
+            <h2 id="titulo-menu"><span class="diff-num">1 -</span> Um <span class="diff-mark">menu</span> que segue o momento da loja.</h2>
+            <p>A primeira diferença está logo na entrada. Em vez de menus cheios de abas e cadastros, o sistema divide o dia em dois momentos reais: atender quem chegou ou cuidar da gestão.</p>
+            <a class="cta-primary" href="#atendimento-tour">Explorar o Atendimento</a>
+          </div>
+          <div class="paths" aria-label="Os dois caminhos do sistema">
+            <div class="path">
+              <div class="path-copy">
+                <h3>O cliente chegou</h3>
+                <p>Acolher, vender, entregar e resolver retornos sem procurar telas.</p>
+              </div>
+              <div class="demo-card service">
+                <span class="card-icon">
+                  <svg viewBox="0 0 48 48" aria-hidden="true">
+                    <path d="M7 10h5l4 19h20l4-13H14"/>
+                    <circle cx="19" cy="37" r="2"/>
+                    <circle cx="34" cy="37" r="2"/>
+                  </svg>
+                </span>
+                <strong>Atendimento</strong>
+                <small>Cliente na loja</small>
+                <i></i>
+              </div>
+            </div>
+            <div class="path">
+              <div class="path-copy">
+                <h3>Hora de cuidar da loja</h3>
+                <p>Estoque, financeiro, laboratório e relatórios no lugar deles.</p>
+              </div>
+              <div class="demo-card empty">
+                <span class="card-icon">
+                  <svg viewBox="0 0 48 48" aria-hidden="true">
+                    <rect x="7" y="10" width="34" height="8" rx="2"/>
+                    <path d="M11 18v20h26V18M20 25h8"/>
+                  </svg>
+                </span>
+                <strong>Loja Vazia</strong>
+                <small>Gestão e interno</small>
+                <i></i>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tour" id="atendimento-tour" aria-label="Conheça a tela de atendimento">
+      <div class="tour-sticky">
+        <div class="tour-stage">
+          <div class="tour-shot">
+            <img class="tour-image" src="/apresentacao/menu-atendimento.jpg" alt="Tela de atendimento do MB Optical, organizada em pré-venda, vendas, retorno e apoio operacional">
+            <button type="button" class="tour-highlight" data-block="1" data-accent="blue" aria-pressed="false" aria-label="Explorar Pré-Venda">
+              <span class="highlight-label">
+                <span class="label-text">Pré-Venda</span>
+                <span class="label-action" aria-hidden="true">+</span>
+              </span>
+            </button>
+            <button type="button" class="tour-highlight" data-block="2" data-accent="cyan" aria-pressed="false" aria-label="Explorar Vendas">
+              <span class="highlight-label">
+                <span class="label-text">Vendas</span>
+                <span class="label-action" aria-hidden="true">+</span>
+              </span>
+            </button>
+            <button type="button" class="tour-highlight" data-block="3" data-accent="gold" aria-pressed="false" aria-label="Explorar Retorno">
+              <span class="highlight-label">
+                <span class="label-text">Retorno</span>
+                <span class="label-action" aria-hidden="true">+</span>
+              </span>
+            </button>
+            <button type="button" class="tour-highlight" data-block="4" data-accent="ice" aria-pressed="false" aria-label="Explorar Apoio Operacional">
+              <span class="highlight-label">
+                <span class="label-text">Apoio Operacional</span>
+                <span class="label-action" aria-hidden="true">+</span>
+              </span>
+            </button>
+            <div class="arrival-glow" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="tour-shade"></div>
+        <div class="tour-stories" aria-label="Situações ilustrativas do atendimento">
+          <div class="tour-hint active"><p>Clique nos blocos destacados para saber mais.</p></div>
+          <div class="story">
+            <img src="/apresentacao/cliente-ilustrativo.png" alt="Cliente fictícia em uma ótica">
+            <div class="story-info">
+              <span>Cliente: Ana</span>
+              <span>Histórico de compras</span>
+              <span>Informações do atendimento</span>
+            </div>
+          </div>
+          <div class="story">
+            <img src="/apresentacao/familia-ilustrativa.png" alt="Família escolhendo óculos em uma ótica">
+            <div class="story-info">
+              <span>Responsável</span>
+              <span>Filhos</span>
+              <span>Uma compra</span>
+            </div>
+          </div>
+          <div class="story">
+            <img src="/apresentacao/mensagem-ilustrativa.png" alt="Cliente olhando uma mensagem no celular">
+            <div class="story-info">
+              <span class="message">Olá, Ana! Seus óculos estão prontos para retirada.</span>
+            </div>
+          </div>
+          <div class="story story-support">
+            <div class="support-grid">
+              <div><strong>Clientes</strong><small>Cadastro</small></div>
+              <div><strong>Busca</strong><small>Geral</small></div>
+              <div><strong>Enviar Informação</strong><small>WhatsApp</small></div>
+              <div><strong>Tabela de Preços</strong><small>Laboratório</small></div>
+            </div>
+            <div class="story-info">
+              <span>Apoio rápido no balcão</span>
+              <span>Sem sair do atendimento</span>
+            </div>
+          </div>
+        </div>
+        <div class="tour-copy">
+          <div class="tour-message active">
+            <h2>Cada etapa do atendimento no lugar certo.</h2>
+            <p>Clique em Pré-Venda, Vendas, Retorno ou Apoio Operacional para ver como a tela guia a equipe.</p>
+          </div>
+          <div class="tour-message">
+            <h2>Todo cliente traz uma história.</h2>
+            <p>Dossiê completo e avaliação reunidos antes mesmo de abrir a venda.</p>
+          </div>
+          <div class="tour-message">
+            <h2>Uma família inteira na mesma compra.</h2>
+            <p>Receituário ou venda rápida no caminho certo, com o responsável comprando para si e para os filhos.</p>
+          </div>
+          <div class="tour-message">
+            <h2>O cuidado continua depois da venda.</h2>
+            <p>Entrega, parcelas e assistência lado a lado para avisar o cliente e resolver rápido no retorno.</p>
+          </div>
+          <div class="tour-message">
+            <h2>Atalhos do balcão sem sair da tela.</h2>
+            <p>Cadastro de clientes, busca geral, envio pelo WhatsApp e tabela de preços sempre à mão.</p>
+          </div>
+        </div>
+        <div class="tour-footer">
+          <span>Clique em um bloco para explorar</span>
+          <span class="tour-meta">
+            <span class="tour-step-label" id="tour-step-label" data-step-label>Visão geral</span>
+            <span class="tour-progress" aria-hidden="true"><span></span></span>
+          </span>
+          <span>Role para ir à Loja Vazia</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="tour tour-empty" id="loja-vazia-tour" aria-label="Conheça a tela de Loja Vazia">
+      <div class="tour-sticky">
+        <div class="tour-stage">
+          <div class="tour-shot">
+            <img class="tour-image" src="/apresentacao/tela-loja-vazia.png" alt="Tela de Loja Vazia do MB Optical, organizada em Financeiro, Pontos de Atenção, Estoque e Produtos, Gestão e CRM e Radar Operacional">
+            <button type="button" class="tour-highlight" data-block="1" data-accent="gold" aria-pressed="false" aria-label="Explorar Financeiro">
+              <span class="highlight-label">
+                <span class="label-text">Financeiro</span>
+                <span class="label-action" aria-hidden="true">+</span>
+              </span>
+            </button>
+            <button type="button" class="tour-highlight" data-block="2" data-accent="amber" aria-pressed="false" aria-label="Explorar Pontos de Atenção">
+              <span class="highlight-label">
+                <span class="label-text">Pontos de Atenção</span>
+                <span class="label-action" aria-hidden="true">+</span>
+              </span>
+            </button>
+            <button type="button" class="tour-highlight" data-block="3" data-accent="blue" aria-pressed="false" aria-label="Explorar Estoque &amp; Produtos">
+              <span class="highlight-label">
+                <span class="label-text">Estoque &amp; Produtos</span>
+                <span class="label-action" aria-hidden="true">+</span>
+              </span>
+            </button>
+            <button type="button" class="tour-highlight" data-block="4" data-accent="rose" aria-pressed="false" aria-label="Explorar Gestão &amp; CRM">
+              <span class="highlight-label">
+                <span class="label-text">Gestão &amp; CRM</span>
+                <span class="label-action" aria-hidden="true">+</span>
+              </span>
+            </button>
+            <button type="button" class="tour-highlight" data-block="5" data-accent="emerald" aria-pressed="false" aria-label="Explorar Radar Operacional">
+              <span class="highlight-label">
+                <span class="label-text">Radar Operacional</span>
+                <span class="label-action" aria-hidden="true">+</span>
+              </span>
+            </button>
+            <div class="arrival-glow arrival-glow--gold" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="tour-shade"></div>
+        <div class="tour-stories" aria-label="Detalhes operacionais da Loja Vazia">
+          <div class="tour-hint active"><p>Clique nos blocos destacados para saber mais.</p></div>
+          <div class="story story-support" data-accent="gold">
+            <div class="support-grid">
+              <div><strong>Caixa</strong><small>Movimento diário</small></div>
+              <div><strong>Cobrança</strong><small>Inadimplência</small></div>
+              <div><strong>Nota Fiscal</strong><small>NF-e e NFC-e</small></div>
+              <div><strong>Conciliação</strong><small>Controle do dia</small></div>
+            </div>
+            <div class="story-info">
+              <span>Rotina financeira isolada</span>
+              <span>Sem misturar com o balcão</span>
+            </div>
+          </div>
+          <div class="story story-support" data-accent="amber">
+            <div class="support-grid">
+              <div><strong>Vendas Paradas</strong><small>13 há +21 dias</small></div>
+              <div><strong>Clientes Sumidos</strong><small>+1 ano sem comprar</small></div>
+            </div>
+            <div class="story-info">
+              <span>Recuperação ativa</span>
+              <span>Nada fica esquecido</span>
+            </div>
+          </div>
+          <div class="story story-support" data-accent="blue">
+            <div class="support-grid">
+              <div><strong>Movimentação</strong><small>Estoque</small></div>
+              <div><strong>Tabelas Globais</strong><small>Laboratórios</small></div>
+              <div><strong>XML</strong><small>Importação NFe</small></div>
+              <div><strong>Etiquetas</strong><small>Código de barras</small></div>
+            </div>
+            <div class="story-info">
+              <span>Catálogo e laboratório</span>
+              <span>Entrada rápida</span>
+            </div>
+          </div>
+          <div class="story story-support" data-accent="rose">
+            <div class="support-grid">
+              <div><strong>Pós-Venda</strong><small>Relacionamento</small></div>
+              <div><strong>Gaveta</strong><small>Conferência</small></div>
+              <div><strong>Histórico</strong><small>Vendas anteriores</small></div>
+              <div><strong>Parcelamentos</strong><small>Visualizar</small></div>
+            </div>
+            <div class="story-info">
+              <span>Visão do cliente</span>
+              <span>Controle interno</span>
+            </div>
+          </div>
+          <div class="story story-support" data-accent="emerald">
+            <div class="support-grid">
+              <div><strong>WhatsApp</strong><small>9 na central</small></div>
+              <div><strong>Entregas Próximas</strong><small>16 na gaveta</small></div>
+              <div><strong>Retornos Cobrança</strong><small>6 hoje</small></div>
+              <div><strong>Aniversariantes</strong><small>5 do dia</small></div>
+            </div>
+            <div class="story-info">
+              <span>Pulso diário da ótica</span>
+              <span>Prioridade imediata</span>
+            </div>
+          </div>
+        </div>
+        <div class="tour-copy">
+          <div class="tour-message active">
+            <h2>Gestão completa, sem atrapalhar o balcão.</h2>
+            <p>Clique em Financeiro, Pontos de Atenção, Estoque, CRM ou Radar Operacional para ver o que a equipe resolve fora do atendimento.</p>
+          </div>
+          <div class="tour-message">
+            <h2>Caixa, cobrança e fiscal no mesmo lugar.</h2>
+            <p>Movimento diário, inadimplência e emissão de NF-e e NFC-e organizados fora do fluxo de vendas.</p>
+          </div>
+          <div class="tour-message">
+            <h2>O sistema avisa antes do problema crescer.</h2>
+            <p>Vendas paradas há mais de 21 dias e clientes sem comprar há mais de um ano ficam em evidência para agir rápido.</p>
+          </div>
+          <div class="tour-message">
+            <h2>Do XML do fornecedor à etiqueta na armação.</h2>
+            <p>Movimentação, catálogos, tabelas de laboratórios, laboratório passo a passo, importação de NFe e etiquetas integrados.</p>
+          </div>
+          <div class="tour-message">
+            <h2>Relacionamento e conferência de ponta a ponta.</h2>
+            <p>Pós-venda, histórico de vendas, conferência de gaveta, busca geral, clientes e parcelamentos reunidos.</p>
+          </div>
+          <div class="tour-message">
+            <h2>Tudo o que precisa de ação hoje.</h2>
+            <p>WhatsApp operacional, vencimentos, aniversariantes, retornos de cobrança, entregas próximas e lentes ainda não pedidas em um só painel.</p>
+          </div>
+        </div>
+        <div class="tour-footer">
+          <span>Clique em um bloco para explorar</span>
+          <span class="tour-meta">
+            <span class="tour-step-label" data-step-label>Visão geral</span>
+            <span class="tour-progress" aria-hidden="true"><span></span></span>
+          </span>
+          <span>Role para ver o acompanhamento</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="os-showcase" id="acompanhamento-os" aria-labelledby="titulo-os">
+      <div class="os-sticky">
+        <div class="os-bg os-bg--store active" role="img" aria-label="Bancada da ótica com óculos montado ao lado do envelope azul enquanto o celular registra o andamento"></div>
+        <div class="os-bg os-bg--lab" role="img" aria-label="Laboratório externo aproximando o celular do envelope azul de pedido ótico"></div>
+        <div class="os-content">
+          <div class="copy">
+            <h2 id="titulo-os"><span class="diff-num">2 -</span> Acompanhe a Ordem de Serviço <span class="diff-mark">sem abrir o PC</span>.</h2>
+            <p>Um toque do celular no envelope atualiza o andamento em qualquer etapa.</p>
+          </div>
+          <div class="os-scenes" aria-live="polite">
+            <div class="os-scene active" data-os-scene="0">
+              <h3>Dentro da ótica</h3>
+              <p>As lentes foram pedidas? A lente chegou? O óculos está pronto? Quer mandar um zap pro cliente? Aproxime o celular do envelope.</p>
+            </div>
+            <div class="os-scene" data-os-scene="1">
+              <h3>No laboratório fora da ótica</h3>
+              <p>O laboratório recebeu seu envelope? A montagem ficou pronta? Lá no laboratório ele aproxima o celular e você vê na loja em que pé está sua OS.</p>
+            </div>
+          </div>
+        </div>
+        <div class="os-footer">
+          <div class="os-switch" aria-label="Situações de acompanhamento">
+            <button type="button" class="os-pill active" data-os-jump="0">Dentro da ótica</button>
+            <button type="button" class="os-pill" data-os-jump="1">No laboratório fora da ótica</button>
+          </div>
+          <span class="os-progress" aria-hidden="true"><span></span></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="ai-showcase" id="pergunte-ia" aria-labelledby="titulo-ia">
+      <div class="ai-grid">
+        <div class="ai-left">
+          <div class="copy">
+            <h2 id="titulo-ia"><span class="diff-num">3 -</span> Um sistema onde você <span class="diff-mark">pergunta pra IA</span> e resolve na hora.</h2>
+            <p>Sem tutorial rígido nem esperar suporte. Do passo mais simples às situações difíceis do balcão, converse com a IA e continue no mesmo assunto.</p>
+            <p class="thesis-note">Teste agora com a base real do MB Optical. Você tem até 3 perguntas com memória de conversa.</p>
+          </div>
+        </div>
+        <div class="ai-stage">
+          <div class="ai-window">
+            <div class="ai-head">
+              <div class="ai-head-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9.9 15.9 9 19l-.9-3.1a2.5 2.5 0 0 0-1.6-1.6L3.4 13.4l3.1-.9a2.5 2.5 0 0 0 1.6-1.6L9 7.8l.9 3.1a2.5 2.5 0 0 0 1.6 1.6l3.1.9-3.1.9a2.5 2.5 0 0 0-1.6 1.6Z"/>
+                  <path d="M17.5 3.5v4M19.5 5.5h-4"/>
+                </svg>
+              </div>
+              <div class="ai-head-title">
+                <strong>Pergunte pra IA</strong>
+                <small>Base real do MB Optical</small>
+              </div>
+              <span class="ai-quota" data-ai-quota>3 de 3 restantes</span>
+              <button type="button" class="ai-reset" data-ai-reset title="Limpar conversa" aria-label="Limpar conversa">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                  <path d="M3 3v5h5"/>
+                </svg>
+              </button>
+            </div>
+            <div class="ai-body" data-ai-body>
+              <div class="ai-empty" data-ai-empty>
+                <div class="ai-empty-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M9.5 9.5a2.6 2.6 0 0 1 5 .8c0 1.6-2.5 2.1-2.5 3.4"/>
+                    <circle cx="12" cy="17" r=".6" fill="currentColor"/>
+                  </svg>
+                </div>
+                <h3>Qual é a sua dúvida?</h3>
+                <p>Escolha um exemplo ou escreva sua pergunta sobre o MB Optical.</p>
+                <div class="ai-suggestions">
+                  <button type="button" class="ai-suggest" data-ai-suggest="Como faço uma venda de óculos?">
+                    <span>Como faço uma venda de óculos?</span>
+                    <span aria-hidden="true">&#8599;</span>
+                  </button>
+                  <button type="button" class="ai-suggest" data-ai-suggest="Como receber uma entrada depois de gerar o carnê?">
+                    <span>Como receber uma entrada depois de gerar o carnê?</span>
+                    <span aria-hidden="true">&#8599;</span>
+                  </button>
+                  <button type="button" class="ai-suggest" data-ai-suggest="Como acompanho os óculos no laboratório?">
+                    <span>Como acompanho os óculos no laboratório?</span>
+                    <span aria-hidden="true">&#8599;</span>
+                  </button>
+                </div>
+              </div>
+              <div class="ai-log" role="log" aria-live="polite" data-ai-log></div>
+              <p class="ai-alert" role="alert" hidden data-ai-alert></p>
+            </div>
+            <form class="ai-form" data-ai-form>
+              <div class="ai-composer">
+                <textarea rows="2" maxlength="600" placeholder="Escreva sua dúvida sobre o MB Optical..." aria-label="Sua dúvida sobre o MB Optical" data-ai-input></textarea>
+                <button type="submit" class="ai-send" aria-label="Enviar pergunta" data-ai-send>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m22 2-7 20-4-9-9-4Z"/>
+                    <path d="M22 2 11 13"/>
+                  </svg>
+                </button>
+              </div>
+              <p class="ai-footnote" data-ai-footnote>Você pode continuar no mesmo assunto. Limite de 3 perguntas nesta prévia.</p>
+            </form>
+          </div>
+        </div>
+        <svg class="ai-try-arrow" id="ai-try-arrow" aria-hidden="true">
+          <path class="ai-try-arrow-shaft" data-ai-arrow-shaft />
+          <path class="ai-try-arrow-head" data-ai-arrow-head />
+        </svg>
+      </div>
+    </section>
+
+    <section class="panel extras-section" id="mais-diferenciais" aria-labelledby="titulo-extras">
+      <div class="panel-sticky">
+        <div class="photo" role="img" aria-label="Ambiente interno de uma ótica moderna com armações e tablet sobre o balcão"></div>
+        <div class="copy extras-copy">
+          <h2 id="titulo-extras">Recursos que você raramente encontra em outros sistemas.</h2>
+          <ol class="extras-list" aria-label="Funcionalidades diferenciadas">
+            <li class="extras-item"><span class="extras-num" aria-hidden="true">1</span><span>Conecte o tablet pra tirar medidas</span></li>
+            <li class="extras-item"><span class="extras-num" aria-hidden="true">2</span><span>Informe lentes reaproveitáveis no sistema e seja avisado na hora da venda</span></li>
+            <li class="extras-item"><span class="extras-num" aria-hidden="true">3</span><span>Notas fiscais otimizadas pra cada fornecedor (devolução ou remessa em garantia)</span></li>
+          </ol>
+          <h3 class="extras-subhead">Funcionalidades "beta" que você já pode experimentar</h3>
+          <ol class="extras-list extras-list--beta" aria-label="Funcionalidades beta">
+            <li class="extras-item"><span class="extras-num" aria-hidden="true">1</span><span>Integração com WhatsApp pra enviar boletos, recibos e notas</span></li>
+            <li class="extras-item"><span class="extras-num" aria-hidden="true">2</span><span>Integração com IA pra pós-venda e atendimento com a loja fechada</span></li>
+            <li class="extras-item"><span class="extras-num" aria-hidden="true">3</span><span>Durante a noite a IA analisa seus lançamentos e indica onde precisa da sua atenção</span></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="catalog-section" id="tudo-no-sistema" aria-labelledby="titulo-tudo">
+      <div class="catalog-inner">
+        <div class="copy catalog-head">
+          <h2 id="titulo-tudo">Você não precisa usar tudo, mas tudo o que você precisa tem aqui.</h2>
+          <p>Um apanhado real do que o MB Optical já entrega pronto para a rotina da sua ótica, do balcão ao laboratório e do financeiro à inteligência artificial.</p>
+        </div>
+        <div class="catalog-grid">
+          <div class="catalog-group">
+            <h3>Atendimento e Clientes</h3>
+            <ul>
+              <li>Menu dividido entre Atendimento e Loja Vazia</li>
+              <li>Cadastro rápido e completo para PF ou PJ</li>
+              <li>Busca por nome, CPF, CNPJ, OS ou código</li>
+              <li>Busca por telefone com +55 ou trechos</li>
+              <li>Alerta de inadimplência no atendimento</li>
+              <li>Observações de atendimento em destaque</li>
+              <li>Dossiê e Raio-X completo de compras e receitas</li>
+              <li>Dependentes e pacientes vinculados à compra</li>
+              <li>Envio de receita e resumo financeiro no WhatsApp</li>
+              <li>Cadastro de médicos e profissionais de receita</li>
+              <li>Consulta de saldo de Crédito em Loja</li>
+              <li>Atalhos rápidos de balcão sem trocar de tela</li>
+            </ul>
+          </div>
+          <div class="catalog-group">
+            <h3>Vendas e Receituário</h3>
+            <ul>
+              <li>Venda Expressa (PDV) rápida para balcão</li>
+              <li>Bipagem por código de barras e atalho F2</li>
+              <li>Venda Experimental completa para óculos e OS</li>
+              <li>Múltiplas OSs na mesma venda para a família</li>
+              <li>Receita completa: esférico, cilíndrico, eixo e adição</li>
+              <li>Medidas técnicas: DNP, altura, diâmetro e ponte</li>
+              <li>Venda de lentes por par ou por unidade</li>
+              <li>Pré-venda e Avaliação com importação de PDF iVision</li>
+              <li>Tabelas globais de laboratórios e tratamentos</li>
+              <li>Protocolo impresso com numeração local sequencial</li>
+              <li>Cancelamento e abandono com destino da lente</li>
+              <li>Reabertura controlada com PIN de gerente</li>
+              <li>Devolução integral convertida em Crédito em Loja</li>
+            </ul>
+          </div>
+          <div class="catalog-group">
+            <h3>Medidas, Laboratório e Entrega</h3>
+            <ul>
+              <li>App de tablet para medidas da armação com foto</li>
+              <li>Foto e medidas vinculadas diretamente à OS</li>
+              <li>Tabela de preços de laboratório acessível no tablet</li>
+              <li>Quadro Kanban de laboratório em 4 etapas</li>
+              <li>Contador de tempo parado em cada etapa</li>
+              <li>Acompanhamento aproximando o celular do envelope</li>
+              <li>Atualização pelo laboratório externo fora da ótica</li>
+              <li>Envio de aviso no WhatsApp direto pelo envelope</li>
+              <li>Gaveta (Prontos) com dias aguardando retirada</li>
+              <li>Confirmação de entrega com liberação do envelope</li>
+              <li>Controle de armação nova ou do próprio cliente</li>
+            </ul>
+          </div>
+          <div class="catalog-group">
+            <h3>Financeiro e Pagamentos</h3>
+            <ul>
+              <li>Múltiplas formas combinadas na mesma venda</li>
+              <li>Dinheiro, Pix manual e Pix maquininha</li>
+              <li>Pix integrado Sicredi com QR Code e conciliação</li>
+              <li>Débito, Crédito e Cheque-Pré em até 12 parcelas</li>
+              <li>Transferência bancária e registro de boletos</li>
+              <li>Carteira de Crédito em Loja com extrato atômico</li>
+              <li>Emissão e reimpressão de recibos de pagamento</li>
+              <li>Livro Caixa com filtro de entradas e saídas</li>
+              <li>Alteração auditada de forma de pagamento no Caixa</li>
+              <li>Contas a Pagar com vencimentos e baixas</li>
+              <li>Controle de comissões da equipe por venda</li>
+              <li>Conferência e fechamento financeiro diário</li>
+            </ul>
+          </div>
+          <div class="catalog-group">
+            <h3>Carnê Próprio e Cobrança</h3>
+            <ul>
+              <li>Emissão de carnê próprio de 1 a 24 parcelas</li>
+              <li>Impressão de carnê, promissória e duplicata</li>
+              <li>Baixa de parcelas com juros e multa</li>
+              <li>Baixa parcial mantendo restante ou jogando na próxima</li>
+              <li>Abatimento automático de excedente nas seguintes</li>
+              <li>Renegociação preservando pagamentos já recebidos</li>
+              <li>Observação gravada no histórico de renegociação</li>
+              <li>Reversão auditada de parcela com PIN de gerente</li>
+              <li>Fila de Cobrança dividida em Cobrar e Já Cobrados</li>
+              <li>Lembretes com data de retorno e histórico de contatos</li>
+              <li>Controle de inclusão e baixa no SPC</li>
+            </ul>
+          </div>
+          <div class="catalog-group">
+            <h3>Estoque, Produtos e Fiscal</h3>
+            <ul>
+              <li>Cadastro de produtos e preços com grade e variantes</li>
+              <li>Lentes reaproveitáveis com aviso na hora da venda</li>
+              <li>Movimentações com PIN: entrada, saída, perda e ajuste</li>
+              <li>Brinde ou cortesia com histórico por venda</li>
+              <li>Importação de XML de NF-e por arquivo</li>
+              <li>Consulta de NF-e pela chave no CNPJ da loja</li>
+              <li>Emissão de NFC-e para consumidor na loja</li>
+              <li>Emissão de NF-e de venda</li>
+              <li>Notas otimizadas por fornecedor: devolução e garantia</li>
+              <li>Geração e impressão de etiquetas de código de barras</li>
+              <li>Gestão de fornecedores e laboratórios parceiros</li>
+            </ul>
+          </div>
+          <div class="catalog-group">
+            <h3>Pós-Venda, Assistência e Radar</h3>
+            <ul>
+              <li>Fila de Pós-Venda e acompanhamento de adaptação</li>
+              <li>Registro de contatos e nota de satisfação do cliente</li>
+              <li>Assistência e Garantia Padrão, Garantida e Imediata</li>
+              <li>Baixa atômica de estoque na troca imediata</li>
+              <li>Quadro por etapas e logística reversa de garantia</li>
+              <li>Link público de rastreio da assistência por WhatsApp</li>
+              <li>Radar Operacional com prioridades diárias da loja</li>
+              <li>Alertas de aniversariantes, vencimentos e entregas</li>
+              <li>Alerta de lentes ainda não pedidas no laboratório</li>
+              <li>Pontos de Atenção para vendas paradas há +21 dias</li>
+              <li>Recuperação de clientes há mais de 1 ano sem comprar</li>
+            </ul>
+          </div>
+          <div class="catalog-group">
+            <h3>WhatsApp, IA e Gestão da Loja</h3>
+            <ul>
+              <li>Central de WhatsApp operacional no sistema</li>
+              <li>Envio de boletos, recibos e notas pelo WhatsApp (beta)</li>
+              <li>IA para pós-venda e atendimento fora do horário (beta)</li>
+              <li>Pausa automática da IA quando a equipe assume</li>
+              <li>Análise noturna por IA dos lançamentos do dia (beta)</li>
+              <li>Assistente Pergunte pra IA dentro da Central</li>
+              <li>Relatórios de vendas, caixa, banco e parcelamento</li>
+              <li>Relatórios de cobrança, estoque, médicos e pós-venda</li>
+              <li>Perfis e permissões de acesso por função da loja</li>
+              <li>PIN individual por funcionário para ações sensíveis</li>
+              <li>Configuração por loja de módulos, horários e impressão</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <svg class="guide-lines" aria-hidden="true" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="gold-fade" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+          <stop offset="0%" stop-color="#f4c875" stop-opacity=".9"/>
+          <stop offset="75%" stop-color="#e5b05b" stop-opacity=".82"/>
+          <stop offset="100%" stop-color="#e5b05b" stop-opacity=".85"/>
+        </linearGradient>
+      </defs>
+      <path class="blue-line" id="blue-guide"/>
+      <path class="gold-line" id="gold-guide"/>
+    </svg>
+  </main>
+
+  <footer class="contact-finale" id="contato" aria-labelledby="titulo-contato">
+    <div class="contact-inner">
+      <div class="contact-brand">
+        <img class="mark" src="/favicon.svg" alt="" width="38" height="38">
+        <span>MB Optical</span>
+      </div>
+      <div class="copy contact-copy">
+        <h2 id="titulo-contato">Vamos conversar?</h2>
+        <p>Escolha como você prefere falar com a gente.</p>
+      </div>
+      <div class="contact-gifts" aria-label="Presentes de boas-vindas">
+        <p class="contact-gifts-lead">Para começar com tranquilidade, dois presentes de boas-vindas:</p>
+        <div class="contact-gifts-grid">
+          <article class="contact-gift">
+            <div class="contact-gift-head">
+              <span class="contact-gift-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4.5" width="18" height="16" rx="2.5"/>
+                  <path d="M8 2.5v4M16 2.5v4M3 9.5h18"/>
+                  <path d="m9.5 14.5 1.8 1.8 3.5-3.6"/>
+                </svg>
+              </span>
+              <h3>2 meses de uso sem custo</h3>
+            </div>
+            <p>Teste o MB Optical na rotina real da sua ótica por dois meses sem pagar nada, com tempo de sobra para a equipe se adaptar.</p>
+          </article>
+          <article class="contact-gift">
+            <div class="contact-gift-head">
+              <span class="contact-gift-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <ellipse cx="12" cy="5.5" rx="7" ry="2.5"/>
+                  <path d="M5 5.5v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-6"/>
+                  <path d="M5 11.5v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-6"/>
+                </svg>
+              </span>
+              <h3>Importação de dados do programa anterior sem custo<span class="gift-asterisk">*</span></h3>
+            </div>
+            <p>Trazemos seus dados do sistema anterior sem cobrar pela migração para você não começar do zero.</p>
+          </article>
+        </div>
+        <p class="contact-gifts-note">* Sujeita à viabilidade técnica e disponibilidade de exportação dos dados do sistema anterior.</p>
+      </div>
+      <nav class="contact-channels" aria-label="Canais de contato">
+        <a class="contact-card" href="https://wa.me/5544999261487" target="_blank" rel="noopener noreferrer">
+          <span class="contact-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20.2 11.7a8.2 8.2 0 0 1-12.1 7.2L4 20l1.1-4a8.2 8.2 0 1 1 15.1-4.3Z"/>
+              <path d="M9 8.2c.2-.3.5-.3.7-.1l1 1.7c.1.2.1.4-.1.6l-.6.6c.6 1.1 1.4 1.9 2.6 2.5l.6-.6c.2-.2.4-.2.6-.1l1.7 1c.2.2.2.5.1.7-.4.8-1.3 1.1-2.1.9-2.8-.8-5.2-3.2-6-6-.2-.8.1-1.7.9-2.1Z"/>
+            </svg>
+          </span>
+          <span class="contact-card-text">
+            <strong>WhatsApp</strong>
+            <small>(44) 99926-1487</small>
+          </span>
+          <span class="contact-card-arrow" aria-hidden="true">&#8599;</span>
+        </a>
+        <a class="contact-card" href="https://t.me/+5544999261487" target="_blank" rel="noopener noreferrer">
+          <span class="contact-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 4 3.5 10.6l6.6 2 2.4 6.5L21 4Z"/>
+              <path d="m10.1 12.6 6.2-4.8-3.8 7.4"/>
+            </svg>
+          </span>
+          <span class="contact-card-text">
+            <strong>Telegram</strong>
+            <small>(44) 99926-1487</small>
+          </span>
+          <span class="contact-card-arrow" aria-hidden="true">&#8599;</span>
+        </a>
+        <a class="contact-card" href="mailto:contato@mentebinaria.com">
+          <span class="contact-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="5.5" width="18" height="13" rx="2"/>
+              <path d="m4.5 7 7.5 6 7.5-6"/>
+            </svg>
+          </span>
+          <span class="contact-card-text">
+            <strong>E-mail</strong>
+            <small>contato@mentebinaria.com</small>
+          </span>
+          <span class="contact-card-arrow" aria-hidden="true">&#8599;</span>
+        </a>
+      </nav>
+      <div class="contact-colophon">
+        <p>MB Optical é uma solução da Mente Binária</p>
+        <p>MENTE BINÁRIA SOLUÇÕES DIGITAIS LTDA - ME · CNPJ: 65.667.543/0001-02</p>
+      </div>
+    </div>
+  </footer>
+
+  <div class="contact-shortcut" id="contact-shortcut">
+    <nav class="contact-popover" id="contact-popover" aria-label="Escolha um canal de contato" hidden>
+      <p>Vamos conversar?</p>
+      <a href="https://wa.me/5544999261487" target="_blank" rel="noopener noreferrer">
+        <span>WhatsApp</span>
+        <span aria-hidden="true">&#8599;</span>
+      </a>
+      <a href="https://t.me/+5544999261487" target="_blank" rel="noopener noreferrer">
+        <span>Telegram</span>
+        <span aria-hidden="true">&#8599;</span>
+      </a>
+      <a href="mailto:contato@mentebinaria.com">
+        <span>E-mail</span>
+        <span aria-hidden="true">&#8599;</span>
+      </a>
+    </nav>
+    <button type="button" class="contact-trigger" aria-expanded="false" aria-controls="contact-popover" data-contact-trigger>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"/>
+      </svg>
+      <span>Fale com a gente</span>
+    </button>
+  </div>
+
+  <script>
+    (() => {
+      if (!('IntersectionObserver' in window)) return;
+      const copies = document.querySelectorAll('.copy');
+      copies.forEach(copy => {
+        const heading = copy.querySelector('h1, h2');
+        if (!heading) return;
+        const label = heading.cloneNode(true);
+        label.querySelectorAll('br').forEach(br => br.replaceWith(' '));
+        heading.setAttribute('aria-label', label.textContent.trim().replace(/\s+/g, ' '));
+        let index = 0;
+        const walk = node => {
+          [...node.childNodes].forEach(child => {
+            if (child.nodeType === Node.TEXT_NODE) {
+              const fragment = document.createDocumentFragment();
+              child.textContent.split(/(\s+)/).filter(Boolean).forEach(part => {
+                if (/^\s+$/.test(part)) {
+                  fragment.appendChild(document.createTextNode(part));
+                  return;
+                }
+                const word = document.createElement('span');
+                word.className = 'word';
+                word.setAttribute('aria-hidden', 'true');
+                word.style.setProperty('--delay', `${(0.1 + index++ * 0.075).toFixed(3)}s`);
+                word.textContent = part;
+                fragment.appendChild(word);
+              });
+              child.replaceWith(fragment);
+            } else if (child.nodeType === Node.ELEMENT_NODE) {
+              walk(child);
+            }
+          });
+        };
+        walk(heading);
+        const pDelay = Math.min(0.85, 0.24 + index * 0.075);
+        const hasSubtitle = Boolean(copy.querySelector('.section-subtitle'));
+        const bodyDelay = hasSubtitle ? pDelay + 0.22 : pDelay;
+        heading.querySelectorAll('.diff-mark').forEach(mark => {
+          mark.style.setProperty('--ring-delay', `${(bodyDelay + 0.08).toFixed(3)}s`);
+        });
+        copy.style.setProperty('--sub-delay', `${pDelay.toFixed(3)}s`);
+        copy.style.setProperty('--p-delay', `${bodyDelay.toFixed(3)}s`);
+        copy.style.setProperty('--note-delay', `${(bodyDelay + 0.34).toFixed(3)}s`);
+        copy.style.setProperty('--cta-delay', `${(bodyDelay + (copy.querySelector('.thesis-note') ? 0.62 : 0.3)).toFixed(3)}s`);
+        const parentSection = copy.closest('section');
+        if (parentSection && ['inicio', 'diferenca', 'menu-diferenca', 'mais-diferenciais'].includes(parentSection.id)) {
+          if (parentSection.id === 'mais-diferenciais') {
+            parentSection.dataset.holdMs = '2950';
+          } else {
+            const wordsEnd = 0.1 + index * 0.075 + 0.72;
+            const hasRing = Boolean(heading.querySelector('.diff-mark'));
+            const ringEnd = hasRing ? bodyDelay + 0.08 + 0.85 : 0;
+            const holdEnd = Math.max(wordsEnd, ringEnd, hasSubtitle ? pDelay + 0.72 : 0);
+            const holdMs = Math.round(Math.min(1850, Math.max(1050, holdEnd * 1000)));
+            parentSection.dataset.holdMs = String(holdMs);
+          }
+        }
+      });
+
+      const svgNS = 'http://www.w3.org/2000/svg';
+      function buildDiffRings() {
+        document.querySelectorAll('.diff-mark').forEach(mark => {
+          mark.querySelectorAll('.diff-ring').forEach(el => el.remove());
+          const w = mark.offsetWidth;
+          const h = mark.offsetHeight;
+          if (!w || !h) return;
+          const padX = Math.max(14, Math.round(w * 0.11));
+          const padY = Math.max(8, Math.round(h * 0.22));
+          const W = w + padX * 2;
+          const H = h + padY * 2;
+          const svg = document.createElementNS(svgNS, 'svg');
+          svg.setAttribute('class', 'diff-ring');
+          svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+          svg.setAttribute('aria-hidden', 'true');
+          svg.style.left = `-${padX}px`;
+          svg.style.top = `-${padY}px`;
+          svg.style.width = `${W}px`;
+          svg.style.height = `${H}px`;
+          const path = document.createElementNS(svgNS, 'path');
+          path.setAttribute(
+            'd',
+            `M ${(W * 0.76).toFixed(1)} ${(H * 0.16).toFixed(1)} C ${(W * 0.52).toFixed(1)} ${(H * 0.03).toFixed(1)}, ${(W * 0.09).toFixed(1)} ${(H * 0.10).toFixed(1)}, ${(W * 0.04).toFixed(1)} ${(H * 0.48).toFixed(1)} C ${(-W * 0.01).toFixed(1)} ${(H * 0.82).toFixed(1)}, ${(W * 0.22).toFixed(1)} ${(H * 0.96).toFixed(1)}, ${(W * 0.54).toFixed(1)} ${(H * 0.94).toFixed(1)} C ${(W * 0.86).toFixed(1)} ${(H * 0.92).toFixed(1)}, ${(W * 0.99).toFixed(1)} ${(H * 0.72).toFixed(1)}, ${(W * 0.96).toFixed(1)} ${(H * 0.42).toFixed(1)} C ${(W * 0.93).toFixed(1)} ${(H * 0.16).toFixed(1)}, ${(W * 0.70).toFixed(1)} ${(H * 0.07).toFixed(1)}, ${(W * 0.42).toFixed(1)} ${(H * 0.14).toFixed(1)}`
+          );
+          svg.appendChild(path);
+          mark.appendChild(svg);
+          const len = Math.ceil(path.getTotalLength()) + 6;
+          path.style.setProperty('--ring-len', String(len));
+        });
+      }
+
+      buildDiffRings();
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(buildDiffRings);
+      }
+      let ringResizeTimer = null;
+      addEventListener('resize', () => {
+        clearTimeout(ringResizeTimer);
+        ringResizeTimer = setTimeout(buildDiffRings, 120);
+      }, { passive: true });
+
+      document.documentElement.classList.add('motion-ready');
+      const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+      const heldSections = new Set();
+      const gatedIds = new Set(['diferenca', 'menu-diferenca', 'mais-diferenciais']);
+      let holdUntil = 0;
+      let holdTop = 0;
+      let navBypassUntil = 0;
+      let navTargetId = null;
+      const releaseHold = () => { holdUntil = 0; };
+      const revealSection = section => {
+        section.querySelectorAll('.copy, .paths').forEach(el => el.classList.add('is-visible'));
+      };
+
+      document.querySelectorAll('.site-nav a, .cta-primary').forEach(link => {
+        link.addEventListener('click', () => {
+          const href = link.getAttribute('href') || '';
+          navTargetId = href.startsWith('#') ? href.slice(1) : null;
+          navBypassUntil = Date.now() + 1100;
+          releaseHold();
+        });
+      });
+
+      const blockIfHolding = event => {
+        if (!reduceMotion.matches && Date.now() < holdUntil) {
+          event.preventDefault();
+        }
+      };
+
+      addEventListener('wheel', blockIfHolding, { passive: false });
+      addEventListener('touchmove', blockIfHolding, { passive: false });
+      addEventListener('scroll', () => {
+        if (!reduceMotion.matches && Date.now() < holdUntil && scrollY > holdTop + 4) {
+          scrollTo({ top: holdTop, behavior: 'auto' });
+        }
+      }, { passive: true });
+      addEventListener('keydown', event => {
+        if (reduceMotion.matches || Date.now() >= holdUntil) return;
+        const tag = event.target && event.target.tagName;
+        if (tag === 'TEXTAREA' || tag === 'INPUT') return;
+        if (['ArrowDown', 'PageDown', ' ', 'Spacebar', 'End'].includes(event.key)) {
+          event.preventDefault();
+        }
+      });
+
+      const heroSection = document.getElementById('inicio');
+      const heroCopy = document.querySelector('#inicio .copy');
+      if (heroCopy) {
+        requestAnimationFrame(() => {
+          heroCopy.classList.add('is-visible');
+          if (!reduceMotion.matches && heroSection && scrollY < 40 && !heldSections.has('inicio')) {
+            heldSections.add('inicio');
+            holdTop = 0;
+            holdUntil = Date.now() + Number(heroSection.dataset.holdMs || 1150);
+          }
+        });
+      }
+
+      const observer = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.12 });
+
+      copies.forEach(copy => {
+        const parent = copy.closest('section');
+        if (copy === heroCopy) return;
+        if (!reduceMotion.matches && parent && gatedIds.has(parent.id)) return;
+        observer.observe(copy);
+      });
+      document.querySelectorAll('.paths').forEach(paths => {
+        const parent = paths.closest('section');
+        if (!reduceMotion.matches && parent && gatedIds.has(parent.id)) return;
+        observer.observe(paths);
+      });
+
+      if (!reduceMotion.matches) {
+        const holdObserver = new IntersectionObserver(entries => {
+          entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+            const section = entry.target;
+            if (Date.now() <= navBypassUntil && navTargetId && navTargetId !== section.id) {
+              revealSection(section);
+              return;
+            }
+            holdObserver.unobserve(section);
+            if (heldSections.has(section.id)) return;
+            heldSections.add(section.id);
+            revealSection(section);
+            holdTop = section.offsetTop;
+            scrollTo({ top: holdTop, behavior: 'smooth' });
+            holdUntil = Date.now() + Number(section.dataset.holdMs || 1400);
+          });
+        }, { threshold: 0.22 });
+
+        ['diferenca', 'menu-diferenca', 'mais-diferenciais'].forEach(id => {
+          const section = document.getElementById(id);
+          if (section) holdObserver.observe(section);
+        });
+      }
+    })();
+  </script>
+  <script src="/apresentacao/tour.js"></script>
+</body>
+</html>

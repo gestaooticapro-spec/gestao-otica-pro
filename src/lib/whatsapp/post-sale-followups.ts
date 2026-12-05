@@ -12,6 +12,8 @@ import { evaluateStoreHours } from '@/lib/whatsapp/store-hours-logic'
 import {
   buildPostSaleFollowupMessage,
   currentPostSaleDeliveryAge,
+  postSaleCalendarDays,
+  postSaleLocalDate,
   buildPostSaleFollowupSettings,
   canBypassPostSaleBusinessHoursForTest,
   canReuseStoreOnePostSaleTestFollowup,
@@ -257,7 +259,7 @@ function addPostSaleSlots(date: Date, slots: number, settingsJson?: Json | null)
 }
 
 function daysAgoDateString(now: Date, days: number) {
-  const target = new Date(now.getTime())
+  const target = new Date(postSaleLocalDate(now))
   target.setUTCDate(target.getUTCDate() - days)
   return target.toISOString().slice(0, 10)
 }
@@ -301,7 +303,7 @@ async function loadActiveChannels() {
 
 async function loadEligibleServiceOrders(storeId: number, deliveredUntil: string, deliveredSince: string) {
   const supabase = createAdminClient({ noStore: true })
-  const deliveredBefore = `${deliveredUntil}T23:59:59.999Z`
+  const deliveredBefore = new Date(buildUtcDateFromSaoPauloParts(deliveredUntil, 0, 0).getTime() + 86400000).toISOString()
   const query = (supabase.from('service_orders') as any)
     .select(`
       id,
@@ -317,8 +319,8 @@ async function loadEligibleServiceOrders(storeId: number, deliveredUntil: string
     `)
     .eq('store_id', storeId)
     .not('dt_entregue_em', 'is', null)
-    .lte('dt_entregue_em', deliveredBefore)
-    .gte('dt_entregue_em', `${deliveredSince}T00:00:00.000Z`)
+    .lt('dt_entregue_em', deliveredBefore)
+    .gte('dt_entregue_em', buildUtcDateFromSaoPauloParts(deliveredSince, 0, 0).toISOString())
     .order('dt_entregue_em', { ascending: true })
     .order('id', { ascending: true })
 
@@ -620,13 +622,10 @@ async function scheduleFollowups(now: Date, dryRun = false, onlyStoreId?: number
       eligibleGroups += 1
       if (dryRun) continue
 
-      const deliveredAt = String(serviceOrder.dt_entregue_em || '').slice(0, 10)
+      const deliveredAt = postSaleLocalDate(serviceOrder.dt_entregue_em)
       if (!deliveredAt) continue
 
-      const deliveredMs = new Date(serviceOrder.dt_entregue_em).getTime()
-      const diffDays = Number.isFinite(deliveredMs)
-        ? Math.max(1, Math.floor((now.getTime() - deliveredMs) / 86_400_000))
-        : settings.days_after_delivery
+      const diffDays = postSaleCalendarDays(deliveredAt, now)
       const messageText = buildPostSaleFollowupMessage({
         template: settings.template,
         customerName,
@@ -1117,7 +1116,7 @@ async function dispatchScheduledFollowups(
           if (!order.dt_entregue_em || ['Cancelada', 'Devolvida'].includes(order.vendas?.status)) blocked = true
           if (Number(order.customer_id) !== Number(followup.customer_id)
             || order.dependente_id !== currentOrders[0].dependente_id
-            || String(order.dt_entregue_em).slice(0, 10) !== String(currentOrders[0].dt_entregue_em).slice(0, 10)) blocked = true
+            || postSaleLocalDate(order.dt_entregue_em || '') !== postSaleLocalDate(currentOrders[0].dt_entregue_em || '')) blocked = true
           for (const postSale of order.post_sales || []) {
             if (postSale.status === 'Concluido' || await postSaleHasContact(postSale.id)) blocked = true
           }
@@ -1127,7 +1126,7 @@ async function dispatchScheduledFollowups(
           await markCancelled(followup.id, 'Elegibilidade das OS agrupadas mudou antes do primeiro contato.')
           continue
         }
-        followup.delivered_at = String(currentOrders[0].dt_entregue_em)
+        followup.delivered_at = postSaleLocalDate(currentOrders[0].dt_entregue_em)
         followup.payload = { ...payload, groupedBeneficiary: currentOrders[0].dependente_id
           ? { type: 'dependent', id: currentOrders[0].dependente_id, name: currentOrders[0].dependentes?.full_name ?? null }
           : { type: 'customer', id: followup.customer_id } }
@@ -1162,6 +1161,18 @@ async function dispatchScheduledFollowups(
       }
       const dispatchSettings = buildPostSaleFollowupSettings(
         (followup.stores?.settings as StoreSettings | null)?.whatsapp_automation?.post_sale_followup)
+      if (!isScopedStoreOneTest && currentAge !== null && currentAge < dispatchSettings.days_after_delivery) {
+        const earliestDay = new Date(followup.delivered_at)
+        earliestDay.setUTCDate(earliestDay.getUTCDate() + dispatchSettings.days_after_delivery)
+        const earliest = buildUtcDateFromSaoPauloParts(earliestDay.toISOString().slice(0, 10), 0, 0)
+        const scheduledFor = nextPostSaleBusinessSlotForSettings(earliest, followup.stores?.settings)
+        const { error } = await (supabase.from('whatsapp_post_sale_followups') as any)
+          .update({ status: 'scheduled', delivered_at: followup.delivered_at, scheduled_for: scheduledFor.toISOString(), updated_at: now.toISOString() })
+          .eq('id', followup.id).eq('status', 'sending')
+        if (error) throw error
+        countReason('delivery_not_old_enough')
+        continue
+      }
       const daysSinceDelivery = currentAge ?? Number(payload?.daysSinceDelivery || DEFAULT_POST_SALE_FOLLOWUP_DAYS)
       followup.message_text = buildPostSaleFollowupMessage({
         template: dispatchSettings.template, customerName: customer.full_name,
@@ -1170,7 +1181,7 @@ async function dispatchScheduledFollowups(
       })
       followup.payload = { ...refreshedPayload, daysSinceDelivery }
       const { error: refreshError } = await (supabase.from('whatsapp_post_sale_followups') as any)
-        .update({ message_text: followup.message_text, payload: followup.payload, updated_at: now.toISOString() })
+        .update({ delivered_at: followup.delivered_at, message_text: followup.message_text, payload: followup.payload, updated_at: now.toISOString() })
         .eq('id', followup.id).eq('status', 'sending')
       if (refreshError) throw refreshError
 
@@ -1398,12 +1409,8 @@ export async function triggerStoreOnePostSaleFollowupTest(input: {
   }
 
   const deliveredAt = String(order.dt_entregue_em || '')
-  const deliveredMs = new Date(deliveredAt).getTime()
-  const ageDays = Number.isFinite(deliveredMs)
-    ? Math.floor((Date.now() - deliveredMs) / 86_400_000)
-    : -1
-  const eligibleDeliveryDate = daysAgoDateString(new Date(), settings.days_after_delivery)
-  if (!deliveredAt || !Number.isFinite(deliveredMs) || deliveredAt.slice(0, 10) > eligibleDeliveryDate) {
+  const ageDays = postSaleCalendarDays(deliveredAt, new Date())
+  if (!Number.isFinite(ageDays) || ageDays < settings.days_after_delivery) {
     return { outcome: 'not_sent', reason: 'delivery_not_old_enough' }
   }
 
@@ -1467,7 +1474,7 @@ export async function triggerStoreOnePostSaleFollowupTest(input: {
     dependentName: order.dependentes?.full_name ?? null,
     daysSinceDelivery: Math.max(1, ageDays),
   })
-  const deliveredDate = deliveredAt.slice(0, 10)
+  const deliveredDate = postSaleLocalDate(deliveredAt)
   const nowIso = now.toISOString()
   const manualTestPayload = {
     ...existingPayload,

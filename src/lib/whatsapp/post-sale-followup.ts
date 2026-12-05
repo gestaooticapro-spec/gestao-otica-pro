@@ -2,14 +2,28 @@ import type { Json } from '@/lib/database.types'
 
 export const DEFAULT_POST_SALE_FOLLOWUP_DAYS = 7
 
+const deliveryDateFormatter = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
+})
+
+export function postSaleLocalDate(value: string | Date) {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value
+  const date = new Date(value)
+  return Number.isFinite(date.getTime()) ? deliveryDateFormatter.format(date) : ''
+}
+
+export function postSaleCalendarDays(deliveredAt: string, now: Date) {
+  return (Date.parse(postSaleLocalDate(now)) - Date.parse(postSaleLocalDate(deliveredAt))) / 86400000
+}
+
 export function currentPostSaleDeliveryAge(deliveredAt: string, now: Date) {
-  const age = Math.floor((now.getTime() - Date.parse(deliveredAt)) / 86400000)
-  return Number.isFinite(age) && age >= 0 && age <= 30 ? Math.max(1, age) : null
+  const age = postSaleCalendarDays(deliveredAt, now)
+  return age >= 0 && age <= 30 ? age : null
 }
 export const DEFAULT_POST_SALE_FOLLOWUP_TEMPLATE = [
   'Olá, {nome}! Aqui é da ótica.',
-  '',
-  'A retirada de {paciente} aconteceu há {dias} dias e queríamos saber como está a adaptação.',
+  'Sobre {oculos}',
+  'Já faz {dias} {unidade_dias} que os óculos foram retirados. Como está a adaptação?',
 ].join('\n')
 
 export type WhatsAppPostSaleFollowupSettings = {
@@ -277,9 +291,14 @@ export function decidePostSaleDeadlineOutcome(interactionSummaries: Array<string
 export function buildPostSaleFollowupSettings(
   saved: WhatsAppPostSaleFollowupSettings | undefined
 ): PostSaleFollowupSettings {
+  const template = saved?.template?.trim()
+  const normalized = template?.replace(/\\n/g, '\n').replace(/\s+/g, ' ')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const legacyDefault = normalized === 'ola, {nome}! aqui e da otica. ja faz {dias} dias que {paciente} foi retirado e queriamos saber como esta a adaptacao.'
+    || normalized === 'ola, {nome}! aqui e da otica. a retirada de {paciente} aconteceu ha {dias} dias e queriamos saber como esta a adaptacao.'
   return {
     enabled: saved?.enabled === true,
-    template: saved?.template?.trim() || DEFAULT_POST_SALE_FOLLOWUP_TEMPLATE,
+    template: !template || legacyDefault ? DEFAULT_POST_SALE_FOLLOWUP_TEMPLATE : template,
     days_after_delivery: Math.max(1, Number(saved?.days_after_delivery || DEFAULT_POST_SALE_FOLLOWUP_DAYS)),
     // Pos-venda sempre respeita o horario comercial e os slots exclusivos.
     business_hours_only: true,
@@ -310,6 +329,8 @@ export function buildPostSaleFollowupMessage(input: {
   groupedServiceOrderCount?: number
 }) {
   const count = Math.max(1, Number(input.groupedServiceOrderCount || 1))
+  const dependent = input.dependentName?.trim().replace(/[*\r\n]/g, '')
+  const glasses = count > 1 ? `os ${count} pares de óculos` : 'os óculos'
   let message = replaceMarkers(input.template, {
     nome: firstName(input.customerName),
     titular: input.customerName,
@@ -317,6 +338,8 @@ export function buildPostSaleFollowupMessage(input: {
       ? (count > 1 ? `${count} pares de óculos de ${input.dependentName.trim()}` : patientText(input.customerName, input.dependentName))
       : (count > 1 ? `seus ${count} pares de óculos` : patientText(input.customerName, input.dependentName)),
     dias: `${Math.max(1, input.daysSinceDelivery)}`,
+    unidade_dias: input.daysSinceDelivery <= 1 ? 'dia' : 'dias',
+    oculos: dependent ? `${glasses} de *${dependent}*` : count > 1 ? `seus ${count} pares de óculos` : 'seus óculos',
   })
 
   if (count > 1) {

@@ -1,5 +1,7 @@
 'use server'
 
+import { buildInstallmentReceiptAllocation } from '@/lib/installment-receipt-allocation'
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { createAdminClient, getProfileByAdmin } from '@/lib/supabase/admin'
@@ -1004,23 +1006,35 @@ export async function sendInstallmentReceiptWhatsApp(input: SendInstallmentRecei
     const latestReceiptOperationId = requestedOperationId ?? (latestInstallmentPayment?.receipt_operation_id == null
       ? null
       : Number(latestInstallmentPayment.receipt_operation_id))
-    let operationPayments: Array<{ valor_pago: number | null, data_pagamento?: string | null, created_at?: string | null }> | null = null
+    let allocation: ReturnType<typeof buildInstallmentReceiptAllocation> | undefined
+    let operationDate: string | undefined
+    let operationPayments: Array<{ parcela_id: number | null; valor_pago: number | null, data_pagamento?: string | null, created_at?: string | null }> | null = null
     if (latestReceiptOperationId) {
       const { data, error: operationPaymentsError } = await (supabaseAdmin.from('pagamentos') as any)
-        .select('id, valor_pago, created_at, data_pagamento, receipt_operation_id')
+        .select('id, parcela_id, valor_pago, created_at, data_pagamento, receipt_operation_id')
+        .eq('venda_id', financing.venda_id)
         .eq('store_id', storeId)
         .eq('receipt_operation_id', latestReceiptOperationId)
         .order('created_at', { ascending: true })
         .order('id', { ascending: true })
       if (operationPaymentsError) throw operationPaymentsError
       operationPayments = data || []
+      const { data: operation, error: operationError } = await (supabaseAdmin.from('installment_receipt_operations') as any)
+        .select('origin_installment_id, received_amount, interest_amount, received_on, installments_after')
+        .eq('id', latestReceiptOperationId).eq('store_id', storeId)
+        .eq('financiamento_id', financing.id).eq('venda_id', financing.venda_id)
+        .eq('state', 'completed').is('reversed_at', null).maybeSingle()
+      if (operationError) throw operationError
+      if (!operation) throw new Error('Recebimento ativo não encontrado neste carnê.')
+      allocation = buildInstallmentReceiptAllocation(operation, operationPayments || [])
+      operationDate = operation.received_on
     }
     const receiptPayments = operationPayments && operationPayments.length > 0
       ? operationPayments
       : (latestReceiptOperationId
         ? (installmentPayments || []).filter((payment: any) => Number(payment.receipt_operation_id) === latestReceiptOperationId)
         : installmentPayments || [])
-    const receiptAmount = installmentReceiptAmount({
+    const receiptAmount = allocation?.total ?? installmentReceiptAmount({
       installmentPayments: receiptPayments,
       operationPayments,
       installmentFallbackAmount: Number(installment.valor_pago || 0),
@@ -1057,9 +1071,10 @@ export async function sendInstallmentReceiptWhatsApp(input: SendInstallmentRecei
       totalInstallments: totalInstallments || 1,
       amount: Number(receiptAmount.toFixed(2)),
       dueDate: installment.data_vencimento,
-      paymentDate: latestReceiptPayment?.data_pagamento || latestReceiptPayment?.created_at || installment.data_pagamento || new Date().toISOString(),
+      paymentDate: operationDate || latestReceiptPayment?.data_pagamento || latestReceiptPayment?.created_at || installment.data_pagamento || new Date().toISOString(),
       isReprint: Boolean(installment.receipt_printed_at),
       contractSummary,
+      allocation,
       store: storeProfile,
     })
     const firstName = String(customer.full_name || '').trim().split(/\s+/)[0] || 'cliente'
@@ -1071,7 +1086,9 @@ export async function sendInstallmentReceiptWhatsApp(input: SendInstallmentRecei
       mimeType: 'application/pdf',
       fileName: `recibo-parcela-${installmentId}.pdf`,
       fileBase64: pdfBuffer.toString('base64'),
-      caption: `Ola, ${firstName}! Segue o recibo da parcela ${installment.numero_parcela}/${totalInstallments || 1}.`,
+      caption: allocation && allocation.installments.length > 1
+        ? `Olá, ${firstName}! Segue o recibo do pagamento das parcelas ${allocation.installments.map(row => row.number).join(', ')}.`
+        : `Olá, ${firstName}! Segue o recibo da parcela ${allocation?.installments[0].number ?? installment.numero_parcela}/${totalInstallments || 1}.`,
       messageType: 'document_attachment',
       source: 'installment_modal.receipt_button',
       metadata: {

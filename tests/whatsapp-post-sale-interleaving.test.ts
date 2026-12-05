@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  buildPostSaleFollowupMessage,
+  buildPostSaleFollowupSettings,
   canClassifyPostSaleMessage,
   canBypassPostSaleBusinessHoursForTest,
   canReuseStoreOnePostSaleTestFollowup,
@@ -49,6 +51,9 @@ test('retomada exige um unico acompanhamento confirmado sem misturar novas OSs o
 test('tempo de retirada e recalculado no envio e contatos fora da janela nao sao recuperados', () => {
   assert.equal(currentPostSaleDeliveryAge('2026-09-15T15:16:00Z', new Date('2026-10-06T17:51:56Z')), 21)
   assert.equal(currentPostSaleDeliveryAge('2026-09-15T15:16:00Z', new Date('2026-09-22T15:16:00Z')), 7)
+  assert.equal(currentPostSaleDeliveryAge('2026-11-25T17:05:00Z', new Date('2026-12-02T12:15:00Z')), 7)
+  assert.equal(currentPostSaleDeliveryAge('2026-11-26T01:05:00Z', new Date('2026-12-02T12:15:00Z')), 7)
+  assert.equal(currentPostSaleDeliveryAge('2026-11-25', new Date('2026-12-02T02:59:00Z')), 6)
   assert.equal(currentPostSaleDeliveryAge('2026-09-15T15:16:00Z', new Date('2026-10-20T15:16:00Z')), null)
   assert.equal(currentPostSaleDeliveryAge('invalid', new Date()), null)
 })
@@ -275,4 +280,15 @@ test('encaminhamento neutro de audio preserva vinculo e impede nota automatica p
   assert.equal(decidePostSaleDeadlineOutcome([
     'Audio recebido sem transcricao no acompanhamento; handoff para a equipe ouvir, sem avaliacao automatica do conteudo.',
   ]), 'keep_human')
+})
+
+test('updates the saved default and formats the beneficiary in WhatsApp bold', () => {
+  const settings = buildPostSaleFollowupSettings({
+    template: 'Olá, {nome}! Aqui é da ótica.\\n\\nJá faz {dias} dias que {paciente} foi retirado e queríamos saber como está a adaptação.',
+  })
+  const input = { template: settings.template, customerName: 'ELIA Silva', daysSinceDelivery: 7 }
+  assert.equal(buildPostSaleFollowupMessage({ ...input, dependentName: 'PAULA' }),
+    'Olá, ELIA! Aqui é da ótica.\nSobre os óculos de *PAULA*\nJá faz 7 dias que os óculos foram retirados. Como está a adaptação?')
+  assert.match(buildPostSaleFollowupMessage({ ...input, dependentName: null }), /Sobre seus óculos/)
+  assert.equal(buildPostSaleFollowupSettings({ template: 'Olá, {nome}!' }).template, 'Olá, {nome}!')
 })

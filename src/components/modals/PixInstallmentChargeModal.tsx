@@ -1,5 +1,7 @@
 'use client'
 
+import { printReceiptInPlace } from '@/lib/print-receipt-in-place'
+
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { createPortal } from 'react-dom'
 import { QRCodeSVG } from 'qrcode.react'
@@ -112,14 +114,19 @@ export default function PixInstallmentChargeModal({
     setStrategy(getDefaultPartialReceiptStrategy(hasNextInstallment))
   }
 
-  const openReceipt = useCallback((paymentIds: number[]) => {
+  const openReceipt = useCallback(async (paymentIds: number[]) => {
     if (paymentIds.length === 0) return false
-    return Boolean(window.open(`/print/recibo/${paymentIds.join('-')}?t=${Date.now()}`, '_blank'))
+    try {
+      await printReceiptInPlace(`/print/recibo/${paymentIds.join('-')}?t=${Date.now()}`)
+      return true
+    } catch {
+      return false
+    }
   }, [])
 
   const finishSettledCharge = useCallback(async (nextCharge: PixInstallmentCharge, messagePrefix = 'Pagamento confirmado') => {
     updateCharge(nextCharge)
-    const receiptOpened = openReceipt(nextCharge.settlementPaymentIds || [])
+    const receiptOpened = await openReceipt(nextCharge.settlementPaymentIds || [])
     await onSettled?.()
     onClose()
     toast.success(receiptOpened

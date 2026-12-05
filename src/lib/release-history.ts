@@ -7,9 +7,7 @@ export type Release = {
 // A versão visível é a primeira de RELEASE_HISTORY no código publicado.
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
-export const PENDING_RELEASE_CHANGES: readonly string[] = [
-  'O guia de instalação de Torres NeoSmart detalha a preparação individual do mini PC, o acesso de suporte, a conferência do relógio e o ensaio do kit comum do atualizador Windows.',
-]
+export const PENDING_RELEASE_CHANGES: readonly string[] = []
 
 const RELEASE_10209_CHANGES: readonly string[] = [
   'IMPLEMENTADO O CADASTRO DE CLIENTES PJ COM RAZAO SOCIAL, NOME FANTASIA E CNPJ, COM EMISSAO DE NFC-E PARA EMPRESAS.',
@@ -94,6 +92,16 @@ const RELEASE_10205_CHANGES: readonly string[] = [
 // A abertura ou alteração do número pendente exige autorização literal do usuário.
 // Alterações de linha/minor (ex.: 1.02.xx -> 1.03.00) exigem solicitação expressa.
 export const RELEASE_HISTORY: Release[] = [
+  {
+    version: '1.02.16',
+    date: '03/12/2026',
+    changes: [
+      'A Venda Expressa só conclui quando a venda, os itens e o pagamento são gravados juntos.',
+      'O recibo de carnê enviado pelo WhatsApp mostra todas as parcelas abrangidas pelo recebimento e separa os juros.',
+      'Os recibos da Venda Expressa e da Venda de Receituário abrem para impressão na própria tela da venda.',
+      'O pós-venda do WhatsApp destaca o nome do beneficiário e informa os dias de calendário desde a entrega dos óculos.',
+    ],
+  },
   {
     version: '1.02.15',
     date: '25/11/2026',
