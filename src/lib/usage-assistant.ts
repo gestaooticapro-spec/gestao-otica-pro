@@ -43,7 +43,7 @@ const destinations: DestinationDefinition[] = [
   { id: 'tabela-precos', label: 'Tabela de Preços', path: '/tabela-precos', roles, module: 'globalTables' },
   { id: 'laboratorio', label: 'Laboratório', path: '/laboratorio', roles: [...storeTeam, 'tecnico'] },
   { id: 'gaveta', label: 'Gaveta — óculos prontos', path: '/gaveta', roles },
-  { id: 'historico', label: 'Histórico de Vendas', path: '/vendas?mode=historico', roles: storeTeam },
+  { id: 'historico', label: 'Histórico (Vendas)', path: '/vendas?mode=historico', roles: storeTeam },
   { id: 'parcelamentos', label: 'Parcelamentos', path: '/financeiro/parcelas', roles: storeTeam, module: 'installments' },
   { id: 'cobranca', label: 'Cobrança', path: '/cobranca', roles: storeTeam, module: 'installments' },
   { id: 'pos-venda', label: 'Pós-Venda', path: '/pos-venda', roles: [...storeTeam, 'vendedor'], module: 'postSales' },
@@ -113,10 +113,10 @@ export function parseUsageAnswer(value: unknown, available: UsageDestination[]) 
   if (typeof output.answer !== 'string' || !output.answer.trim() || output.answer.length > USAGE_ANSWER_LIMIT) return null
   const allowed = new Map(available.map(item => [item.id, item]))
   const selected = new Set<string>()
-  const suggestsHistory = /\]\(historico\)|\bhist[oó]rico\s+de\s+vendas\b|\b(?:abra|acesse|use|consulte|entre)\b[^.!?\n]{0,36}\bhist[oó]rico\b/i.test(output.answer)
+  const suggestsHistory = /\]\(historico\)|\bhist[oó]rico\s*(?:de\s+vendas\b|\(vendas\))|\b(?:abra|acesse|use|consulte|entre)\b[^.!?\n]{0,36}\bhist[oó]rico\b/i.test(output.answer)
   if (!allowed.has('historico') && suggestsHistory) {
     const link = allowed.has('busca') ? ' Para localizar a venda, use [Busca](busca).' : ''
-    return { answer: 'O Histórico de Vendas não está disponível para seu perfil.' + link,
+    return { answer: 'Histórico (Vendas) não está disponível para seu perfil.' + link,
       destinations: allowed.has('busca') ? [allowed.get('busca')!] : [] }
   }
   const answer = output.answer.trim().replace(/\[([^\]\n]+)\]\(([^)]+)\)/g, (_match, label: string, id: string) => {
@@ -258,7 +258,7 @@ export function resolveSalePaymentGuidance(input: {
     const drawer = available.has('gaveta') ? 'A [Gaveta](gaveta) só consulta os prontos.' : 'A Gaveta consulta os prontos, quando o perfil permitir.'
     const lab = available.has('laboratorio')
       ? 'No [Laboratório](laboratorio), confira se o cartão está em **Óculos Montado**.'
-      : 'Se o seu perfil não tiver Rastrear Lentes, peça a quem tenha o quadro para conferir se a OS está em **Óculos Montado**.'
+      : 'Se o seu perfil não tiver acesso ao Laboratório, peça a quem tenha o quadro para conferir se a OS está em **Óculos Montado**.'
     return {
       destinationIds: ids,
       answer: `${delivery} A lista só mostra OS montada, ainda não entregue, desta loja, de venda que não está cancelada nem devolvida.\n\n- Se a OS não aparece, ${lab} ${drawer} OS já entregue, de outra loja ou de venda cancelada ou devolvida também fica fora da lista.\n- Se o botão for **Ir para Fechamento**, a venda está **Em Aberto**. Esse caminho abre a Venda de Receituário e não confirma a retirada. Depois do fechamento, volte à entrega.\n- **Confirmar Entrega** pede laboratório, chegada da lente, montagem e a data **Entregue Cliente**. Não pede PIN. A mensagem de sucesso é **Entrega confirmada**.\n\nDiga se a OS não aparece ou se o botão mostrado é **Ir para Fechamento**.`,

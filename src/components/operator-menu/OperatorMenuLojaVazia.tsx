@@ -721,7 +721,7 @@ export default function OperatorMenuLojaVazia({
                                             <FileSpreadsheet className="w-6 h-6" strokeWidth={1.5} />
                                         </div>
                                         <div className="text-left">
-                                            <span className="text-slate-200 text-base font-bold block group-hover:text-white transition-colors">Histórico</span>
+                                            <span className="text-slate-200 text-base font-bold block group-hover:text-white transition-colors">Histórico (Vendas)</span>
                                             <span className="text-slate-500 text-[10px] uppercase font-bold group-hover:text-rose-200/70 transition-colors">Vendas Anteriores</span>
                                         </div>
                                     </button>
