@@ -200,7 +200,6 @@ export async function updateStoreProfile(
         if (!currentStore) {
             return { success: false, message: 'Loja nao encontrada.' }
         }
-        const currentSettings = ((currentStore?.settings || {}) as StoreSettings | Json) as StoreSettings
         const certFile = formData.get('certificate_file')
         const certificateFile = certFile instanceof File && certFile.size > 0 ? certFile : null
         const certificatePasswordRaw = formData.get('certificate_password')
@@ -235,8 +234,6 @@ export async function updateStoreProfile(
                 console.error('Erro na sincronização fiscal:', syncResult.results)
             }
         }
-
-        updateData.settings = currentSettings
 
         const { error: updateError } = await storesTable
             .update(updateData)

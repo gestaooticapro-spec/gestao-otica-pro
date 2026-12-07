@@ -161,8 +161,8 @@ export function renderDailyClosingEmailHtml(params: {
       </div>`
     : ''
 
-  const directRec = rec.directByMethod || rec.byMethod
-  const instRec = rec.installmentsByMethod || rec.byMethod
+  const directRec = rec.directByMethod || null
+  const instRec = rec.installmentsByMethod || null
   const revBreak = rec.reversalsBreakdown
   const salesDetails = summary.salesDetails || []
   const salesDetailsRows = salesDetails.length
@@ -181,11 +181,14 @@ export function renderDailyClosingEmailHtml(params: {
                   ? 'Não houve indicação'
                   : 'Ausente/Histórico'}
             </td>
+            <td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;">${escapeClosingHtml(row.itemsSummary || '—')}</td>
+            <td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;">${escapeClosingHtml(row.installmentsSummary || '—')}</td>
+            <td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;">${escapeClosingHtml(row.paymentSummary || '—')}</td>
             <td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">${escapeClosingHtml(formatCentsBr(row.netAmountCents))}</td>
           </tr>`
         )
         .join('')
-    : '<tr><td colspan="6" style="padding:8px 10px;color:#64748b;">Nenhuma venda movimentada nesta data civil.</td></tr>'
+    : '<tr><td colspan="9" style="padding:8px 10px;color:#64748b;">Nenhuma venda movimentada nesta data civil.</td></tr>'
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -232,18 +235,26 @@ export function renderDailyClosingEmailHtml(params: {
       ${renderMetricRow('Total Cartão de Crédito', rec.byMethod.creditCard)}
       ${renderMetricRow('Total Outros meios', rec.byMethod.other)}
       <tr><td colspan="2" style="padding:8px 10px;background:#f8fafc;font-weight:700;color:#334155;">A) Pagamentos diretos / entradas na venda</td></tr>
+      ${directRec
+        ? `
       ${renderMetricRow('Dinheiro (direto)', directRec.cash)}
       ${renderMetricRow('Pix verificado (direto)', directRec.pixVerified)}
+      ${renderMetricRow('Pix direto sem prova completa do provedor', directRec.pixUnverifiedSettlement)}
       ${renderMetricRow('Cartão de Débito (direto)', directRec.debit)}
       ${renderMetricRow('Cartão de Crédito (direto)', directRec.creditCard)}
-      ${renderMetricRow('Outros meios (direto)', directRec.other)}
+      ${renderMetricRow('Outros meios (direto)', directRec.other)}`
+        : '<tr><td colspan="2" style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;">Snapshot legado sem separação específica de pagamentos diretos por meio.</td></tr>'}
       <tr><td colspan="2" style="padding:8px 10px;background:#f8fafc;font-weight:700;color:#334155;">B) Recebimentos de parcelas / carnê</td></tr>
       ${renderMetricRow('Recebimentos de parcelas (deduplicados)', rec.installmentReceipts.totalReceived, `Principal: ${formatCentsBr(rec.installmentReceipts.principalCents)} | Juros destacados: ${formatCentsBr(rec.installmentReceipts.interestCents)}`)}
+      ${instRec
+        ? `
       ${renderMetricRow('Dinheiro (parcelas)', instRec.cash)}
       ${renderMetricRow('Pix verificado (parcelas)', instRec.pixVerified)}
+      ${renderMetricRow('Pix de parcelas sem prova completa do provedor', instRec.pixUnverifiedSettlement)}
       ${renderMetricRow('Cartão de Débito (parcelas)', instRec.debit)}
       ${renderMetricRow('Cartão de Crédito (parcelas)', instRec.creditCard)}
-      ${renderMetricRow('Outros meios (parcelas)', instRec.other)}
+      ${renderMetricRow('Outros meios (parcelas)', instRec.other)}`
+        : '<tr><td colspan="2" style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;">Snapshot legado sem separação específica de parcelas por meio.</td></tr>'}
       ${renderMetricRow('Estornos, exclusões e devoluções do dia', rec.reversalsAndRefunds, revBreak ? `Remoções pagto: ${revBreak.directPaymentRemovalsCount} (${formatCentsBr(revBreak.directPaymentRemovalsCents)}) | Estornos parcela: ${revBreak.installmentReversalsCount} (${formatCentsBr(revBreak.installmentReversalsCents)}) | Devoluções crédito: ${revBreak.saleReturnsCreditCount} (${formatCentsBr(revBreak.saleReturnsCreditCents)}) | Estorno carteira: ${revBreak.walletReversalsCount} (${formatCentsBr(revBreak.walletReversalsCents)}) | Saídas monetárias: ${revBreak.monetaryOutflowsCount} (${formatCentsBr(revBreak.monetaryOutflowsCents)})` : undefined)}
       <tr>
         <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;">Pix confirmado no provedor em conciliação pendente (sem baixa)</td>
@@ -260,6 +271,9 @@ export function renderDailyClosingEmailHtml(params: {
           <th style="padding:6px 10px;text-align:left;">Vendedor</th>
           <th style="padding:6px 10px;text-align:left;">Status</th>
           <th style="padding:6px 10px;text-align:left;">Indicado por</th>
+          <th style="padding:6px 10px;text-align:left;">Itens</th>
+          <th style="padding:6px 10px;text-align:left;">Carnê</th>
+          <th style="padding:6px 10px;text-align:left;">Pagamentos</th>
           <th style="padding:6px 10px;text-align:right;">Valor líquido</th>
         </tr>
       </thead>

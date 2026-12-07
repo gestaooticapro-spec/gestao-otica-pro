@@ -8,6 +8,7 @@ import { verifyEmployeeAuthorization, type EmployeeAuthorizationPurpose } from '
 import { getTenantFeatureSettingsForStore } from '@/lib/actions/tenant-features.actions'
 import {
   calculateDailyClosing,
+  isIntegratedPixPaymentMethod,
   toCents,
   type CashboxSessionRecord,
   type CoverageMarkerRecord,
@@ -319,9 +320,48 @@ async function fetchInChunks<T = any>(
   return { data: rows, error: null }
 }
 
-function isFreeOrUncategorizedCashboxCategory(category: string | null | undefined): boolean {
+function isStructuredCashboxCategoryForBucket(
+  bucket: CashboxLinkBucket,
+  category: string | null | undefined
+): boolean {
   const norm = normalizeMethodForCashbox(category)
-  return !norm || norm.includes('outro') || norm.includes('divers') || norm.includes('sem categoria')
+  if (!norm) return false
+  switch (bucket) {
+    case 'withdrawals':
+      return (
+        norm === 'sangria' ||
+        norm === 'sangrias' ||
+        norm === 'retirada' ||
+        norm === 'retiradas' ||
+        norm === 'retirada / sangria' ||
+        norm === 'retirada/sangria' ||
+        norm === 'sangria / quebra'
+      )
+    case 'small_expenses':
+      return (
+        norm === 'pequena despesa' ||
+        norm === 'pequenas despesas' ||
+        norm === 'despesa' ||
+        norm === 'despesas' ||
+        norm === 'despesa de caixa'
+      )
+    case 'cash_deposit':
+      return (
+        norm === 'deposito' ||
+        norm === 'deposito em dinheiro' ||
+        norm === 'deposito dinheiro' ||
+        norm === 'deposito bancario'
+      )
+    case 'check_deposit':
+      return (
+        norm === 'deposito em cheque' ||
+        norm === 'deposito de cheque' ||
+        norm === 'deposito cheque' ||
+        norm === 'cheque'
+      )
+    default:
+      return false
+  }
 }
 
 async function fetchPeriodSources(
@@ -471,8 +511,9 @@ async function fetchPeriodSources(
           .eq('store_id', storeId)
           .eq('operation_type', 'Uso_Venda')
           .not('payment_id', 'is', null)
-          .gte('created_at', startUtc)
-          .lt('created_at', endUtc)
+          .or(
+            `and(operation_payload->>date.gte.${startDate},operation_payload->>date.lte.${endDate}),and(operation_payload->>date.is.null,created_at.gte.${startUtc},created_at.lt.${endUtc})`
+          )
           .order('id', { ascending: true })
           .range(from, to)
       ),
@@ -674,7 +715,7 @@ async function fetchPeriodSources(
         forma_pagamento: p.forma_pagamento || null,
         data_pagamento: p.data_pagamento || null,
         created_at: p.created_at,
-        is_pix_integrated: Boolean(linkedPix),
+        is_pix_integrated: Boolean(linkedPix) || isIntegratedPixPaymentMethod(p.forma_pagamento),
         pix_settlement_origin: linkedPix?.settlement_date_origin || null,
         pix_provider_settled_at: linkedPix?.provider_settled_at || null,
         pix_end_to_end_id: linkedPix?.provider_end_to_end_id || null,
@@ -758,7 +799,7 @@ async function fetchPeriodSources(
         interest_amount: op.interest_amount,
         payment_methods: op.payment_method || null,
         reversed_at: op.reversed_at || null,
-        is_pix_integrated: Boolean(linkedPix),
+        is_pix_integrated: Boolean(linkedPix) || isIntegratedPixPaymentMethod(op.payment_method),
         pix_settlement_origin: linkedPix?.settlement_date_origin || null,
         pix_provider_settled_at: linkedPix?.provider_settled_at || null,
         pix_end_to_end_id: linkedPix?.provider_end_to_end_id || null,
@@ -846,13 +887,40 @@ async function fetchPeriodSources(
         const employeeIds = Array.from(
           new Set(vendasRes.data.map((v: any) => Number(v.employee_id)).filter(Number.isSafeInteger))
         )
-        const [customersRes, employeesRes] = await Promise.all([
+        const [customersRes, employeesRes, itensRes, finRes] = await Promise.all([
           fetchInChunks<any>(customerIds, (chunk) => admin.from('customers').select('id, full_name').in('id', chunk)),
           fetchInChunks<any>(employeeIds, (chunk) => admin.from('employees').select('id, full_name').in('id', chunk)),
+          fetchInChunks<any>(dayVendaIds, (chunk) =>
+            admin
+              .from('venda_itens')
+              .select('venda_id, item_tipo, descricao, quantidade, valor_total_item')
+              .eq('tenant_id', tenantId)
+              .eq('store_id', storeId)
+              .in('venda_id', chunk)
+          ),
+          fetchInChunks<any>(dayVendaIds, (chunk) =>
+            admin
+              .from('financiamento_loja')
+              .select('venda_id, quantidade_parcelas, valor_total_financiado')
+              .eq('tenant_id', tenantId)
+              .eq('store_id', storeId)
+              .in('venda_id', chunk)
+          ),
         ])
         const customerNameById = new Map(customersRes.data.map((c: any) => [Number(c.id), String(c.full_name || '')]))
         const employeeNameById = new Map(employeesRes.data.map((e: any) => [Number(e.id), String(e.full_name || '')]))
         const vendaMap = new Map(vendasRes.data.map((v: any) => [Number(v.id), v]))
+        const itemsByVenda = new Map<number, any[]>()
+        for (const it of itensRes.data) {
+          const vid = Number(it.venda_id)
+          const list = itemsByVenda.get(vid) || []
+          list.push(it)
+          itemsByVenda.set(vid, list)
+        }
+        const financingByVenda = new Map<number, any>()
+        for (const fin of finRes.data) {
+          financingByVenda.set(Number(fin.venda_id), fin)
+        }
 
         const eventsByVenda = new Map<number, any[]>()
         for (const ev of eventsRes.data) {
@@ -874,15 +942,31 @@ async function fetchPeriodSources(
           const v = vendaMap.get(vid)
           const vEvents = eventsByVenda.get(vid) || []
           const vPays = paymentsByVenda.get(vid) || []
-          const closedEv = vEvents.find((e) => e.event_type === 'closed') || vEvents[vEvents.length - 1]
+          const vItems = itemsByVenda.get(vid) || []
+          const fin = financingByVenda.get(vid)
+          const closedEv =
+            vEvents.find((e) => e.event_type === 'reclosed') ||
+            vEvents.find((e) => e.event_type === 'closed') ||
+            null
+          const fallbackEv = vEvents[vEvents.length - 1] || null
           const grossCents = vEvents
             .filter((e) => e.event_type === 'closed')
             .reduce((acc, e) => acc + Number(e.signed_amount_cents || 0), 0)
-          const netCents = v
-            ? toCents(v.valor_final ?? v.valor_total ?? 0)
-            : closedEv?.net_amount_cents != null
+          const netCents =
+            closedEv?.net_amount_cents != null
               ? Number(closedEv.net_amount_cents)
-              : null
+              : closedEv?.signed_amount_cents != null
+                ? Number(closedEv.signed_amount_cents)
+                : null
+          const itemsSummary = vItems.length
+            ? vItems
+                .slice(0, 3)
+                .map((it: any) => `${Number(it.quantidade || 1)}x ${String(it.descricao || it.item_tipo || 'Item').trim()}`)
+                .join(', ') + (vItems.length > 3 ? ` (+${vItems.length - 3})` : '')
+            : null
+          const installmentsSummary = fin
+            ? `${Number(fin.quantidade_parcelas || 0)}x — R$ ${(toCents(fin.valor_total_financiado) / 100).toFixed(2)}`
+            : null
           const paymentSummary = vPays.length
             ? vPays.map((p) => `${p.forma_pagamento || 'Não informado'}: R$ ${(toCents(p.valor_pago) / 100).toFixed(2)}`).join(', ')
             : 'Sem pagamento direto no dia'
@@ -891,7 +975,7 @@ async function fetchPeriodSources(
             saleNumber: `#${vid}`,
             customerName: v?.customer_id ? customerNameById.get(Number(v.customer_id)) || null : null,
             sellerName: v?.employee_id ? employeeNameById.get(Number(v.employee_id)) || null : null,
-            status: v?.status || closedEv?.event_type || '—',
+            status: v?.status || fallbackEv?.event_type || '—',
             eventTypes: Array.from(new Set(vEvents.map((e) => String(e.event_type)))),
             grossAmountCents: grossCents,
             netAmountCents: netCents,
@@ -899,6 +983,8 @@ async function fetchPeriodSources(
             financingComponentCents: closedEv?.financing_component_cents != null ? Number(closedEv.financing_component_cents) : null,
             indicatedByStatus: v?.indicado_por_status || null,
             indicatedByName: v?.indicado_por || null,
+            itemsSummary,
+            installmentsSummary,
             paymentSummary,
           })
         }
@@ -1058,6 +1144,7 @@ async function computeLiveCalculationForDate(params: {
     declared_purpose?: string | null
     operator_justification?: string | null
   }>
+  allowMissingSavedLinks?: boolean
 }) {
   const ranges = getComparativePeriodRanges(params.closingDate)
 
@@ -1098,19 +1185,23 @@ async function computeLiveCalculationForDate(params: {
   for (const link of params.requestedLinks) {
     const movId = Number(link.caixa_movimentacao_id)
     if (!Number.isSafeInteger(movId) || seenMovementIds.has(movId)) {
+      if (params.allowMissingSavedLinks) continue
       throw new Error('Movimentação do Livro Caixa duplicada ou inválida na vinculação.')
     }
     const mov = movementById.get(movId)
     if (!mov || mov.tipo !== 'Saida' || mov.movement_date !== params.closingDate || !cashbox.validCaixaIds.has(mov.caixa_id)) {
+      if (params.allowMissingSavedLinks) continue
       throw new Error(`A movimentação #${movId} não pertence a um caixa desta loja/data ou não é uma saída válida.`)
     }
     if (!isMovementCompatibleWithBucket(link.link_bucket, mov.forma_pagamento)) {
+      if (params.allowMissingSavedLinks) continue
       throw new Error(`A forma de pagamento da movimentação #${movId} (${mov.forma_pagamento || 'Não informado'}) não é compatível com esta categoria.`)
     }
     const declaredPurpose = link.declared_purpose ? String(link.declared_purpose).trim() : null
     const operatorJustification = link.operator_justification ? String(link.operator_justification).trim() : null
-    if (isFreeOrUncategorizedCashboxCategory(mov.categoria) && (!declaredPurpose || !operatorJustification || operatorJustification.length < 3)) {
-      throw new Error(`A movimentação #${movId} está sem categoria específica no caixa e exige finalidade declarada e justificativa do operador para vinculação.`)
+    if (!isStructuredCashboxCategoryForBucket(link.link_bucket, mov.categoria) && (!declaredPurpose || !operatorJustification || operatorJustification.length < 3)) {
+      if (params.allowMissingSavedLinks) continue
+      throw new Error(`A movimentação #${movId} possui categoria não estruturada (${mov.categoria || 'sem categoria'}) e exige finalidade declarada e justificativa do operador para vinculação.`)
     }
     seenMovementIds.add(movId)
     validatedLinks.push({
@@ -1204,6 +1295,7 @@ function buildRevisionDiffs(
   current: {
     summary: DailyClosingSummary
     manualFields: ManualClosingFields
+    cashboxComparison?: CashboxComparisonSnapshot | null
   }
 ): RevisionDiffItem[] {
   if (!previous) return []
@@ -1252,6 +1344,22 @@ function buildRevisionDiffs(
     fmtCents(previous.manualFields.cashRemainingCents),
     fmtCents(current.manualFields.cashRemainingCents)
   )
+  if (current.cashboxComparison && previous.cashboxComparison) {
+    for (const prevBucket of previous.cashboxComparison.buckets) {
+      const currBucket = current.cashboxComparison.buckets.find((b) => b.bucket === prevBucket.bucket)
+      if (!currBucket) continue
+      compareField(
+        `Livro Caixa vinculado (${prevBucket.label})`,
+        `${fmtCents(prevBucket.linkedCashboxCents)} (${prevBucket.linkedMovementsCount} lanç.)`,
+        `${fmtCents(currBucket.linkedCashboxCents)} (${currBucket.linkedMovementsCount} lanç.)`
+      )
+    }
+    compareField(
+      'Contagem física no Livro Caixa (gaveta)',
+      fmtCents(previous.cashboxComparison.drawerCashComparison.cashboxClosedCountCents),
+      fmtCents(current.cashboxComparison.drawerCashComparison.cashboxClosedCountCents)
+    )
+  }
   compareField(
     'Compras perdidas (qtd)',
     String(previous.manualFields.lostSales.length),
@@ -1404,7 +1512,11 @@ export async function searchSavedDailyClosing(
     const prev = bundle.revisions[idx + 1] || null
     return {
       revisionNumber: rev.revision_number,
-      diffs: buildRevisionDiffs(prev, { summary: rev.systemSummary, manualFields: rev.manualFields }),
+      diffs: buildRevisionDiffs(prev, {
+        summary: rev.systemSummary,
+        manualFields: rev.manualFields,
+        cashboxComparison: rev.cashboxComparison,
+      }),
     }
   })
 
@@ -1420,11 +1532,13 @@ export async function searchSavedDailyClosing(
         closingDate,
         manualFields: bundle.currentRevision.manualFields,
         requestedLinks: existingLinks,
+        allowMissingSavedLinks: true,
       })
       liveRecalculation = live.summary
       diffFromLive = buildRevisionDiffs(bundle.currentRevision, {
         summary: live.summary,
         manualFields: bundle.currentRevision.manualFields,
+        cashboxComparison: live.cashboxComparison,
       })
     } catch {
       // Keep saved revision viewable even if live recalculation fails
@@ -1459,34 +1573,69 @@ async function createDailyClosingPreviewRecord(params: {
     operator_justification?: string | null
   }>
 }): Promise<{ ok: true; data: DailyClosingPreviewResult } | { ok: false; message: string }> {
-  const [bundle, calc, hashRes] = await Promise.all([
+  const fetchHash = () =>
+    params.admin.rpc('compute_daily_closing_source_state_hash', {
+      p_tenant_id: params.tenantId,
+      p_store_id: params.storeId,
+      p_closing_date: params.closingDate,
+    })
+
+  const [bundle, hashBeforeRes] = await Promise.all([
     loadSavedRevisionBundle(params.admin, params.tenantId, params.storeId, params.closingDate),
-    computeLiveCalculationForDate({
+    fetchHash(),
+  ])
+  if (hashBeforeRes.error || !hashBeforeRes.data) {
+    return {
+      ok: false,
+      message: hashBeforeRes.error?.message || 'Não foi possível calcular o hash transacional das fontes do fechamento.',
+    }
+  }
+
+  let calc = await computeLiveCalculationForDate({
+    admin: params.admin,
+    tenantId: params.tenantId,
+    storeId: params.storeId,
+    closingDate: params.closingDate,
+    manualFields: params.manualFields,
+    requestedLinks: params.cashboxLinks,
+  })
+  let hashAfterRes = await fetchHash()
+  if (hashAfterRes.error || !hashAfterRes.data) {
+    return {
+      ok: false,
+      message: hashAfterRes.error?.message || 'Não foi possível confirmar o hash transacional das fontes do fechamento.',
+    }
+  }
+
+  if (String(hashBeforeRes.data) !== String(hashAfterRes.data)) {
+    const hashRetryBefore = await fetchHash()
+    calc = await computeLiveCalculationForDate({
       admin: params.admin,
       tenantId: params.tenantId,
       storeId: params.storeId,
       closingDate: params.closingDate,
       manualFields: params.manualFields,
       requestedLinks: params.cashboxLinks,
-    }),
-    params.admin.rpc('compute_daily_closing_source_state_hash', {
-      p_tenant_id: params.tenantId,
-      p_store_id: params.storeId,
-      p_closing_date: params.closingDate,
-    }),
-  ])
-
-  if (hashRes.error || !hashRes.data) {
-    return {
-      ok: false,
-      message: hashRes.error?.message || 'Não foi possível calcular o hash transacional das fontes do fechamento.',
+    })
+    hashAfterRes = await fetchHash()
+    if (
+      hashRetryBefore.error ||
+      !hashRetryBefore.data ||
+      hashAfterRes.error ||
+      !hashAfterRes.data ||
+      String(hashRetryBefore.data) !== String(hashAfterRes.data)
+    ) {
+      return {
+        ok: false,
+        message: 'Os dados financeiros foram modificados durante o cálculo da prévia. Recalcule antes de confirmar.',
+      }
     }
   }
 
   const savedBaseRev = bundle.currentRevision?.revision_number ?? 0
   const previewId = randomUUID()
   const previewHash = calc.summary.sourceFingerprint
-  const sourceStateHash = String(hashRes.data)
+  const sourceStateHash = String(hashAfterRes.data)
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString()
 
   const { error: insertError } = await params.admin
@@ -1516,6 +1665,7 @@ async function createDailyClosingPreviewRecord(params: {
   const diffFromSaved = buildRevisionDiffs(bundle.currentRevision, {
     summary: calc.summary,
     manualFields: params.manualFields,
+    cashboxComparison: calc.cashboxComparison,
   })
 
   return {

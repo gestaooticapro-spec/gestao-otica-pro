@@ -24,7 +24,7 @@ export type CoverageEntry = {
   reason: string | null
   markerStart?: string | null
   markerEnd?: string | null
-  contractVersion?: number | null
+  contractVersion?: string | number | null
 }
 
 export type CashboxLinkBucket =
@@ -189,6 +189,8 @@ export type DailyClosingSaleDetailRow = {
   financingComponentCents: number | null
   indicatedByStatus: 'informed' | 'none_explicit' | null
   indicatedByName: string | null
+  itemsSummary?: string | null
+  installmentsSummary?: string | null
   paymentSummary: string
 }
 
@@ -197,8 +199,8 @@ export type DailyClosingReceiptsSummary = {
   monetaryCashInTotal: MetricValue
   storeCreditApplied: MetricValue
   byMethod: ReceiptsMethodBreakdown
-  directByMethod: ReceiptsMethodBreakdown
-  installmentsByMethod: ReceiptsMethodBreakdown
+  directByMethod?: ReceiptsMethodBreakdown
+  installmentsByMethod?: ReceiptsMethodBreakdown
   installmentReceipts: {
     totalReceived: MetricValue
     principalCents: number | null

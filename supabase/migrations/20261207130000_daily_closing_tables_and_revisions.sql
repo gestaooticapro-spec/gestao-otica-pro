@@ -231,7 +231,7 @@ declare
   v_val text;
 begin
   if to_regclass('public.sale_lifecycle_events') is not null then
-    select concat_ws(':', count(*), coalesce(max(id), 0), coalesce(sum(signed_amount_cents), 0))
+    select md5(coalesce(string_agg(concat_ws(':', id, venda_id, event_type, business_date, signed_amount_cents, net_amount_cents, cash_component_cents, financing_component_cents, composition_proven), '|' order by id), ''))
     into v_val
     from public.sale_lifecycle_events
     where tenant_id = p_tenant_id and store_id = p_store_id;
@@ -239,7 +239,7 @@ begin
   end if;
 
   if to_regclass('public.pagamentos') is not null then
-    select concat_ws(':', count(*), coalesce(max(id), 0), coalesce(sum(round(coalesce(valor_pago, 0) * 100)::bigint), 0))
+    select md5(coalesce(string_agg(concat_ws(':', id, venda_id, parcela_id, receipt_operation_id, round(coalesce(valor_pago, 0) * 100)::bigint, forma_pagamento, data_pagamento, created_at), '|' order by id), ''))
     into v_val
     from public.pagamentos
     where tenant_id = p_tenant_id and store_id = p_store_id;
@@ -247,7 +247,7 @@ begin
   end if;
 
   if to_regclass('public.installment_receipt_operations') is not null then
-    select concat_ws(':', count(*), coalesce(max(id), 0), count(*) filter (where reversed_at is not null), coalesce(sum(round(coalesce(received_amount, 0) * 100)::bigint), 0))
+    select md5(coalesce(string_agg(concat_ws(':', id, received_on, round(coalesce(received_amount, 0) * 100)::bigint, round(coalesce(interest_amount, 0) * 100)::bigint, payment_method, reversed_at), '|' order by id), ''))
     into v_val
     from public.installment_receipt_operations
     where tenant_id = p_tenant_id and store_id = p_store_id;
@@ -255,23 +255,23 @@ begin
   end if;
 
   if to_regclass('public.pix_sale_charges') is not null then
-    select concat_ws(':', count(*), coalesce(max(id), 0), coalesce(string_agg(coalesce(status, '') || '/' || coalesce(settlement_status, ''), ',' order by id), ''))
+    select md5(coalesce(string_agg(concat_ws(':', id, venda_id, settlement_pagamento_id, round(coalesce(amount, 0) * 100)::bigint, status, settlement_status, provider_settled_at, provider_end_to_end_id, round(coalesce(provider_settlement_amount, 0) * 100)::bigint, settlement_date_origin), '|' order by id), ''))
     into v_val
     from public.pix_sale_charges
     where tenant_id = p_tenant_id and store_id = p_store_id;
-    v_parts := array_append(v_parts, 'psc=' || md5(v_val));
+    v_parts := array_append(v_parts, 'psc=' || v_val);
   end if;
 
   if to_regclass('public.pix_installment_charges') is not null then
-    select concat_ws(':', count(*), coalesce(max(id), 0), coalesce(string_agg(coalesce(status, '') || '/' || coalesce(settlement_status, ''), ',' order by id), ''))
+    select md5(coalesce(string_agg(concat_ws(':', id, venda_id, settlement_operation_id, round(coalesce(amount, 0) * 100)::bigint, status, settlement_status, provider_settled_at, provider_end_to_end_id, round(coalesce(provider_settlement_amount, 0) * 100)::bigint, settlement_date_origin), '|' order by id), ''))
     into v_val
     from public.pix_installment_charges
     where tenant_id = p_tenant_id and store_id = p_store_id;
-    v_parts := array_append(v_parts, 'pic=' || md5(v_val));
+    v_parts := array_append(v_parts, 'pic=' || v_val);
   end if;
 
   if to_regclass('public.sale_return_operations') is not null then
-    select concat_ws(':', count(*), coalesce(max(id), 0))
+    select md5(coalesce(string_agg(concat_ws(':', id, venda_id, coalesce(result::text, ''), created_at), '|' order by id), ''))
     into v_val
     from public.sale_return_operations
     where tenant_id = p_tenant_id and store_id = p_store_id;
@@ -279,7 +279,7 @@ begin
   end if;
 
   if to_regclass('public.direct_payment_removals') is not null then
-    select concat_ws(':', count(*), coalesce(max(id), 0))
+    select md5(coalesce(string_agg(concat_ws(':', id, venda_id, payment_id, coalesce(payment_snapshot::text, ''), created_at), '|' order by id), ''))
     into v_val
     from public.direct_payment_removals
     where tenant_id = p_tenant_id and store_id = p_store_id;
@@ -287,11 +287,19 @@ begin
   end if;
 
   if to_regclass('public.wallet_transactions') is not null then
-    select concat_ws(':', count(*), coalesce(max(id), 0))
+    select md5(coalesce(string_agg(concat_ws(':', id, related_venda_id, payment_id, reversed_payment_id, round(coalesce(amount, 0) * 100)::bigint, operation_type, coalesce(operation_payload::text, ''), created_at), '|' order by id), ''))
     into v_val
     from public.wallet_transactions
     where tenant_id = p_tenant_id and store_id = p_store_id;
     v_parts := array_append(v_parts, 'wt=' || v_val);
+  end if;
+
+  if to_regclass('public.vendas') is not null then
+    select md5(coalesce(string_agg(concat_ws(':', id, status, round(coalesce(valor_total, 0) * 100)::bigint, round(coalesce(valor_final, 0) * 100)::bigint, indicado_por_status, indicado_por, created_at), '|' order by id), ''))
+    into v_val
+    from public.vendas
+    where tenant_id = p_tenant_id and store_id = p_store_id;
+    v_parts := array_append(v_parts, 'vnd=' || v_val);
   end if;
 
   if to_regclass('public.daily_closing_coverage_markers') is not null then

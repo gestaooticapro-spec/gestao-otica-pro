@@ -52,7 +52,13 @@ export function extractVerifiedSicrediSettlement(
     const record = entry as Record<string, unknown>
     if (normalizedExpectedTxid) {
       const entryTxid = typeof record.txid === 'string' ? record.txid.trim() : ''
-      if (entryTxid && entryTxid !== normalizedExpectedTxid) continue
+      if (entryTxid) {
+        if (entryTxid !== normalizedExpectedTxid) continue
+      } else {
+        const topLevelTxid =
+          typeof rawResponse.txid === 'string' ? rawResponse.txid.trim() : ''
+        if (!topLevelTxid || topLevelTxid !== normalizedExpectedTxid) continue
+      }
     }
 
     const horario = typeof record.horario === 'string' ? record.horario.trim() : ''

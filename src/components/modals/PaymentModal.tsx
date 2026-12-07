@@ -29,8 +29,14 @@ import { type IndicatedByInput } from '@/lib/tenant-features'
 import { type NormalizedExpressBodyV2 } from '@/lib/express-attempt-body'
 import {
     clearStoredExpressAttemptRef,
+    removeStoredExpressAttemptRef,
     writeStoredExpressAttemptRef,
 } from '@/lib/express-attempt-storage'
+
+function formatIsoDateBrSafe(isoDate: string): string {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim())
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : new Date().toLocaleDateString('pt-BR')
+}
 import { reserveExpressSaleAttempt } from '@/lib/actions/express-attempt.actions'
 
 // Tipo para o funcionário autenticado
@@ -122,7 +128,20 @@ export default function PaymentModal({
         initialAttemptKey && initialAttemptBody?.modality === 'carne' ? initialAttemptKey : null
     )
     const reservedAttempt = useRef(Boolean(initialAttemptKey && initialAttemptBody))
+    const [isAttemptLocked, setIsAttemptLocked] = useState(Boolean(initialAttemptKey && initialAttemptBody))
     const postingDirectPayment = useRef(false)
+    const removeAttemptRef = (attemptKey: string | null | undefined) => {
+        if (!attemptKey) return
+        if (typeof removeStoredExpressAttemptRef === 'function') {
+            removeStoredExpressAttemptRef(storeId, attemptKey, undefined, currentUserId)
+        } else if (typeof clearStoredExpressAttemptRef === 'function') {
+            clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
+        }
+    }
+    const effectivePaidOn =
+        directAttempt.current?.paymentDate ||
+        (initialAttemptBody?.modality === 'direct' ? initialAttemptBody.paidOn : null) ||
+        getToday()
 
     // Estados da NFC-e
     const [isFiscalModalOpen, setIsFiscalModalOpen] = useState(false)
@@ -235,12 +254,11 @@ export default function PaymentModal({
 
                     if (!reserveResult.success) {
                         if ((reserveResult as { expired?: boolean }).expired) {
-                            if (typeof clearStoredExpressAttemptRef === 'function') {
-                                clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
-                            }
+                            removeAttemptRef(targetKey)
                             directAttempt.current = null
                             pixAttemptKey.current = null
                             reservedAttempt.current = false
+                            setIsAttemptLocked(false)
                         }
                         alert(reserveResult.message)
                         return
@@ -254,14 +272,13 @@ export default function PaymentModal({
                             setVendaIdGerada(reserveResult.attempt.saleId)
                             setPagamentoIdGerado(reserveResult.attempt.paymentId)
                             setIsCompleted(true)
-                            if (typeof clearStoredExpressAttemptRef === 'function') {
-                                clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
-                            }
+                            removeAttemptRef(targetKey)
                         }
                         return
                     }
 
                     reservedAttempt.current = true
+                    setIsAttemptLocked(true)
                     setIsAuthOpen(true)
                 } catch {
                     alert('Não foi possível confirmar a reserva da tentativa. Consulte novamente antes de tentar outra venda.')
@@ -299,11 +316,10 @@ export default function PaymentModal({
                 })
                 if (!pendingSale.success) {
                     if ((pendingSale as { expired?: boolean }).expired) {
-                        if (typeof clearStoredExpressAttemptRef === 'function') {
-                            clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
-                        }
+                        removeAttemptRef(pixAttemptKey.current)
                         pixAttemptKey.current = null
                         reservedAttempt.current = false
+                        setIsAttemptLocked(false)
                     }
                     if ((pendingSale as { indicatedByRequired?: boolean }).indicatedByRequired) {
                         onIndicatedByRequired?.()
@@ -362,9 +378,7 @@ export default function PaymentModal({
                     setPagamentoIdGerado(res.pagamentoId ?? null)
                     setIsCompleted(true)
                     attempt.submitted = false
-                    if (typeof clearStoredExpressAttemptRef === 'function') {
-                        clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
-                    }
+                    removeAttemptRef(attempt.id)
                     if (res.followupPending) alert(res.message)
                     if (res.pagamentoId) {
                         setIsPrinting(true)
@@ -372,12 +386,12 @@ export default function PaymentModal({
                     }
                 } else {
                     if ((res as { expired?: boolean }).expired) {
+                        const expiredKey = attempt.id
                         attempt.submitted = false
                         directAttempt.current = null
                         reservedAttempt.current = false
-                        if (typeof clearStoredExpressAttemptRef === 'function') {
-                            clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
-                        }
+                        setIsAttemptLocked(false)
+                        removeAttemptRef(expiredKey)
                     } else if ((res as { indicatedByRequired?: boolean }).indicatedByRequired) {
                         attempt.submitted = false
                         onIndicatedByRequired?.()
@@ -436,17 +450,17 @@ export default function PaymentModal({
                 })
                 if (!reserveRes.success) {
                     if ((reserveRes as { expired?: boolean }).expired) {
-                        if (typeof clearStoredExpressAttemptRef === 'function') {
-                            clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
-                        }
+                        removeAttemptRef(attemptKeyForCarne)
                         carneAttemptKey.current = null
                         reservedAttempt.current = false
+                        setIsAttemptLocked(false)
                     }
                     alert(reserveRes.message)
                     setSelectedCustomer(null)
                     return
                 }
                 reservedAttempt.current = true
+                setIsAttemptLocked(true)
                 if (reserveRes.outcome === 'committed' && reserveRes.attempt.saleId) {
                     setVendaParcialId(reserveRes.attempt.saleId)
                     return
@@ -473,11 +487,10 @@ export default function PaymentModal({
                 setVendaParcialId(res.vendaId!)
             } else {
                 if ((res as { expired?: boolean }).expired) {
-                    if (typeof clearStoredExpressAttemptRef === 'function') {
-                        clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
-                    }
+                    removeAttemptRef(attemptKeyForCarne)
                     carneAttemptKey.current = null
                     reservedAttempt.current = false
+                    setIsAttemptLocked(false)
                 }
                 if ((res as { indicatedByRequired?: boolean }).indicatedByRequired) {
                     onIndicatedByRequired?.()
@@ -499,9 +512,7 @@ export default function PaymentModal({
         if (directAttempt.current?.submitted && !window.confirm('Confira esta venda na Busca antes de voltar e tentar um novo pagamento. Fechar mesmo assim?')) return
         if (vendaParcialId) {
             // A venda ja existe: consumir a cesta, limpar chave local apos sair para formalizacao na venda existente.
-            if (typeof clearStoredExpressAttemptRef === 'function') {
-                clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
-            }
+            removeAttemptRef(carneAttemptKey.current)
             onReset()
             window.location.assign(`/dashboard/loja/${storeId}/vendas/${vendaParcialId}/experimental`)
             return
@@ -616,16 +627,16 @@ export default function PaymentModal({
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                                     <div>
                                                         <label className={labelStyle}>Valor Pago (R$)</label>
-                                                        <input type="text" value={valorPago} onChange={e => setValorPago(e.target.value)} className={`${inputStyle} text-right text-lg text-emerald-400 focus:ring-emerald-500/50 focus:border-emerald-500/50`} />
+                                                        <input type="text" value={valorPago} disabled={isAttemptLocked} onChange={e => setValorPago(e.target.value)} className={`${inputStyle} text-right text-lg text-emerald-400 focus:ring-emerald-500/50 focus:border-emerald-500/50 disabled:opacity-60 disabled:cursor-not-allowed`} />
                                                         <p className="mt-1 text-[10px] text-slate-400">Informe o total da cesta, sem o troco devolvido.</p>
                                                     </div>
                                                     <div>
                                                         <label className={labelStyle}>Forma</label>
                                                         <select
                                                             value={formaPagamento}
-                                                            disabled={Boolean(reservedAttempt.current || directAttempt.current?.submitted || pixAttemptKey.current)}
+                                                            disabled={Boolean(isAttemptLocked || reservedAttempt.current || directAttempt.current?.submitted || pixAttemptKey.current)}
                                                             onChange={e => setFormaPagamento(e.target.value)}
-                                                            className={`${inputStyle} cursor-pointer appearance-none disabled:opacity-60`}
+                                                            className={`${inputStyle} cursor-pointer appearance-none disabled:opacity-60 disabled:cursor-not-allowed`}
                                                         >
                                                             <option className="bg-slate-900 text-white">PIX Remoto</option>{pixProvider === 'sicredi' && <option className="bg-slate-900 text-white">Pix Sicredi</option>}<option className="bg-slate-900 text-white">PIX na maquininha</option><option className="bg-slate-900 text-white">Dinheiro</option><option className="bg-slate-900 text-white">Cartão Débito</option><option className="bg-slate-900 text-white">Cartão Crédito</option>
                                                         </select>
@@ -635,21 +646,21 @@ export default function PaymentModal({
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                                     <div>
                                                         <label className={labelStyle}>Parcelas</label>
-                                                        <select value={parcelas} onChange={e => setParcelas(parseInt(e.target.value))} className={`${inputStyle} cursor-pointer appearance-none`}>
+                                                        <select value={parcelas} disabled={isAttemptLocked} onChange={e => setParcelas(parseInt(e.target.value))} className={`${inputStyle} cursor-pointer appearance-none disabled:opacity-60 disabled:cursor-not-allowed`}>
                                                             {[...Array(12)].map((_, i) => <option key={i + 1} value={i + 1} className="bg-slate-900 text-white">{i + 1}x</option>)}
                                                         </select>
                                                     </div>
                                                     <div>
                                                         <label className={labelStyle}>Data</label>
                                                         <div className={`${inputStyle} flex items-center text-white/80 cursor-not-allowed opacity-70`}>
-                                                            {new Date().toLocaleDateString('pt-BR')}
+                                                            {formatIsoDateBrSafe(effectivePaidOn)}
                                                         </div>
                                                     </div>
                                                 </div>
 
                                                 <div>
                                                     <label className={labelStyle}>Observação / CPF</label>
-                                                    <input type="text" value={cpfNota} onChange={(e) => setCpfNota(e.target.value)} placeholder="Ex: CPF na nota..." className={inputStyle} />
+                                                    <input type="text" value={cpfNota} disabled={isAttemptLocked} onChange={(e) => setCpfNota(e.target.value)} placeholder="Ex: CPF na nota..." className={`${inputStyle} disabled:opacity-60 disabled:cursor-not-allowed`} />
                                                 </div>
                                                 </>}
 
@@ -731,9 +742,7 @@ export default function PaymentModal({
                                                     employeeId={employeeId}
                                                     valorRestante={valorTotal}
                                                     onFinanceAdded={async () => {
-                                                        if (typeof clearStoredExpressAttemptRef === 'function') {
-                                                            clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
-                                                        }
+                                                        removeAttemptRef(carneAttemptKey.current)
                                                         setIsCompleted(true)
                                                         setVendaIdGerada(vendaParcialId)
                                                     }}
@@ -779,17 +788,14 @@ export default function PaymentModal({
                             alert(result.message)
                             return false
                         }
-                        if (typeof clearStoredExpressAttemptRef === 'function') {
-                            clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
-                        }
+                        removeAttemptRef(pixAttemptKey.current)
                         pixAttemptKey.current = null
                         reservedAttempt.current = false
+                        setIsAttemptLocked(false)
                         return true
                     }}
                     onPaymentAdded={async (confirmedCharge) => {
-                        if (typeof clearStoredExpressAttemptRef === 'function') {
-                            clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
-                        }
+                        removeAttemptRef(pixAttemptKey.current)
                         setIsPixSaleModalOpen(false)
                         setPagamentoIdGerado(confirmedCharge?.settlementPagamentoId || null)
                         setIsCompleted(true)

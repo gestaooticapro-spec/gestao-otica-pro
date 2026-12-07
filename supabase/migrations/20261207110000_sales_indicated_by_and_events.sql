@@ -714,6 +714,7 @@ declare
   v_charge_status text;
   v_charge_venda_id bigint;
   v_payments_count integer := 0;
+  v_has_provisional_origin boolean := false;
 begin
   if not exists (
     select 1 from public.profiles p
@@ -748,19 +749,44 @@ begin
     raise exception 'A cobranca Pix precisa estar cancelada antes de descartar a venda provisoria.';
   end if;
 
-  if not exists (
+  v_has_provisional_origin := exists (
     select 1
     from public.sale_lifecycle_events e
     where e.venda_id = p_venda_id
       and e.event_type = 'opened'
       and e.origin_context in ('express_pix', 'express_pix_provisional')
-  ) and not exists (
-    select 1
-    from public.pix_sale_charges c
-    where c.venda_id = p_venda_id
-      and c.store_id = p_store_id
-      and c.tenant_id = p_tenant_id
-  ) then
+  );
+
+  if not v_has_provisional_origin and to_regclass('public.express_sale_attempts') is not null then
+    execute $q$
+      select exists (
+        select 1
+        from public.express_sale_attempts a
+        where a.tenant_id = $1
+          and a.store_id = $2
+          and a.modality = 'pix'
+          and a.sale_id = $3
+      )
+    $q$
+    into v_has_provisional_origin
+    using p_tenant_id, p_store_id, p_venda_id;
+  end if;
+
+  if not v_has_provisional_origin and to_regclass('public.pix_express_creation_requests') is not null then
+    execute $q$
+      select exists (
+        select 1
+        from public.pix_express_creation_requests r
+        where r.tenant_id = $1
+          and r.store_id = $2
+          and r.venda_id = $3
+      )
+    $q$
+    into v_has_provisional_origin
+    using p_tenant_id, p_store_id, p_venda_id;
+  end if;
+
+  if not coalesce(v_has_provisional_origin, false) then
     raise exception 'Apenas vendas expressas Pix provisorias podem ser descartadas por este fluxo.';
   end if;
 

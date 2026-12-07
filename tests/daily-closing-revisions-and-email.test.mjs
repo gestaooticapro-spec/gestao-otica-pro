@@ -552,3 +552,126 @@ test('Daily closing revisions, conflict control, recipient history, fail-closed 
     await db.close()
   }
 })
+
+test('Achados #5 e #10: hash detecta mudanca de forma/data com mesmo valor e supervisor/SQL protegem executor_state = creating', async () => {
+  const db = await setupDailyClosingDb()
+  try {
+    await db.exec(`
+      create table pagamentos (
+        id bigint primary key,
+        tenant_id uuid not null,
+        store_id bigint not null,
+        venda_id bigint,
+        parcela_id bigint,
+        receipt_operation_id bigint,
+        valor_pago numeric(14,2),
+        forma_pagamento text,
+        data_pagamento date,
+        created_at timestamptz default now()
+      );
+      insert into pagamentos (id, tenant_id, store_id, venda_id, valor_pago, forma_pagamento, data_pagamento)
+      values (101, '${TENANT_A}', 1, 10, 150.00, 'Dinheiro', '2026-12-07');
+    `)
+
+    const h1 = (await db.query(`select compute_daily_closing_source_state_hash($1, 1, '2026-12-07'::date) h`, [TENANT_A])).rows[0].h
+    await db.query(`update pagamentos set forma_pagamento = 'Cartao Credito', data_pagamento = '2026-12-08' where id = 101`)
+    const h2 = (await db.query(`select compute_daily_closing_source_state_hash($1, 1, '2026-12-07'::date) h`, [TENANT_A])).rows[0].h
+    assert.notEqual(h1, h2)
+
+    // Achado #10: expiring while executor_state = 'creating' preserves blocks_new_send = true & marks termination_unverified
+    const rpc = makePgRpcAdapter(db)
+    const srcHash = (await db.query(`select compute_daily_closing_source_state_hash($1, 1, '2026-12-07'::date) h`, [TENANT_A])).rows[0].h
+    await db.query(
+      `insert into daily_closing_previews (preview_id, tenant_id, store_id, closing_date, base_revision_number, preview_hash, source_state_hash, payload, created_by_user_id, expires_at)
+       values ($1, $2, 1, '2026-12-07', 0, 'hash-a', $4, '{}'::jsonb, $3, now() + interval '15 minutes')`,
+      [PREVIEW_1, TENANT_A, USER_1, srcHash]
+    )
+    const rev1 = (await db.query(
+      `select save_daily_closing_revision($1, 1, '2026-12-07'::date, $2, 1, 0, $3, 'hash-a', '{}'::jsonb, $4::jsonb, '[]'::jsonb, '{}'::jsonb, '[]'::jsonb, '[]'::jsonb) r`,
+      [TENANT_A, USER_1, PREVIEW_1, JSON.stringify(makeDummySummary())]
+    )).rows[0].r
+    await db.query(`select save_daily_closing_recipient($1, 1, $2, 1, 'dono@otica.com.br', 0)`, [TENANT_A, USER_1])
+
+    const resCreating = await rpc.reserveAttempt({
+      tenantId: TENANT_A,
+      storeId: 1,
+      closingDate: '2026-12-07',
+      revisionId: rev1.revision_id,
+      recipientEmail: 'dono@otica.com.br',
+      recipientRevision: 1,
+      userId: USER_1,
+      employeeId: 1,
+      attemptKey: 'cccccccc-cccc-4ccc-8ccc-cccccccccc10',
+      creationIdentity: 'dddddddd-dddd-4ddd-8ddd-dddddddddd10',
+      reservationTtlSeconds: 300,
+    })
+    assert.equal(resCreating.attempt.executor_state, 'creating')
+
+    await rpc.expireUnstarted({
+      attemptId: resCreating.attempt.id,
+      creationIdentity: resCreating.attempt.creation_identity,
+      generation: resCreating.attempt.generation,
+      reason: 'Tentativa expirada durante creating.',
+    })
+    const afterExp = await rpc.getAttemptById(resCreating.attempt.id)
+    assert.equal(afterExp.blocks_new_send, true)
+    assert.equal(afterExp.executor_state, 'termination_unverified')
+
+    // executeBoundDailyClosingEmailJob requires begin.attempt (no fallback to params)
+    const execNoAttempt = await executeBoundDailyClosingEmailJob({
+      rpc: {
+        beginTransmission: async () => ({ allowed: true, attempt: null }),
+        loadSavedRevision: async () => { throw new Error('should not load') },
+        recordOutcome: async () => ({}),
+      },
+      attemptId: 999,
+      creationIdentity: 'x',
+      generation: 1,
+      remoteJobId: 'job-1',
+      remoteExecutionId: 'exec-1',
+      recipientEmail: 'fallback@otica.com.br',
+      revisionId: 1,
+    })
+    assert.equal(execNoAttempt.executed, false)
+
+    // dispatchDailyClosingEmailAttempt blocks re-dispatch on unlinked replay with executor_state = 'creating'
+    let createJobCalled = false
+    const blockedReplay = await dispatchDailyClosingEmailAttempt({
+      supervisor: {
+        isRealProductionSupervisor: false,
+        mode: 'in_memory_simulator',
+        async createOrLookupJob() {
+          createJobCalled = true
+          return { remoteJobId: 'j', remoteExecutionId: 'e' }
+        },
+      },
+      rpc: {
+        ...rpc,
+        reserveAttempt: async () => ({
+          created: false,
+          replayed: true,
+          attempt: {
+            ...resCreating.attempt,
+            remote_job_id: null,
+            executor_state: 'creating',
+          },
+        }),
+      },
+      tenantId: TENANT_A,
+      storeId: 1,
+      storeName: 'Loja Centro',
+      closingDate: '2026-12-07',
+      revisionId: rev1.revision_id,
+      revisionNumber: 1,
+      recipientEmail: 'dono@otica.com.br',
+      recipientRevision: 1,
+      userId: USER_1,
+      employeeId: 1,
+      attemptKey: 'cccccccc-cccc-4ccc-8ccc-cccccccccc11',
+    })
+    assert.equal(blockedReplay.success, false)
+    assert.equal(createJobCalled, false)
+  } finally {
+    await db.close()
+  }
+})

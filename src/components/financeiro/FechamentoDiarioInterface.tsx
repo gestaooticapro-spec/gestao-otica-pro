@@ -946,6 +946,8 @@ export default function FechamentoDiarioInterface({
                         <th className="py-2 pr-3">Vendedor</th>
                         <th className="py-2 pr-3">Status</th>
                         <th className="py-2 pr-3">Indicado por</th>
+                        <th className="py-2 pr-3">Itens</th>
+                        <th className="py-2 pr-3">Carnê</th>
                         <th className="py-2 pr-3">Pagamentos</th>
                         <th className="py-2 text-right">Valor líquido</th>
                       </tr>
@@ -964,6 +966,8 @@ export default function FechamentoDiarioInterface({
                                 ? 'Não houve indicação'
                                 : 'Ausente/Histórico'}
                           </td>
+                          <td className="py-2 pr-3 text-slate-300">{row.itemsSummary || '—'}</td>
+                          <td className="py-2 pr-3 text-slate-300">{row.installmentsSummary || '—'}</td>
                           <td className="py-2 pr-3 text-slate-400">{row.paymentSummary}</td>
                           <td className="py-2 text-right font-bold text-white">{formatCents(row.netAmountCents)}</td>
                         </tr>

@@ -217,7 +217,7 @@ export async function executeBoundDailyClosingEmailJob(params: {
     remoteExecutionId: params.remoteExecutionId,
   })
 
-  if (!begin.allowed) {
+  if (!begin.allowed || !begin.attempt) {
     return {
       executed: false,
       reason: begin.reason || 'transition_denied',
@@ -225,8 +225,8 @@ export async function executeBoundDailyClosingEmailJob(params: {
   }
 
   let savedData: { storeName: string; revision: DailyClosingRevisionDto } | null = null
-  const targetRevisionId = begin.attempt?.revision_id ?? params.revisionId
-  const targetRecipientEmail = begin.attempt?.recipient_email ?? params.recipientEmail
+  const targetRevisionId = begin.attempt.revision_id
+  const targetRecipientEmail = begin.attempt.recipient_email
   try {
     savedData = await params.rpc.loadSavedRevision(targetRevisionId)
     if (!savedData) {
@@ -380,11 +380,21 @@ export async function dispatchDailyClosingEmailAttempt(params: {
   })
 
   let attempt = reserved.attempt
-  if (reserved.replayed && attempt.remote_job_id) {
-    return {
-      success: true,
-      message: 'Tentativa recuperada com a mesma chave idempotente.',
-      attempt,
+  if (reserved.replayed) {
+    if (attempt.remote_job_id) {
+      return {
+        success: true,
+        message: 'Tentativa recuperada com a mesma chave idempotente.',
+        attempt,
+      }
+    }
+    if (attempt.executor_state !== 'not_created') {
+      return {
+        success: false,
+        message:
+          'Já existe tentativa em andamento ou pendente de verificação no executor para esta chave idempotente.',
+        attempt,
+      }
     }
   }
 

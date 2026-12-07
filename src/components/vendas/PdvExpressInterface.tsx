@@ -16,8 +16,8 @@ import IndicatedByField from '@/components/vendas/IndicatedByField'
 import { useCurrentUserId, useTenantFeatures } from '@/lib/contexts/TenantFeaturesContext'
 import { validateIndicatedByInput, type IndicatedByInput } from '@/lib/tenant-features'
 import {
-    clearStoredExpressAttemptRef,
-    readStoredExpressAttemptRef,
+    readAllStoredExpressAttemptRefs,
+    removeStoredExpressAttemptRef,
     type StoredExpressAttemptRef,
 } from '@/lib/express-attempt-storage'
 import {
@@ -103,6 +103,7 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
     const [indicatedBy, setIndicatedBy] = useState<IndicatedByInput | null>(null)
     const [indicatedByError, setIndicatedByError] = useState<string | null>(null)
     const [pendingAttemptRef, setPendingAttemptRef] = useState<StoredExpressAttemptRef | null>(null)
+    const [pendingAttemptsCount, setPendingAttemptsCount] = useState(0)
     const [pendingAttemptView, setPendingAttemptView] = useState<ExpressAttemptStatusView | null>(null)
     const [attemptFeedback, setAttemptFeedback] = useState<string | null>(null)
     const [isCheckingAttempt, setIsCheckingAttempt] = useState(false)
@@ -135,11 +136,17 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
             }
             const view = res.attempt
             if (view.status === 'closed_no_sale' || view.status === 'expired' || view.status === 'failed_before_sale') {
-                clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
-                setPendingAttemptRef(null)
+                removeStoredExpressAttemptRef(storeId, ref.attemptKey, undefined, currentUserId)
+                const remaining = readAllStoredExpressAttemptRefs(storeId, undefined, currentUserId)
+                setPendingAttemptsCount(remaining.length)
+                const nextRef = remaining[0] ?? null
+                setPendingAttemptRef(nextRef)
                 setPendingAttemptView(null)
                 setActiveAttemptKey(null)
                 setResumedAttemptBody(null)
+                if (nextRef) {
+                    void checkPendingAttempt(nextRef)
+                }
                 return
             }
             setPendingAttemptView(view)
@@ -151,12 +158,21 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
         }
     }, [storeId, currentUserId])
 
-    useEffect(() => {
-        const stored = readStoredExpressAttemptRef(storeId, undefined, currentUserId)
-        if (!stored) return
-        setPendingAttemptRef(stored)
-        void checkPendingAttempt(stored)
+    const refreshStoredAttempts = useCallback(() => {
+        const allRefs = readAllStoredExpressAttemptRefs(storeId, undefined, currentUserId)
+        setPendingAttemptsCount(allRefs.length)
+        const head = allRefs[0] ?? null
+        setPendingAttemptRef(head)
+        if (head) {
+            void checkPendingAttempt(head)
+        } else {
+            setPendingAttemptView(null)
+        }
     }, [storeId, currentUserId, checkPendingAttempt])
+
+    useEffect(() => {
+        refreshStoredAttempts()
+    }, [refreshStoredAttempts])
 
     const handleClosePendingAttempt = async (closeExistingReservation = false) => {
         if (!pendingAttemptRef) return
@@ -183,12 +199,20 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                 return
             }
             if (res.canStartNew) {
-                clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
-                setPendingAttemptRef(null)
+                removeStoredExpressAttemptRef(storeId, pendingAttemptRef.attemptKey, undefined, currentUserId)
+                const remaining = readAllStoredExpressAttemptRefs(storeId, undefined, currentUserId)
+                setPendingAttemptsCount(remaining.length)
+                const nextRef = remaining[0] ?? null
+                setPendingAttemptRef(nextRef)
                 setPendingAttemptView(null)
                 setActiveAttemptKey(null)
                 setResumedAttemptBody(null)
-                setAttemptFeedback('Tentativa encerrada sem venda gravada. Você já pode iniciar uma nova tentativa.')
+                if (nextRef) {
+                    setAttemptFeedback('Tentativa encerrada. Ainda há outra tentativa pendente em outra aba.')
+                    void checkPendingAttempt(nextRef)
+                } else {
+                    setAttemptFeedback('Tentativa encerrada sem venda gravada. Você já pode iniciar uma nova tentativa.')
+                }
             }
         } catch {
             setAttemptFeedback('A resposta do encerramento se perdeu. Consulte novamente pela mesma chave antes de tentar outra venda.')
@@ -298,7 +322,10 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
     }, [pendingAttemptRef, cartItems.length, selectedEmployeeId, isIndicatedByActive, indicatedBy])
 
     const handleReset = () => {
-        clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
+        const keyToRemove = activeAttemptKey || pendingAttemptRef?.attemptKey || null
+        if (keyToRemove) {
+            removeStoredExpressAttemptRef(storeId, keyToRemove, undefined, currentUserId)
+        }
         setIsPaymentModalOpen(false)
         setCartItems([])
         setQuery('')
@@ -307,10 +334,9 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
         setIndicatedBy(null)
         setIndicatedByError(null)
         setForceIndicatedBy(false)
-        setPendingAttemptRef(null)
-        setPendingAttemptView(null)
         setActiveAttemptKey(null)
         setResumedAttemptBody(null)
+        refreshStoredAttempts()
         searchInputRef.current?.focus()
     }
 
@@ -336,12 +362,15 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                         <div className="space-y-1">
                             <p className="text-xs font-black uppercase tracking-[0.15em] text-amber-300">
                                 Tentativa anterior da Venda Expressa ({pendingAttemptRef.modality})
+                                {pendingAttemptsCount > 1 ? ` • ${pendingAttemptsCount} chaves pendentes` : ''}
                             </p>
                             {pendingAttemptView?.status === 'committed' && pendingAttemptView.saleId ? (
                                 <p className="text-xs text-amber-100">
                                     Venda #{pendingAttemptView.saleId} já confirmada para esta chave.
                                     {pendingAttemptRef.modality === 'pix'
-                                        ? ' Abra a venda para conciliar ou acompanhar a cobrança Pix separadamente.'
+                                        ? pendingAttemptView.saleStatus === 'Em Aberto' || pendingAttemptView.pixChargeStatus === 'PENDING'
+                                            ? ' Esta venda Pix segue em aberto no servidor. Concilie ou cancele/descarte a cobrança antes de iniciar nova venda.'
+                                            : ' Abra a venda para conferir a conciliação Pix.'
                                         : pendingAttemptRef.modality === 'carne'
                                             ? ' Abra a venda para concluir a formalização do carnê.'
                                             : ' Abra a venda original para conferir recibo e pagamento.'}
@@ -371,13 +400,27 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                                                 ? `Formalizar carnê (#${pendingAttemptView.saleId})`
                                                 : `Abrir venda #${pendingAttemptView.saleId}`}
                                     </Link>
-                                    <button
-                                        type="button"
-                                        onClick={handleReset}
-                                        className="rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/20"
-                                    >
-                                        Começar nova venda
-                                    </button>
+                                    {pendingAttemptRef.modality === 'pix' &&
+                                    (pendingAttemptView.saleStatus === 'Em Aberto' ||
+                                        pendingAttemptView.pixChargeStatus === 'PENDING' ||
+                                        pendingAttemptView.saleStatus === null) ? (
+                                        <button
+                                            type="button"
+                                            disabled={isCheckingAttempt}
+                                            onClick={() => void checkPendingAttempt(pendingAttemptRef)}
+                                            className="rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/20 disabled:opacity-50"
+                                        >
+                                            Consultar novamente
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={handleReset}
+                                            className="rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/20"
+                                        >
+                                            Começar nova venda
+                                        </button>
+                                    )}
                                 </>
                             ) : pendingAttemptView?.status === 'reserved' ? (
                                 <>
@@ -640,13 +683,7 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                         setIsPaymentModalOpen(false)
                         setActiveAttemptKey(null)
                         setResumedAttemptBody(null)
-                        const stored = readStoredExpressAttemptRef(storeId, undefined, currentUserId)
-                        setPendingAttemptRef(stored)
-                        if (stored) {
-                            void checkPendingAttempt(stored)
-                        } else {
-                            setPendingAttemptView(null)
-                        }
+                        refreshStoredAttempts()
                     }}
                     onReset={handleReset}
                     storeId={storeId}
@@ -660,11 +697,7 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                         setForceIndicatedBy(true)
                         setIndicatedByError('Informe quem indicou ou marque “Não houve indicação” para salvar a venda.')
                         setIsPaymentModalOpen(false)
-                        const stored = readStoredExpressAttemptRef(storeId, undefined, currentUserId)
-                        setPendingAttemptRef(stored)
-                        if (stored) {
-                            void checkPendingAttempt(stored)
-                        }
+                        refreshStoredAttempts()
                     }}
                 />
             )}

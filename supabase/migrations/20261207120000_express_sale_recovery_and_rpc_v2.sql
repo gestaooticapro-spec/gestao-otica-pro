@@ -108,6 +108,9 @@ as $$
 declare
   v_existing public.express_sale_attempts%rowtype;
   v_legacy public.express_sale_requests%rowtype;
+  v_legacy_note text;
+  v_legacy_v2 jsonb;
+  v_legacy_hash text;
   v_body_hash text;
   v_now timestamptz;
   v_ttl integer := greatest(60, least(coalesce(p_ttl_seconds, 1800), 86400));
@@ -148,6 +151,45 @@ begin
       and request_id = p_attempt_key;
 
     if found then
+      if p_modality <> 'direct' then
+        raise exception 'ATTEMPT_MODALITY_MISMATCH: Esta tentativa legada pertence a outra modalidade.';
+      end if;
+
+      v_legacy_note := nullif(btrim(coalesce(v_legacy.request_body ->> 6, '')), '');
+      if v_legacy_note is not null then
+        v_legacy_note := nullif(btrim(regexp_replace(v_legacy_note, '^CPF\s*Nota:\s*', '', 'i')), '');
+        if v_legacy_note is not null then
+          v_legacy_note := 'CPF Nota: ' || v_legacy_note;
+        end if;
+      end if;
+
+      v_legacy_v2 := jsonb_build_object(
+        'v', 2,
+        'modality', 'direct',
+        'employeeId', (v_legacy.request_body ->> 0)::bigint,
+        'items', coalesce((
+          select jsonb_agg(jsonb_build_object(
+            'originalId', i."originalId",
+            'type', i.type,
+            'description', btrim(coalesce(i.description, '')),
+            'priceCents', round(coalesce(i.price, 0) * 100)::bigint,
+            'quantity', i.quantity
+          ))
+          from jsonb_to_recordset(coalesce(v_legacy.request_body -> 1, '[]'::jsonb)) as i("originalId" bigint, type text, description text, price numeric, quantity integer)
+        ), '[]'::jsonb),
+        'amountCents', round(coalesce((v_legacy.request_body ->> 2)::numeric, 0) * 100)::bigint,
+        'method', v_legacy.request_body ->> 3,
+        'installments', coalesce((v_legacy.request_body ->> 4)::integer, 1),
+        'paidOn', v_legacy.request_body ->> 5,
+        'note', v_legacy_note,
+        'indicatedByStatus', null,
+        'indicatedByName', null
+      );
+      v_legacy_hash := md5(v_legacy_v2::text);
+      if v_legacy_hash is distinct from v_body_hash then
+        raise exception 'ATTEMPT_BODY_CONFLICT: Esta tentativa legada foi confirmada com outros dados.';
+      end if;
+
       return jsonb_build_object(
         'outcome', 'committed',
         'replayed', true,
@@ -292,6 +334,8 @@ declare
   v_existing public.express_sale_attempts%rowtype;
   v_legacy public.express_sale_requests%rowtype;
   v_now timestamptz;
+  v_sale_status text := null;
+  v_pix_charge_status text := null;
 begin
   perform public.assert_express_store_user_access(p_tenant_id, p_store_id, p_user_id);
   perform public.lock_express_sale_attempt(p_tenant_id, p_store_id, p_user_id, p_attempt_key);
@@ -346,6 +390,26 @@ begin
     returning * into v_existing;
   end if;
 
+  if v_existing.sale_id is not null and to_regclass('public.vendas') is not null then
+    select v.status
+    into v_sale_status
+    from public.vendas v
+    where v.id = v_existing.sale_id
+      and v.tenant_id = p_tenant_id
+      and v.store_id = p_store_id;
+  end if;
+
+  if v_existing.sale_id is not null and v_existing.modality = 'pix' and to_regclass('public.pix_sale_charges') is not null then
+    select c.status
+    into v_pix_charge_status
+    from public.pix_sale_charges c
+    where c.venda_id = v_existing.sale_id
+      and c.tenant_id = p_tenant_id
+      and c.store_id = p_store_id
+    order by c.id desc
+    limit 1;
+  end if;
+
   return jsonb_build_object(
     'found', true,
     'status', v_existing.status,
@@ -355,6 +419,8 @@ begin
     'body_discarded', v_existing.body_discarded_at is not null,
     'sale_id', v_existing.sale_id,
     'payment_id', v_existing.payment_id,
+    'sale_status', v_sale_status,
+    'pix_charge_status', v_pix_charge_status,
     'result_summary', v_existing.result_summary,
     'failure_code', v_existing.failure_code,
     'failure_message', v_existing.failure_message,
@@ -385,6 +451,8 @@ declare
   v_existing public.express_sale_attempts%rowtype;
   v_legacy public.express_sale_requests%rowtype;
   v_now timestamptz;
+  v_sale_status text := null;
+  v_pix_charge_status text := null;
 begin
   perform public.assert_express_store_user_access(p_tenant_id, p_store_id, p_user_id);
   perform public.lock_express_sale_attempt(p_tenant_id, p_store_id, p_user_id, p_attempt_key);
@@ -555,19 +623,60 @@ security definer
 set search_path = public
 as $$
 declare
+  v_row record;
   v_count integer := 0;
+  v_step integer := 0;
 begin
-  -- Never discard body while reserved/uncertain; keep minimal row so key can never be reused.
-  update public.express_sale_attempts
-  set normalized_body = null,
-      body_discarded_at = coalesce(body_discarded_at, p_now),
-      updated_at = p_now
-  where status in ('committed', 'failed_before_sale', 'closed_no_sale', 'expired')
-    and body_retain_until is not null
-    and body_retain_until <= p_now
-    and normalized_body is not null;
+  -- First expire abandoned active reservations under the attempt lock so late callers observe expired status.
+  for v_row in
+    select tenant_id, store_id, user_id, attempt_key
+    from public.express_sale_attempts
+    where status = 'reserved'
+      and expires_at is not null
+      and expires_at <= p_now
+  loop
+    perform public.lock_express_sale_attempt(v_row.tenant_id, v_row.store_id, v_row.user_id, v_row.attempt_key);
+    update public.express_sale_attempts
+    set status = 'expired',
+        terminated_at = coalesce(terminated_at, p_now),
+        body_retain_until = coalesce(body_retain_until, p_now + interval '30 days'),
+        updated_at = p_now
+    where tenant_id = v_row.tenant_id
+      and store_id = v_row.store_id
+      and user_id = v_row.user_id
+      and attempt_key = v_row.attempt_key
+      and status = 'reserved'
+      and expires_at is not null
+      and expires_at <= p_now;
+  end loop;
 
-  get diagnostics v_count = row_count;
+  -- Discard retained bodies past body_retain_until while preserving minimal terminal row so key can never be reused.
+  for v_row in
+    select tenant_id, store_id, user_id, attempt_key
+    from public.express_sale_attempts
+    where status in ('committed', 'failed_before_sale', 'closed_no_sale', 'expired')
+      and body_retain_until is not null
+      and body_retain_until <= p_now
+      and normalized_body is not null
+  loop
+    perform public.lock_express_sale_attempt(v_row.tenant_id, v_row.store_id, v_row.user_id, v_row.attempt_key);
+    update public.express_sale_attempts
+    set normalized_body = null,
+        body_discarded_at = coalesce(body_discarded_at, p_now),
+        updated_at = p_now
+    where tenant_id = v_row.tenant_id
+      and store_id = v_row.store_id
+      and user_id = v_row.user_id
+      and attempt_key = v_row.attempt_key
+      and status in ('committed', 'failed_before_sale', 'closed_no_sale', 'expired')
+      and body_retain_until is not null
+      and body_retain_until <= p_now
+      and normalized_body is not null;
+
+    get diagnostics v_step = row_count;
+    v_count := v_count + v_step;
+  end loop;
+
   return v_count;
 end;
 $$;

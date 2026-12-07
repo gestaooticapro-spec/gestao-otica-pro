@@ -279,3 +279,44 @@ $$;
 
 revoke all on function public.merge_store_settings_atomic(uuid, bigint, uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.merge_store_settings_atomic(uuid, bigint, uuid, jsonb) to service_role;
+
+create or replace function public.merge_store_settings_service_atomic(
+  p_store_id bigint,
+  p_patch jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_updated_settings jsonb;
+begin
+  if p_store_id is null or p_store_id <= 0 then
+    raise exception 'Loja invalida para atualizar configuracoes.';
+  end if;
+
+  if p_patch is null or jsonb_typeof(p_patch) <> 'object' then
+    raise exception 'Patch de configuracoes invalido.';
+  end if;
+
+  perform 1
+  from public.stores s
+  where s.id = p_store_id
+  for update;
+
+  if not found then
+    raise exception 'Loja nao encontrada.';
+  end if;
+
+  update public.stores
+  set settings = coalesce(settings, '{}'::jsonb) || p_patch
+  where id = p_store_id
+  returning settings into v_updated_settings;
+
+  return coalesce(v_updated_settings, '{}'::jsonb);
+end;
+$$;
+
+revoke all on function public.merge_store_settings_service_atomic(bigint, jsonb) from public, anon, authenticated;
+grant execute on function public.merge_store_settings_service_atomic(bigint, jsonb) to service_role;

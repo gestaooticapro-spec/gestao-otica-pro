@@ -4,7 +4,9 @@ import test from 'node:test'
 import { PGlite } from '../.test-tools/wallet-validation/node_modules/@electric-sql/pglite/dist/index.js'
 import {
   clearStoredExpressAttemptRef,
+  readAllStoredExpressAttemptRefs,
   readStoredExpressAttemptRef,
+  removeStoredExpressAttemptRef,
   writeStoredExpressAttemptRef,
 } from '../src/lib/express-attempt-storage.ts'
 import {
@@ -364,6 +366,60 @@ test('Expressa recovery protocol: Direct, Pix, Carne, missing-row closure, respo
     const expStatus = (await db.query(`select status from express_sale_attempts where attempt_key = $1`, [KEY_EXPIRED])).rows[0]
     assert.equal(expStatus.status, 'expired')
 
+    // 7. Achado #7: get_express_sale_attempt returns sale_status for committed Pix sale
+    const pixAttemptStatus = (await db.query(
+      `select get_express_sale_attempt($1, 1, $2, $3) r`,
+      [TENANT_A, USER_1, KEY_3]
+    )).rows[0].r
+    assert.equal(pixAttemptStatus.status, 'committed')
+    assert.equal(pixAttemptStatus.sale_status, 'Em Aberto')
+
+    // 8. Achado #8: reject modality replay mismatch on legacy request & reject discarding non-provisional Pix sale
+    await assert.rejects(
+      db.query(
+        `select reserve_express_sale_attempt($1, 1, $2, $3, 'pix', 2, $4::jsonb, 600)`,
+        [TENANT_A, USER_1, KEY_LEGACY_OLD, JSON.stringify(pixBody)]
+      ),
+      /ATTEMPT_MODALITY_MISMATCH/
+    )
+    const nonProvSale = (await db.query(`
+      insert into vendas (tenant_id, store_id, employee_id, created_by_user_id, status, valor_total, valor_final, valor_restante, indicado_por_status)
+      values ($1, 1, 1, $2, 'Em Aberto', 100, 100, 100, 'none_explicit')
+      returning id
+    `, [TENANT_A, USER_1])).rows[0]
+    const fakeCharge = (await db.query(`
+      insert into pix_sale_charges (tenant_id, store_id, venda_id, status, amount)
+      values ($1, 1, $2, 'CANCELLED', 100)
+      returning id
+    `, [TENANT_A, nonProvSale.id])).rows[0]
+    await assert.rejects(
+      db.query(
+        `select discard_express_pix_sale_atomic(1, $1, $2, $3, $4)`,
+        [TENANT_A, USER_1, nonProvSale.id, fakeCharge.id]
+      ),
+      /Apenas vendas expressas Pix provisorias podem ser descartadas/i
+    )
+
+    // 9. Achado #13: discard_expired_express_attempt_bodies expires abandoned reserved rows past expires_at
+    const KEY_ABANDONED = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa8'
+    await db.query(
+      `select reserve_express_sale_attempt($1, 1, $2, $3, 'direct', 2, $4::jsonb, 600)`,
+      [TENANT_A, USER_1, KEY_ABANDONED, JSON.stringify(authBody)]
+    )
+    await db.query(
+      `update express_sale_attempts set expires_at = now() - interval '2 minutes', body_retain_until = now() - interval '1 minute' where attempt_key = $1`,
+      [KEY_ABANDONED]
+    )
+    const purgedAbandoned = (await db.query(`select discard_expired_express_attempt_bodies(now()) c`)).rows[0].c
+    assert.ok(purgedAbandoned >= 1)
+    const abandonedAfter = (await db.query(
+      `select status, normalized_body, body_discarded_at from express_sale_attempts where attempt_key = $1`,
+      [KEY_ABANDONED]
+    )).rows[0]
+    assert.equal(abandonedAfter.status, 'expired')
+    assert.equal(abandonedAfter.normalized_body, null)
+    assert.ok(abandonedAfter.body_discarded_at)
+
     const acl = (await db.query(`
       select
         has_function_privilege('anon', 'assert_express_store_user_access(uuid, bigint, uuid)', 'EXECUTE') as anon_acc,
@@ -399,6 +455,21 @@ test('Browser minimal storage scopes by (storeId, userId) and stores zero PIN/to
   // Ensure zero sensitive fields leaked in JSON
   const rawStored = Array.from(map.values())[0]
   assert.equal(/pin|token|cpf|valor|price|items/i.test(rawStored), false)
+
+  // Multi-tab concurrent attempts for same (storeId, userId) preserve sibling keys on single-key removal (Achado #7)
+  writeStoredExpressAttemptRef(
+    { attemptKey: KEY_2, storeId: 1, userId: USER_1, modality: 'pix', createdAt: '2026-12-07T10:05:00Z' },
+    storage
+  )
+  assert.deepEqual(
+    readAllStoredExpressAttemptRefs(1, storage, USER_1).map((x) => x.attemptKey),
+    [KEY_2, KEY_1]
+  )
+  removeStoredExpressAttemptRef(1, KEY_2, storage, USER_1)
+  assert.deepEqual(
+    readAllStoredExpressAttemptRefs(1, storage, USER_1).map((x) => x.attemptKey),
+    [KEY_1]
+  )
 
   clearStoredExpressAttemptRef(1, storage, USER_1)
   assert.equal(readStoredExpressAttemptRef(1, storage, USER_1), null)

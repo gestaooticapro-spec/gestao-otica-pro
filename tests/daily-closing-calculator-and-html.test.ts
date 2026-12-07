@@ -13,7 +13,10 @@ import {
 } from '../src/lib/daily-closing/calculator'
 import { renderDailyClosingEmailHtml } from '../src/lib/daily-closing/html-renderer'
 import { normalizeSingleRecipientEmail } from '../src/lib/daily-closing/email-validation'
-import { VERIFIED_PIX_SETTLEMENT_ORIGIN } from '../src/lib/pix/sicredi-settlement'
+import {
+  extractVerifiedSicrediSettlement,
+  VERIFIED_PIX_SETTLEMENT_ORIGIN,
+} from '../src/lib/pix/sicredi-settlement'
 import type { DailyClosingRevisionDto, ManualClosingFields } from '../src/lib/daily-closing/types'
 
 function emptyPeriod(startDate: string, endDate: string): PeriodSourceData {
@@ -270,8 +273,8 @@ test('UX financial scenarios: carne entry + installment interest, Crédito em Lo
   assert.equal(normalizeSingleRecipientEmail("a@b.com\r\nBcc: x@y.com").ok, false)
 
   // Cash comparatives, separated direct vs installments, reversals breakdown & Achados #3/#4/#12
-  assert.equal(summary.receiptsOfDay.directByMethod.cash.amountCents, 20000)
-  assert.equal(summary.receiptsOfDay.installmentsByMethod.cash.amountCents, 11000)
+  assert.equal(summary.receiptsOfDay.directByMethod?.cash.amountCents, 20000)
+  assert.equal(summary.receiptsOfDay.installmentsByMethod?.cash.amountCents, 11000)
   assert.ok(summary.comparatives.some((c) => c.key === 'cash_mtd_vs_prev_month'))
   assert.ok(summary.comparatives.some((c) => c.key === 'cash_mtd_vs_prev_year'))
 
@@ -312,4 +315,193 @@ test('UX financial scenarios: carne entry + installment interest, Crédito em Lo
   assert.equal(revRes.summary.receiptsOfDay.reversalsBreakdown.saleReturnsCreditCents, 15000)
   assert.equal(revRes.summary.receiptsOfDay.reversalsBreakdown.monetaryOutflowsCents, 0)
   assert.equal(revRes.cashboxComparison.drawerCashComparison.comparable, false)
+})
+
+test('Hardening regressions for Achados #2, #3, #4 (v1 default), #11, and #12', () => {
+  const closingDate = '2026-12-07'
+  const baseMarkers: CoverageMarkerRecord[] = [
+    { metric_key: 'sales_events', source_key: 'sale_lifecycle_events', coverage_started_at: '2025-01-01T00:00:00Z', is_active: true, suspended_from: null, suspended_until: null, reason: null, contract_version: 'v1' as any },
+    { metric_key: 'receipts_direct', source_key: 'pagamentos', coverage_started_at: '2025-01-01T00:00:00Z', is_active: true, suspended_from: null, suspended_until: null, reason: null, contract_version: 'v1' as any },
+    { metric_key: 'receipts_installments', source_key: 'installment_receipt_operations', coverage_started_at: '2025-01-01T00:00:00Z', is_active: true, suspended_from: null, suspended_until: null, reason: null, contract_version: 'v1' as any },
+    { metric_key: 'pix_settlement', source_key: 'pix_charges', coverage_started_at: '2025-01-01T00:00:00Z', is_active: true, suspended_from: null, suspended_until: null, reason: null, contract_version: 'v1' as any },
+    { metric_key: 'reversals', source_key: 'reversals_and_returns', coverage_started_at: '2025-01-01T00:00:00Z', is_active: true, suspended_from: null, suspended_until: null, reason: null, contract_version: 'v1' as any },
+  ]
+  const baseInput: CalculatorInput = {
+    closingDate,
+    coverageMarkers: baseMarkers,
+    day: emptyPeriod(closingDate, closingDate),
+    currentMonth: emptyPeriod('2026-12-01', closingDate),
+    previousMonth: emptyPeriod('2026-11-01', '2026-11-07'),
+    previousYearMonth: emptyPeriod('2025-12-01', '2025-12-07'),
+    previousDay: emptyPeriod('2026-12-06', '2026-12-06'),
+    previousWeekWeekday: emptyPeriod('2026-11-30', '2026-11-30'),
+    manualFields: baseManual,
+    cashboxLinks: [],
+    availableMovements: [],
+    closedCashboxSession: {
+      id: 90,
+      status: 'Fechado',
+      data_abertura: '2026-12-07T11:00:00Z',
+      data_fechamento: '2026-12-07T21:00:00Z',
+      saldo_final: 300,
+      closing_count_source: 'manual_count',
+      closing_counted_at: '2026-12-07T21:00:00Z',
+      closing_counted_by_user_id: 'u-1',
+      closing_counted_by_employee_id: 1,
+      closing_counted_by_employee_name: 'Operador',
+    },
+  }
+
+  // #2: extractVerifiedSicrediSettlement must require matching txid even when item lacks entry.txid
+  assert.equal(
+    extractVerifiedSicrediSettlement(
+      { pix: [{ endToEndId: 'E2E1', valor: '150.00', horario: '2026-12-07T15:00:00Z' }] },
+      150,
+      'TXID-EXPECTED'
+    ),
+    null
+  )
+  assert.equal(
+    extractVerifiedSicrediSettlement(
+      { txid: 'TXID-OTHER', pix: [{ endToEndId: 'E2E1', valor: '150.00', horario: '2026-12-07T15:00:00Z' }] },
+      150,
+      'TXID-EXPECTED'
+    ),
+    null
+  )
+  assert.equal(
+    extractVerifiedSicrediSettlement(
+      { txid: 'TXID-EXPECTED', pix: [{ endToEndId: 'E2E1', valor: '150.00', horario: '2026-12-07T15:00:00Z' }] },
+      150,
+      'TXID-EXPECTED'
+    )?.endToEndId,
+    'E2E1'
+  )
+
+  // #2: Unlinked Pix Sicredi stays out of verified receipts and cash total even when pix query fails
+  const pixDay = emptyPeriod(closingDate, closingDate)
+  pixDay.payments = [
+    {
+      id: 910,
+      venda_id: 50,
+      parcela_id: null,
+      receipt_operation_id: null,
+      valor_pago: 150,
+      forma_pagamento: 'Pix Sicredi',
+      data_pagamento: closingDate,
+      created_at: '2026-12-07T14:00:00Z',
+    },
+  ]
+  pixDay.queryErrors.pixPending = 'timeout'
+  const unlinkedPixRes = calculateDailyClosing({ ...baseInput, day: pixDay })
+  assert.equal(unlinkedPixRes.summary.receiptsOfDay.monetaryCashInTotal.amountCents, null)
+  assert.equal(unlinkedPixRes.summary.receiptsOfDay.byMethod.pixVerified.amountCents, null)
+  assert.equal(unlinkedPixRes.summary.receiptsOfDay.byMethod.pixUnverifiedSettlement.amountCents, 15000)
+
+  // #3: Reconstruction / reversals query failure with 0 direct payments must NOT certify zero_no_ops/complete
+  const revErrDay = emptyPeriod(closingDate, closingDate)
+  revErrDay.queryErrors.reversals = 'statement timeout'
+  const revErrRes = calculateDailyClosing({ ...baseInput, day: revErrDay })
+  assert.equal(revErrRes.summary.receiptsOfDay.appliedPaymentsTotal.state, 'unavailable')
+  assert.notEqual(revErrRes.summary.receiptsOfDay.appliedPaymentsTotal.coverage, 'complete')
+  assert.equal(revErrRes.summary.receiptsOfDay.monetaryCashInTotal.state, 'unavailable')
+
+  // #4: SQL default contract_version = 'v1' parses cleanly (noon SP -> partial; invalid version -> unavailable)
+  const v1NoonMarkers = baseMarkers.map((m) =>
+    m.source_key === 'sale_lifecycle_events'
+      ? { ...m, coverage_started_at: '2026-12-07T15:00:00Z', contract_version: 'v1' as any }
+      : m
+  )
+  const v1NoonRes = calculateDailyClosing({ ...baseInput, coverageMarkers: v1NoonMarkers })
+  assert.equal(v1NoonRes.summary.salesOfDay.closedNetAmount.coverage, 'partial')
+  const invalidVerMarkers = baseMarkers.map((m) =>
+    m.source_key === 'sale_lifecycle_events'
+      ? { ...m, contract_version: 'v0' as any }
+      : m
+  )
+  const invalidVerRes = calculateDailyClosing({ ...baseInput, coverageMarkers: invalidVerMarkers })
+  assert.equal(invalidVerRes.summary.salesOfDay.closedNetAmount.coverage, 'unavailable')
+
+  // #11: HTML renderer does not fall back to rec.byMethod on missing directByMethod/installmentsByMethod and shows item/installment columns
+  const legacyHtmlRes = calculateDailyClosing({
+    ...baseInput,
+    day: {
+      ...emptyPeriod(closingDate, closingDate),
+      salesDetails: [
+        {
+          vendaId: 88,
+          saleNumber: '#88',
+          customerName: 'Ana',
+          sellerName: 'João',
+          status: 'Fechada',
+          eventTypes: ['closed'],
+          grossAmountCents: 40000,
+          netAmountCents: 40000,
+          cashComponentCents: 40000,
+          financingComponentCents: 0,
+          indicatedByStatus: 'none_explicit',
+          indicatedByName: null,
+          itemsSummary: '1x Armação Titanium',
+          installmentsSummary: '4x — R$ 100.00',
+          paymentSummary: 'Dinheiro: R$ 400.00',
+        },
+      ],
+    },
+  })
+  const legacySnapSummary = {
+    ...legacyHtmlRes.summary,
+    receiptsOfDay: {
+      ...legacyHtmlRes.summary.receiptsOfDay,
+      directByMethod: undefined,
+      installmentsByMethod: undefined,
+    },
+  }
+  const legacyRev: DailyClosingRevisionDto = {
+    id: 2,
+    daily_closing_id: 2,
+    store_id: 1,
+    closing_date: closingDate,
+    revision_number: 1,
+    base_revision_number: 0,
+    preview_id: 'prev-legacy',
+    preview_hash: 'hash-legacy',
+    manualFields: baseManual,
+    systemSummary: legacySnapSummary,
+    coverage: [],
+    cashboxComparison: legacyHtmlRes.cashboxComparison,
+    created_by_user_id: 'u-1',
+    created_by_employee_id: 1,
+    created_by_employee_name: 'Gerente',
+    created_at: '2026-12-07T22:00:00Z',
+  }
+  const renderedLegacyHtml = renderDailyClosingEmailHtml({ storeName: 'Ótica Teste', revision: legacyRev })
+  assert.ok(renderedLegacyHtml.includes('Snapshot legado sem separação específica de pagamentos diretos por meio.'))
+  assert.ok(renderedLegacyHtml.includes('Snapshot legado sem separação específica de parcelas por meio.'))
+  assert.ok(renderedLegacyHtml.includes('1x Armação Titanium'))
+  assert.ok(renderedLegacyHtml.includes('4x — R$ 100.00'))
+
+  // #12: manual_count lacking timestamp, author, or valid saldo_final must be marked comparable: false
+  const noTsRes = calculateDailyClosing({
+    ...baseInput,
+    manualFields: { ...baseManual, cashRemainingCents: 30000 },
+    closedCashboxSession: { ...baseInput.closedCashboxSession!, closing_counted_at: null },
+  })
+  assert.equal(noTsRes.cashboxComparison.drawerCashComparison.comparable, false)
+  const noAuthorRes = calculateDailyClosing({
+    ...baseInput,
+    manualFields: { ...baseManual, cashRemainingCents: 30000 },
+    closedCashboxSession: {
+      ...baseInput.closedCashboxSession!,
+      closing_counted_by_user_id: null,
+      closing_counted_by_employee_id: null,
+    },
+  })
+  assert.equal(noAuthorRes.cashboxComparison.drawerCashComparison.comparable, false)
+  const nullSaldoRes = calculateDailyClosing({
+    ...baseInput,
+    manualFields: { ...baseManual, cashRemainingCents: 30000 },
+    closedCashboxSession: { ...baseInput.closedCashboxSession!, saldo_final: null },
+  })
+  assert.equal(nullSaldoRes.cashboxComparison.drawerCashComparison.comparable, false)
+  assert.equal(nullSaldoRes.cashboxComparison.drawerCashComparison.cashboxClosedCountCents, null)
 })

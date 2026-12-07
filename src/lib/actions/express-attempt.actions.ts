@@ -112,6 +112,8 @@ export type ExpressAttemptStatusView = {
   bodyDiscarded: boolean
   saleId: number | null
   paymentId: number | null
+  saleStatus: string | null
+  pixChargeStatus: string | null
   reservedAt: string | null
   expiresAt: string | null
   terminatedAt: string | null
@@ -134,6 +136,8 @@ function toStatusView(raw: Record<string, unknown>): ExpressAttemptStatusView {
     bodyDiscarded: raw.body_discarded === true,
     saleId: raw.sale_id != null ? Number(raw.sale_id) : null,
     paymentId: raw.payment_id != null ? Number(raw.payment_id) : null,
+    saleStatus: typeof raw.sale_status === 'string' ? raw.sale_status : null,
+    pixChargeStatus: typeof raw.pix_charge_status === 'string' ? raw.pix_charge_status : null,
     reservedAt: typeof raw.reserved_at === 'string' ? raw.reserved_at : null,
     expiresAt: typeof raw.expires_at === 'string' ? raw.expires_at : null,
     terminatedAt: typeof raw.terminated_at === 'string' ? raw.terminated_at : null,

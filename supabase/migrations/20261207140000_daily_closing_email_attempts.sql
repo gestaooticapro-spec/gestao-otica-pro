@@ -582,16 +582,19 @@ begin
     return jsonb_build_object('expired', false, 'reason', 'already_started');
   end if;
 
-  -- Only release blocks_new_send when no remote executor exists; if a job was bound, keep blocked until terminated_verified.
+  -- Only release blocks_new_send when no remote executor exists AND no remote creation was ever started (executor_state = 'not_created').
   update public.daily_closing_email_attempts
   set dispatch_state = 'expired_unstarted',
       delivery_outcome = case when delivery_outcome = 'pending' then 'not_sent' else delivery_outcome end,
       executor_state = case
-        when remote_job_id is null then 'terminated_verified'
+        when remote_job_id is null and executor_state = 'not_created' then 'terminated_verified'
         when executor_state = 'terminated_verified' then 'terminated_verified'
         else 'termination_unverified'
       end,
-      blocks_new_send = (remote_job_id is not null and executor_state <> 'terminated_verified'),
+      blocks_new_send = not (
+        (remote_job_id is null and executor_state = 'not_created')
+        or executor_state = 'terminated_verified'
+      ),
       error_message = coalesce(error_message, p_reason),
       finished_at = coalesce(finished_at, v_now),
       updated_at = v_now

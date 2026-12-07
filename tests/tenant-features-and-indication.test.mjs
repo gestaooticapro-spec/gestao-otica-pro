@@ -248,11 +248,29 @@ test('Indicado por insert trigger, pre-activation open sale continuity, and life
         status text not null
       );
     `)
+    const nonProvisionalPixSale = (await db.query(`
+      insert into vendas (tenant_id, store_id, customer_id, employee_id, created_by_user_id, status, indicado_por_status, valor_total, valor_final)
+      values ('${TENANT_A}', 1, 1, 1, '${OPERATOR_A_STORE1}', 'Em Aberto', 'none_explicit', 180, 180)
+      returning id
+    `)).rows[0]
+    const nonProvChargeId = (await db.query(
+      `insert into pix_sale_charges (tenant_id, store_id, venda_id, status) values ($1, 1, $2, 'CANCELLED') returning id`,
+      [TENANT_A, nonProvisionalPixSale.id]
+    )).rows[0].id
+    await assert.rejects(
+      db.query('select discard_express_pix_sale_atomic(1, $1, $2, $3, $4)', [TENANT_A, OPERATOR_A_STORE1, nonProvisionalPixSale.id, nonProvChargeId]),
+      /Apenas vendas expressas Pix provisorias podem ser descartadas/i
+    )
+
     const pixSale = (await db.query(`
       insert into vendas (tenant_id, store_id, customer_id, employee_id, created_by_user_id, status, indicado_por_status, valor_total, valor_final)
       values ('${TENANT_A}', 1, 1, 1, '${OPERATOR_A_STORE1}', 'Em Aberto', 'none_explicit', 180, 180)
       returning id
     `)).rows[0]
+    await db.query(
+      `update sale_lifecycle_events set origin_context = 'express_pix' where venda_id = $1 and event_type = 'opened'`,
+      [pixSale.id]
+    )
     await assert.rejects(
       db.query('select discard_express_pix_sale_atomic(1, $1, $2, $3, null)', [TENANT_A, OPERATOR_A_STORE1, pixSale.id]),
       /cobranca Pix cancelada e obrigatorio/i
@@ -396,4 +414,35 @@ test('Item 25 hardening: store.actions and settings.actions enforce session, rol
   currentProfile = { role: 'manager', store_id: 1, tenant_id: TENANT_A }
   const crossTenantDenied = await storeActions.updateStoreSettings(99, {})
   assert.equal(crossTenantDenied.success, false)
+})
+
+test('Achado #9: merge_store_settings_service_atomic preserves concurrent settings keys and enforces service_role ACL', async () => {
+  const db = await setupDb()
+  try {
+    await db.query(
+      `update stores set settings = '{"ai_suggestion_mode": "hybrid", "company_theme": "dark"}'::jsonb where id = 1`
+    )
+    const merged = (
+      await db.query(
+        `select merge_store_settings_service_atomic(1, '{"ai_suggestion_config": {"lab_preferences": ["Essilor"]}}'::jsonb) res`
+      )
+    ).rows[0].res
+    assert.equal(merged.ai_suggestion_mode, 'hybrid')
+    assert.equal(merged.company_theme, 'dark')
+    assert.deepEqual(merged.ai_suggestion_config, { lab_preferences: ['Essilor'] })
+
+    const acl = (
+      await db.query(`
+        select
+          has_function_privilege('anon', 'merge_store_settings_service_atomic(bigint, jsonb)', 'EXECUTE') as anon_exec,
+          has_function_privilege('authenticated', 'merge_store_settings_service_atomic(bigint, jsonb)', 'EXECUTE') as auth_exec,
+          has_function_privilege('service_role', 'merge_store_settings_service_atomic(bigint, jsonb)', 'EXECUTE') as svc_exec
+      `)
+    ).rows[0]
+    assert.equal(acl.anon_exec, false)
+    assert.equal(acl.auth_exec, false)
+    assert.equal(acl.svc_exec, true)
+  } finally {
+    await db.close()
+  }
 })
