@@ -30,7 +30,7 @@ export type TowerPrescriptionFormInput = {
 export const TowerAckItemSchema = z.object({
   sessionId: z.string().uuid(),
   localCustomerId: z.string().uuid(),
-  expectedUpdatedAt: z.string().datetime({ offset: true }).optional().nullable(),
+  expectedUpdatedAt: z.string().datetime({ offset: true }),
 }).strict()
 
 export const TowerAckRequestSchema = z.object({
@@ -42,6 +42,8 @@ export type TowerAckStatus =
   | 'already_downloaded_by_other_device'
   | 'cancelled'
   | 'stale_version'
+  | 'customer_mapping_conflict'
+  | 'legacy_claim_unverified'
   | 'not_found'
 
 export function normalizeCustomerName(value: string): string {

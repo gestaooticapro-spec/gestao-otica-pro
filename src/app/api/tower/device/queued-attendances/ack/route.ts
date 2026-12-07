@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import type { Database } from '@/lib/database.types'
 import { authenticateTowerDevice } from '@/lib/server/tower-device-auth'
 import { TowerAckRequestSchema, type TowerAckStatus } from '@/lib/tower/pre-attendance-contract'
 
@@ -38,14 +39,16 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createAdminClient({ noStore: true })
-  const results: Array<{ sessionId: string; status: TowerAckStatus }> = []
+  const results: Array<{ sessionId: string; status: TowerAckStatus; claimVerified?: true }> = []
+  const accepted = new Map<string, string>()
 
+  let retryRequired = false
   for (const item of parsed.data.items) {
     const { data, error } = await (admin as any).rpc('ack_tower_pre_attendance', {
       p_device_id: authentication.device.id,
       p_session_id: item.sessionId,
       p_local_customer_id: item.localCustomerId,
-      p_expected_updated_at: item.expectedUpdatedAt ?? null,
+      p_expected_updated_at: item.expectedUpdatedAt,
     })
 
     if (error) {
@@ -54,19 +57,36 @@ export async function POST(request: NextRequest) {
         sessionId: item.sessionId,
         error,
       })
-      return noStoreJson({
-        success: false,
-        message: 'Nao foi possivel confirmar o recebimento dos pre-atendimentos.',
-        results,
-      }, 503)
+      retryRequired = true
+      continue
     }
 
     const status = (typeof data === 'string' ? data : 'not_found') as TowerAckStatus
+    if (status === 'acked') accepted.set(item.sessionId.toLowerCase(), item.localCustomerId.toLowerCase())
     results.push({
       sessionId: item.sessionId,
       status,
     })
   }
 
-  return noStoreJson({ success: true, results })
+  if (accepted.size) {
+    // Builds anteriores da RPC tambem retornavam 'acked'. Exponha a prova
+    // apenas quando a reivindicacao esta registrada na versao nova da tabela.
+    const { data, error } = await admin.from('tower_pre_attendances')
+      .select('id,claimed_local_customer_id').in('id', [...accepted.keys()])
+      .eq('tenant_id', authentication.device.tenantId).eq('store_id', authentication.device.storeId)
+      .eq('downloaded_by_device_id', authentication.device.id).eq('status', 'downloaded')
+      .not('claimed_updated_at', 'is', null)
+
+    if (error) retryRequired = true
+    const claims = data as Array<Pick<Database['public']['Tables']['tower_pre_attendances']['Row'], 'id' | 'claimed_local_customer_id'>> | null
+    const verified = new Set((claims ?? [])
+      .filter(claim => claim.claimed_local_customer_id === accepted.get(claim.id))
+      .map(claim => claim.id))
+    for (const result of results) {
+      if (result.status === 'acked' && verified.has(result.sessionId.toLowerCase())) result.claimVerified = true
+    }
+  }
+
+  return noStoreJson({ success: !retryRequired, results }, retryRequired ? 503 : 200)
 }

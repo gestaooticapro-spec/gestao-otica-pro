@@ -840,34 +840,16 @@ export async function grantTowerStoreFullAccess(
       for (const row of (storePortalProfiles || []) as Array<{ id: string }>) {
         const { data: lookup } = await admin.auth.admin.getUserById(row.id)
         if (lookup?.user?.email?.toLowerCase() === parsed.data.adminEmail) {
-          const { error: promoteError } = await admin
-            .from('profiles')
-            .update(asDbWrite({
-              role: 'admin',
-              full_name: parsed.data.adminName,
-            }))
-            .eq('id', row.id)
-            .eq('store_id', store.id)
-            .eq('tenant_id', store.tenant_id)
-            .eq('role', 'tower_user')
-
+          const { error: promoteError } = await (admin as any).rpc('promote_tower_portal_user', {
+            p_store_id: store.id,
+            p_tenant_id: store.tenant_id,
+            p_user_id: row.id,
+            p_email: parsed.data.adminEmail,
+            p_name: parsed.data.adminName,
+          })
           if (promoteError) {
             await admin.from('tower_store_full_access').delete().eq('store_id', store.id).eq('status', 'pending')
             return { success: false, message: actionError(promoteError, 'Nao foi possivel promover o acesso da loja.') }
-          }
-
-          const { error: promotionActivationError } = await admin
-            .from('tower_store_full_access')
-            .update(asDbWrite({
-              admin_user_id: row.id,
-              status: 'active',
-              invitation_sent_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-            }))
-            .eq('store_id', store.id)
-
-          if (promotionActivationError) {
-            return { success: false, message: actionError(promotionActivationError, 'Perfil promovido, mas nao foi possivel registrar a liberacao.') }
           }
 
           revalidatePath('/admin/torres')
@@ -935,6 +917,12 @@ const manageTowerPortalUserSchema = z.object({
   userId: z.string().uuid(),
 })
 
+function towerPortalPasswordUrl() {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim()
+    || (process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : 'http://localhost:3000')
+  return new URL('/torre/definir-senha', configured).toString()
+}
+
 export async function inviteTowerPortalUser(
   input: z.input<typeof inviteTowerPortalUserSchema>,
 ): Promise<TowerAdminActionResult> {
@@ -955,6 +943,7 @@ export async function inviteTowerPortalUser(
 
   const { data: invitation, error: invitationError } = await admin.auth.admin.inviteUserByEmail(parsed.data.email, {
     data: { full_name: parsed.data.fullName },
+    redirectTo: towerPortalPasswordUrl(),
   })
 
   if (invitationError || !invitation.user) {
@@ -1012,14 +1001,15 @@ export async function resendTowerPortalInvite(
   }
 
   if (!userLookup.user.email_confirmed_at) {
-    const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
-      data: { full_name: profileRow.full_name || undefined },
+    const { error: inviteError } = await admin.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: false, emailRedirectTo: towerPortalPasswordUrl() },
     })
     if (inviteError) return { success: false, message: actionError(inviteError, 'Nao foi possivel reenviar o convite.') }
     return { success: true, message: `Convite reenviado para ${email}.` }
   }
 
-  const { error: resetError } = await admin.auth.resetPasswordForEmail(email)
+  const { error: resetError } = await admin.auth.resetPasswordForEmail(email, { redirectTo: towerPortalPasswordUrl() })
   if (resetError) return { success: false, message: actionError(resetError, 'Nao foi possivel enviar o link de redefinicao.') }
   return { success: true, message: `Link de redefinicao de senha enviado para ${email}.` }
 }
@@ -1043,14 +1033,16 @@ export async function revokeTowerPortalUser(
     return { success: false, message: 'Usuario do Portal da Torre nao encontrado nesta loja.' }
   }
 
-  const { error: deleteProfileError } = await admin
+  const { data: deletedProfile, error: deleteProfileError } = await admin
     .from('profiles')
     .delete()
     .eq('id', parsed.data.userId)
     .eq('store_id', parsed.data.storeId)
     .eq('role', 'tower_user')
+    .select('id')
+    .maybeSingle()
 
-  if (deleteProfileError) {
+  if (deleteProfileError || !deletedProfile) {
     return { success: false, message: actionError(deleteProfileError, 'Nao foi possivel revogar o perfil.') }
   }
 

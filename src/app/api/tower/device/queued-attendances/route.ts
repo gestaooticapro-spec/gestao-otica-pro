@@ -36,22 +36,30 @@ export async function GET(request: NextRequest) {
   }
 
   const admin = createAdminClient({ noStore: true })
-  const { data, error } = await (admin.from('tower_pre_attendances') as any)
+  const after = request.nextUrl.searchParams.get('after')
+  if (after && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(after)) {
+    return noStoreJson({ success: false, message: 'Cursor da fila invalido.' }, 400)
+  }
+
+  const query = (admin.from('tower_pre_attendances') as any)
     .select(
       'id, updated_at, created_at, created_by_name, prescription_snapshot, notes, customer_id, customers(id, full_name, fone_movel)',
     )
     .eq('store_id', authentication.device.storeId)
     .eq('tenant_id', authentication.device.tenantId)
     .eq('status', 'queued')
-    .order('created_at', { ascending: true })
-    .limit(50)
+    .order('id', { ascending: true })
+    .limit(51)
+  const { data, error } = await (after ? query.gt('id', after) : query)
 
   if (error) {
     console.error('[Torre] Falha ao listar pre-atendimentos na fila:', error)
     return noStoreJson({ success: false, message: 'Nao foi possivel consultar a fila de pre-atendimentos.' }, 503)
   }
 
-  const items = ((data || []) as QueuedPreAttendanceRow[]).flatMap((row) => {
+  const rows = (data || []) as QueuedPreAttendanceRow[]
+  const page = rows.slice(0, 50)
+  const items = page.flatMap((row) => {
     const relatedCustomer = Array.isArray(row.customers) ? row.customers[0] : row.customers
     if (!relatedCustomer?.id || !relatedCustomer.full_name) return []
 
@@ -70,5 +78,5 @@ export async function GET(request: NextRequest) {
     }]
   })
 
-  return noStoreJson({ success: true, items })
+  return noStoreJson({ success: true, items, nextCursor: rows.length > 50 ? page[49].id : null })
 }

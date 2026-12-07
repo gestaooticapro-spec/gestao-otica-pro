@@ -1477,6 +1477,8 @@ export interface Database {
           status: 'queued' | 'downloaded' | 'cancelled'
           downloaded_at: string | null
           downloaded_by_device_id: string | null
+          claimed_updated_at: string | null
+          claimed_local_customer_id: string | null
           created_at: string
           updated_at: string
         }
@@ -1492,6 +1494,8 @@ export interface Database {
           status?: 'queued' | 'downloaded' | 'cancelled'
           downloaded_at?: string | null
           downloaded_by_device_id?: string | null
+          claimed_updated_at?: string | null
+          claimed_local_customer_id?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -1507,55 +1511,8 @@ export interface Database {
           status?: 'queued' | 'downloaded' | 'cancelled'
           downloaded_at?: string | null
           downloaded_by_device_id?: string | null
-          created_at?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
-
-      tower_pre_attendances: {
-        Row: {
-          id: string
-          tenant_id: string
-          store_id: number
-          customer_id: number
-          created_by_user_id: string | null
-          created_by_name: string | null
-          prescription_snapshot: Json | null
-          notes: string | null
-          status: 'queued' | 'downloaded' | 'cancelled'
-          downloaded_at: string | null
-          downloaded_by_device_id: string | null
-          created_at: string
-          updated_at: string
-        }
-        Insert: {
-          id?: string
-          tenant_id: string
-          store_id: number
-          customer_id: number
-          created_by_user_id?: string | null
-          created_by_name?: string | null
-          prescription_snapshot?: Json | null
-          notes?: string | null
-          status?: 'queued' | 'downloaded' | 'cancelled'
-          downloaded_at?: string | null
-          downloaded_by_device_id?: string | null
-          created_at?: string
-          updated_at?: string
-        }
-        Update: {
-          id?: string
-          tenant_id?: string
-          store_id?: number
-          customer_id?: number
-          created_by_user_id?: string | null
-          created_by_name?: string | null
-          prescription_snapshot?: Json | null
-          notes?: string | null
-          status?: 'queued' | 'downloaded' | 'cancelled'
-          downloaded_at?: string | null
-          downloaded_by_device_id?: string | null
+          claimed_updated_at?: string | null
+          claimed_local_customer_id?: string | null
           created_at?: string
           updated_at?: string
         }

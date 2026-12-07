@@ -1,8 +1,10 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { usePortalRequest } from './usePortalRequest'
 import {
   Check,
+  ChevronRight,
   Copy,
   Loader2,
   MessageCircle,
@@ -10,7 +12,6 @@ import {
   Ruler,
   Search,
   Share2,
-  User,
 } from 'lucide-react'
 import {
   getTowerPortalCustomerMeasurements,
@@ -24,6 +25,7 @@ import { formatMeasurementsForClipboard } from '@/lib/tower/pre-attendance-contr
 type Props = {
   storeName: string
   initialCustomers: TowerPortalCustomerSummary[]
+  initialCustomerId: number | null
 }
 
 function formatDateTime(value: string) {
@@ -37,40 +39,52 @@ function formatMm(value: unknown, unit = 'mm') {
   return Number.isFinite(num) ? `${num.toFixed(1)} ${unit}` : '—'
 }
 
-export default function TowerCustomersMeasurementsTab({ storeName, initialCustomers }: Props) {
+export default function TowerCustomersMeasurementsTab({ storeName, initialCustomers, initialCustomerId }: Props) {
   const [query, setQuery] = useState('')
   const [customers, setCustomers] = useState<TowerPortalCustomerSummary[]>(initialCustomers)
   const [selectedData, setSelectedData] = useState<TowerPortalCustomerMeasurementsData | null>(null)
   const [printingMeasurement, setPrintingMeasurement] = useState<TowerPortalMeasurementItem | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
-  const [searching, startSearching] = useTransition()
-  const [loadingCustomer, startLoadingCustomer] = useTransition()
+  const { pending: searching, run: fetchCustomers } = usePortalRequest()
+  const { pending: loadingCustomer, run: fetchCustomer, cancel: cancelCustomer } = usePortalRequest()
+  const customerPanel = useRef<HTMLElement>(null)
+
+  const loadCustomer = useCallback((customerId: number, fromSession = false) => {
+    setMessage(null)
+    setSelectedData(null)
+    setPrintingMeasurement(null)
+    void fetchCustomer(() => getTowerPortalCustomerMeasurements(customerId), result => {
+      if (!result.success || !result.data) {
+        setMessage(result.message)
+        return
+      }
+      if (fromSession) {
+        setQuery(result.data.customer.fullName)
+        setCustomers([result.data.customer])
+      }
+      setSelectedData(result.data)
+      setPrintingMeasurement(result.data.measurements[0] ?? null)
+    }, () => setMessage('Não foi possível carregar as medidas. Tente novamente.'))
+  }, [fetchCustomer])
+
+  useEffect(() => {
+    if (initialCustomerId) loadCustomer(initialCustomerId, true)
+  }, [initialCustomerId, loadCustomer])
 
   function handleSearch(event: React.FormEvent) {
     event.preventDefault()
     setMessage(null)
-    startSearching(async () => {
-      const result = await searchTowerPortalCustomers(query)
+    void fetchCustomers(() => searchTowerPortalCustomers(query), result => {
       if (!result.success || !result.data) {
         setMessage(result.message)
         return
       }
+      cancelCustomer()
       setCustomers(result.data)
-    })
-  }
-
-  function loadCustomer(customerId: number) {
-    setMessage(null)
-    startLoadingCustomer(async () => {
-      const result = await getTowerPortalCustomerMeasurements(customerId)
-      if (!result.success || !result.data) {
-        setMessage(result.message)
-        return
-      }
-      setSelectedData(result.data)
-      setPrintingMeasurement(result.data.measurements[0] ?? null)
-    })
+      setSelectedData(null)
+      setPrintingMeasurement(null)
+    }, () => setMessage('Não foi possível buscar clientes. Tente novamente.'))
   }
 
   async function copyMeasurements(measurement: TowerPortalMeasurementItem) {
@@ -83,16 +97,24 @@ export default function TowerCustomersMeasurementsTab({ storeName, initialCustom
       profileMeasurements: measurement.profileMeasurements,
       attentionCodes: measurement.attentionCodes,
     })
-    await navigator.clipboard.writeText(text)
-    setCopiedId(measurement.id)
-    window.setTimeout(() => setCopiedId(null), 2000)
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedId(measurement.id)
+      window.setTimeout(() => setCopiedId(null), 2000)
+    } catch {
+      setMessage('Não foi possível copiar. Verifique a permissão da área de transferência.')
+    }
   }
 
   async function copyShareLink(sharePath: string) {
     const fullUrl = new URL(sharePath, window.location.origin).toString()
-    await navigator.clipboard.writeText(fullUrl)
-    setCopiedId(`share-${sharePath}`)
-    window.setTimeout(() => setCopiedId(null), 2000)
+    try {
+      await navigator.clipboard.writeText(fullUrl)
+      setCopiedId(`share-${sharePath}`)
+      window.setTimeout(() => setCopiedId(null), 2000)
+    } catch {
+      setMessage('Não foi possível copiar. Verifique a permissão da área de transferência.')
+    }
   }
 
   function shareWhatsApp(sharePath: string) {
@@ -111,27 +133,28 @@ export default function TowerCustomersMeasurementsTab({ storeName, initialCustom
 
   return (
     <div className="space-y-6">
-      <div className="print:hidden space-y-6">
+      <div className="space-y-4 print:hidden">
         <form
           onSubmit={handleSearch}
-          className="flex flex-wrap items-end gap-3 rounded-2xl border border-white/10 bg-slate-900/80 p-4"
+          className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4"
         >
-          <label className="min-w-[240px] flex-1 text-[11px] font-bold uppercase tracking-[.12em] text-slate-400">
-            Buscar cliente por nome ou telefone
-            <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-white/10 bg-slate-950 px-3">
+          <label className="min-w-0 flex-[1_1_14rem] text-sm font-medium text-slate-300">
+            Buscar por nome ou telefone
+            <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 focus-within:border-cyan-300/70">
               <Search className="h-4 w-4 text-slate-500" />
               <input
+                type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Ex.: Maria Silva ou 11999998888"
-                className="h-10 w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-600"
+                className="min-h-11 w-full min-w-0 bg-transparent text-sm text-white outline-none placeholder:text-slate-400"
               />
             </div>
           </label>
           <button
             type="submit"
             disabled={searching}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-cyan-300 px-5 text-xs font-black uppercase tracking-wide text-slate-950 hover:bg-cyan-200 disabled:opacity-50"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-300 px-5 text-sm font-semibold text-slate-950 hover:bg-cyan-200 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
           >
             {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
             Buscar
@@ -139,42 +162,47 @@ export default function TowerCustomersMeasurementsTab({ storeName, initialCustom
         </form>
 
         {message && (
-          <div className="rounded-xl border border-amber-300/25 bg-amber-300/10 px-4 py-3 text-sm font-bold text-amber-100">
+          <div role="alert" className="rounded-xl border border-amber-300/25 bg-amber-300/10 px-4 py-3 text-sm font-semibold text-amber-100">
             {message}
           </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
-          <section className="space-y-2.5">
-            <h2 className="px-1 text-xs font-black uppercase tracking-[.16em] text-slate-400">
-              Clientes ({customers.length})
-            </h2>
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.6fr)]">
+          <section aria-label="Lista de clientes" aria-busy={searching} className="min-w-0 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
+              <h2 className="text-sm font-semibold text-white">Clientes</h2>
+              <span role="status" className="text-xs tabular-nums text-slate-400">{searching ? 'Buscando…' : `${customers.length} encontrados`}</span>
+            </div>
             {!customers.length ? (
               <div className="rounded-2xl border border-dashed border-white/10 bg-slate-900/40 p-8 text-center text-sm text-slate-500">
                 Nenhum cliente encontrado.
               </div>
             ) : (
-              <div className="max-h-[640px] space-y-2 overflow-y-auto pr-1">
+              <div className="max-h-[35rem] space-y-1 overflow-y-auto p-2">
                 {customers.map((customer) => {
                   const selected = selectedData?.customer.id === customer.id
                   return (
                     <button
                       key={customer.id}
                       type="button"
-                      onClick={() => loadCustomer(customer.id)}
-                      className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition ${
+                      aria-current={selected ? 'true' : undefined}
+                      onClick={() => {
+                        loadCustomer(customer.id)
+                        if (window.matchMedia('(max-width: 1023px)').matches) customerPanel.current?.focus()
+                      }}
+                      className={`flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 ${
                         selected
                           ? 'border-cyan-300/50 bg-cyan-300/[.07]'
-                          : 'border-white/10 bg-slate-900/75 hover:border-white/20'
+                          : 'border-transparent hover:border-slate-700 hover:bg-slate-800/70'
                       }`}
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-bold text-white">{customer.fullName}</p>
+                        <p className="break-words text-sm font-semibold text-white">{customer.fullName}</p>
                         <p className="mt-0.5 text-xs tabular-nums text-slate-400">
                           {customer.mobilePhone || customer.phone || 'Sem telefone'}
                         </p>
                       </div>
-                      <User className="h-4 w-4 shrink-0 text-slate-500" />
+                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                     </button>
                   )
                 })}
@@ -182,16 +210,18 @@ export default function TowerCustomersMeasurementsTab({ storeName, initialCustom
             )}
           </section>
 
-          <section className="rounded-3xl border border-white/10 bg-slate-900/75 p-5 sm:p-7">
+          <section ref={customerPanel} tabIndex={-1} aria-label="Medidas do cliente" aria-busy={loadingCustomer} className="min-w-0 scroll-mt-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 sm:p-6">
             {loadingCustomer && (
-              <div className="grid min-h-[300px] place-items-center text-slate-400">
-                <Loader2 className="h-6 w-6 animate-spin" />
+              <div role="status" className="flex min-h-64 items-center justify-center gap-2 text-slate-300">
+                <Loader2 className="h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />
+                Carregando medidas…
               </div>
             )}
 
             {!loadingCustomer && !selectedData && (
-              <div className="grid min-h-[300px] place-items-center text-center text-sm text-slate-500">
-                Selecione um cliente para visualizar o historico de medidas e compartilhar relatorios publicados.
+              <div className="grid min-h-64 content-center justify-items-center gap-3 text-center text-sm text-slate-400">
+                <Ruler className="h-6 w-6 text-cyan-200" aria-hidden="true" />
+                Selecione um cliente para consultar o histórico de medidas.
               </div>
             )}
 

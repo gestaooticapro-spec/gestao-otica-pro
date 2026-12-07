@@ -134,8 +134,7 @@ BEGIN
     END IF;
 
     IF pre_row.status = 'queued'
-       AND p_expected_updated_at IS NOT NULL
-       AND ABS(EXTRACT(EPOCH FROM (pre_row.updated_at - p_expected_updated_at))) > 0.001 THEN
+       AND pre_row.updated_at IS DISTINCT FROM p_expected_updated_at THEN
         RETURN 'stale_version';
     END IF;
 

@@ -92,7 +92,7 @@ export default function LoginPage() {
 
       const { route, message } = loginRoute
 
-      if (routeResponse.ok && (route.startsWith('/dashboard') || route.startsWith('/admin'))) {
+      if (routeResponse.ok && (route.startsWith('/dashboard') || route.startsWith('/admin') || route === '/torre/painel')) {
         window.location.href = route;
       } else {
         await supabase.auth.signOut();

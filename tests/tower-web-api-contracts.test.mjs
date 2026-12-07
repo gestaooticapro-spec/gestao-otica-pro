@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { runInNewContext } from 'node:vm'
+import ts from 'typescript'
 import test from 'node:test'
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -126,7 +130,7 @@ test('sync do dispositivo aceita todo o atendimento offline e a configuracao ins
   assert.match(sync, /function isPermanentFailureCode/)
   assert.match(sync, /permanentFailure: isPermanentEventFailure\(error\.message\)/)
   assert.match(sync, /localEvaluationId: z\.string\(\)\.uuid\(\)\.nullable\(\)\.optional\(\)/)
-  assert.match(sync, /apply_tower_device_sync_event_v4/)
+  assert.match(sync, /apply_tower_device_sync_event_with_queue/)
   assert.match(sync, /remoteEvaluationId/)
   assert.match(configuration, /loadRecommendationCatalogMulti/)
   assert.match(configuration, /loadStoreCustomers/)
@@ -228,8 +232,364 @@ test('limpeza de relatorios usa cron autenticado e so neutraliza depois de remov
   assert.match(share, /status', \['published', 'expired'\]/)
   assert.match(share, /status', 'preparing'/)
   assert.match(share, /\.remove\(storagePaths\)/)
-  assert.match(share, /snapshot: \{ expired: true \}/)
-  assert.ok(share.indexOf('.remove(storagePaths)') < share.indexOf('snapshot: { expired: true }'))
+  assert.match(share, /const expiredSnapshot = \{ expired: true \}/)
+  assert.ok(share.indexOf('.remove(storagePaths)') < share.indexOf('snapshot: expiredSnapshot'))
   assert.match(vercel, /\/api\/internal\/tower-report-cleanup/)
   assert.match(vercel, /15 5 \* \* \*/)
+})
+
+test('rotas reais bloqueiam publicação legada e relatório obsoleto após troca de titular', async () => {
+  const require = createRequire(import.meta.url)
+  const device = {
+    id: '22222222-2222-4222-8222-222222222221',
+    tenantId: '11111111-1111-4111-8111-111111111111',
+    storeId: 7,
+  }
+  const sessionId = '33333333-3333-4333-8333-a33333333331'
+  const localCustomerId = '44444444-4444-4444-8444-a44444444441'
+  const reportId = '55555555-5555-4555-8555-555555555551'
+  const readyReport = {
+    id: reportId, status: 'preparing', tower_session_id: sessionId, customer_id: 10,
+    tenant_id: device.tenantId, store_id: device.storeId, source_device_id: device.id,
+    asset_manifest: [], created_at: '2026-12-05T12:00:00Z',
+  }
+  const legacyClaim = {
+    id: sessionId, status: 'downloaded', customer_id: 10,
+    tenant_id: device.tenantId, store_id: device.storeId, downloaded_by_device_id: device.id,
+    claimed_local_customer_id: null, claimed_updated_at: null,
+  }
+  const verifiedClaim = {
+    ...legacyClaim,
+    claimed_local_customer_id: localCustomerId,
+    claimed_updated_at: '2026-12-05T12:00:00.123456Z',
+  }
+  const bytes = Uint8Array.of(1, 2, 3)
+  const image = {
+    id: '66666666-6666-4666-8666-666666666661', kind: 'measurement_front', mimeType: 'image/jpeg',
+    contentHash: createHash('sha256').update(bytes).digest('hex'), byteSize: bytes.length,
+    capturedAt: '2026-12-05T12:00:00Z',
+  }
+  let asset = null
+  let claim = legacyClaim
+  let sessionCustomer = 10
+  let transferBeforeUpdate = false
+  const storedPaths = new Set()
+  const attempts = new Map()
+  let beforeRemoval
+  let changeAtConfirmation = false
+  let loseConfirmationResponse = false
+  let storageWrites = 0
+  let changeDuringUpload = false
+  let storageRemovals = 0
+  let report = null
+  let claimLookupFails = false
+  let publications = 0
+  let retentionReports
+  const admin = {
+    rpc: async (name, args) => {
+      if (name === 'list_abandoned_tower_report_uploads') {
+        return { data: [...storedPaths]
+          .filter(path => path !== asset?.storage_path && ![...attempts.values()].includes(path))
+          .map(storage_path => ({ storage_path })) }
+      }
+      if (name !== 'confirm_tower_report_upload') return { data: 'acked' }
+      if (changeAtConfirmation) sessionCustomer = 20
+      const path = attempts.get(args.p_attempt_id)
+      attempts.delete(args.p_attempt_id)
+      if (sessionCustomer !== report.customer_id) return { data: 'stale' }
+      if (asset.status === 'uploaded') return { data: 'superseded' }
+      assert.ok(storedPaths.has(path))
+      asset = { ...asset, status: 'uploaded', storage_path: path }
+      if (loseConfirmationResponse) return { error: new Error('response lost after commit') }
+      return { data: 'confirmed' }
+    },
+    storage: { from: () => ({
+      upload: async (path, _bytes, { upsert }) => {
+        assert.equal(upsert, false)
+        assert.equal(storedPaths.has(path), false)
+        storedPaths.add(path)
+        storageWrites += 1
+        if (changeDuringUpload) sessionCustomer = 20
+        return {}
+      },
+      remove: async paths => {
+        try { await beforeRemoval?.() } catch (error) { return { error } }
+        paths.forEach(path => storedPaths.delete(path))
+        storageRemovals += 1
+        return {}
+      },
+      createSignedUrl: async path => ({ data: storedPaths.has(path) ? { signedUrl: 'http://storage.example.test/fixture' } : null }),
+    }) },
+    from(table) {
+      if (retentionReports && table === 'tower_customer_report_shares') {
+        const buildQuery = () => {
+          const filters = []
+          let update
+          let limit = Infinity
+          let orderKey
+          const query = {
+            select() { return query },
+            eq(key, value) { filters.push(row => row[key] === value); return query },
+            in(key, values) { filters.push(row => values.includes(row[key])); return query },
+            neq(key, value) { filters.push(row => JSON.stringify(row[key]) !== value); return query },
+            lte(key, value) { filters.push(row => row[key] !== null && row[key] <= value); return query },
+            order(key) { orderKey ??= key; return query },
+            limit(value) { limit = value; return query },
+            update(value) { update = value; return query },
+            maybeSingle() {
+              const row = retentionReports.find(row => filters.every(matches => matches(row)))
+              if (row && update) Object.assign(row, update)
+              return { data: row ?? null }
+            },
+            then(resolve) {
+              const rows = retentionReports.filter(row => filters.every(matches => matches(row)))
+              if (orderKey) rows.sort((left, right) => left[orderKey].localeCompare(right[orderKey]))
+              return Promise.resolve({ data: rows.slice(0, limit) }).then(resolve)
+            },
+          }
+          return query
+        }
+        return {
+          select: () => buildQuery().select(),
+          update: value => buildQuery().update(value),
+        }
+      }
+      const filters = []
+      let update
+      const query = {
+        select() { return query },
+        order() { return query },
+        upsert([value]) { asset = { ...value, id: image.id }; return {} },
+        eq(key, value) { filters.push([key, value]); return query },
+        in(key, values) {
+          if (table === 'tower_pre_attendances') assert.ok(values.includes(sessionId) && key === 'id')
+          return query
+        },
+        lte() { return query },
+        neq() { return query },
+        limit() { return query },
+        delete() {
+          assert.equal(table, 'tower_customer_report_assets')
+          return { eq(key, value) { if (asset?.[key] === value) asset = null; return {} } }
+        },
+        not(key, operator, value) { assert.deepEqual([key, operator, value], ['claimed_updated_at', 'is', null]); return query },
+        maybeSingle() {
+          if (table === 'tower_pre_attendances' && claimLookupFails) return { data: null, error: new Error('Unavailable') }
+          const rows = {
+            tower_sessions: { id: sessionId, status: 'active', customer_id: sessionCustomer, tenant_id: device.tenantId, store_id: device.storeId },
+            tower_pre_attendances: claim,
+            tower_customer_report_shares: report,
+            tower_customer_report_assets: asset,
+          }
+          const row = rows[table]
+          if (!row || !filters.every(([key, value]) => row[key] === value)) return { data: null }
+          if (update) {
+            if (transferBeforeUpdate) sessionCustomer = 20
+            if (update.status === 'published' && report.customer_id !== sessionCustomer) {
+              return { error: { message: 'TOWER_REPORT_STALE_CUSTOMER' } }
+            }
+            report = { ...report, ...update }
+            if (update.status === 'published') publications += 1
+          }
+          return { data: row }
+        },
+        insert(value) {
+          if (table === 'tower_report_upload_attempts') attempts.set(value.id, value.storage_path)
+          else report = { ...value, created_at: readyReport.created_at }
+          return {}
+        },
+        update(value) { update = value; return query },
+        then(resolve) {
+          if (table === 'tower_pre_attendances') {
+            const present = claim?.claimed_updated_at && filters.every(([key, value]) => claim[key] === value)
+            return Promise.resolve({ data: present ? [claim] : [] }).then(resolve)
+          }
+          if (table === 'tower_customer_report_shares') return Promise.resolve({ data: [] }).then(resolve)
+          assert.equal(table, 'tower_customer_report_assets')
+          const matchingAsset = asset && filters.every(([key, value]) => asset[key] === value)
+          if (matchingAsset && update) asset = { ...asset, ...update }
+          return Promise.resolve({ data: matchingAsset ? [asset] : [] }).then(resolve)
+        },
+      }
+      return query
+    }
+  }
+  const load = async (file, extra = {}) => {
+    const source = await read(file)
+    const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } })
+    const exports = {}
+    const dependencies = {
+      'server-only': {},
+      'next/server': { NextResponse: Response },
+      '@/lib/supabase/admin': { createAdminClient: () => admin },
+      '@/lib/server/tower-device-auth': { authenticateTowerDevice: async () => ({ status: 'authenticated', device }) },
+      ...extra,
+    }
+    runInNewContext(outputText, {
+      exports, Buffer, URL,
+      process: { env: { TOWER_CUSTOMER_REPORT_SECRET: 'fixture-only-secret-'.repeat(3) } },
+      require: id => dependencies[id] ?? require(id),
+    }, { filename: file })
+    return exports
+  }
+
+  const share = await load('src/lib/server/tower-customer-report-share.ts')
+  const dependencies = { '@/lib/server/tower-customer-report-share': share }
+  const prepare = (await load('src/app/api/tower/device/customer-reports/route.ts', dependencies)).POST
+  const finalize = (await load('src/app/api/tower/device/customer-reports/[reportId]/finalize/route.ts', dependencies)).POST
+  const upload = (await load('src/app/api/tower/device/customer-reports/[reportId]/assets/[assetId]/route.ts', dependencies)).PUT
+  const request = {
+    json: async () => ({
+      reportId, sessionId, audience: 'customer', sourceReportId: reportId, sourceReportVersion: 1,
+      selectedSections: ['customer'], snapshot: { session: { id: sessionId }, customer: { id: 10 } }, assets: [image],
+    }),
+    nextUrl: new URL('http://report.example.test'),
+    arrayBuffer: async () => bytes.buffer,
+    headers: new Headers({ 'content-type': image.mimeType }),
+  }
+  const context = { params: Promise.resolve({ reportId, assetId: image.id }) }
+
+  const contract = await load('src/lib/tower/pre-attendance-contract.ts')
+  const ack = (await load('src/app/api/tower/device/queued-attendances/ack/route.ts', {
+    '@/lib/tower/pre-attendance-contract': contract,
+  })).POST
+  const ackRequest = { json: async () => ({ items: [{ sessionId, localCustomerId, expectedUpdatedAt: verifiedClaim.claimed_updated_at }] }) }
+  const legacyAck = await (await ack(ackRequest)).json()
+  assert.deepEqual(legacyAck.results, [{ sessionId, status: 'acked' }])
+  claim = verifiedClaim
+  const verifiedAck = await (await ack(ackRequest)).json()
+  assert.deepEqual(verifiedAck.results, [{ sessionId, status: 'acked', claimVerified: true }])
+  const upperCaseAck = await (await ack({ json: async () => ({ items: [{
+    sessionId: sessionId.toUpperCase(), localCustomerId: localCustomerId.toUpperCase(),
+    expectedUpdatedAt: verifiedClaim.claimed_updated_at,
+  }] }) })).json()
+  assert.deepEqual(upperCaseAck.results, [{ sessionId: sessionId.toUpperCase(), status: 'acked', claimVerified: true }])
+  claim = legacyClaim
+
+  assert.equal((await prepare(request)).status, 409)
+  assert.equal(report, null)
+  report = { ...readyReport }
+  assert.equal((await upload(request, context)).status, 409)
+  assert.equal((await finalize(request, context)).status, 409)
+  assert.equal(report.status, 'preparing')
+  assert.equal(publications, 0)
+  claimLookupFails = true
+  assert.equal((await finalize(request, context)).status, 503)
+  claimLookupFails = false
+  claim = { ...verifiedClaim, downloaded_by_device_id: localCustomerId }
+  assert.equal((await finalize(request, context)).status, 409)
+
+  for (const validClaim of [verifiedClaim, null]) {
+    report = null
+    asset = null
+    claim = validClaim
+    assert.equal((await prepare(request)).status, 201)
+    sessionCustomer = 20
+    assert.equal((await upload(request, context)).status, 409)
+    assert.equal((await finalize(request, context)).status, 409)
+    assert.equal(storageWrites, 0)
+    assert.equal(report.status, 'preparing')
+    sessionCustomer = 10
+  }
+
+  let pauseRemoval
+  const removalPaused = new Promise(resolve => { pauseRemoval = resolve })
+  let resumeRemoval
+  const removalCanContinue = new Promise(resolve => { resumeRemoval = resolve })
+  beforeRemoval = async () => { pauseRemoval(); await removalCanContinue }
+  changeDuringUpload = true
+  const firstUpload = upload(request, context)
+  await removalPaused
+  assert.equal(asset.status, 'expected')
+  sessionCustomer = 10
+  changeDuringUpload = false
+  const secondUpload = await upload(request, context)
+  resumeRemoval()
+  assert.equal(secondUpload.status, 200)
+  assert.equal((await firstUpload).status, 409)
+  assert.equal(storageRemovals, 1)
+  assert.equal(storedPaths.size, 1)
+  assert.ok(storedPaths.has(asset.storage_path))
+  beforeRemoval = undefined
+  transferBeforeUpdate = true
+  assert.equal((await finalize(request, context)).status, 409)
+  assert.equal(report.status, 'preparing')
+  assert.equal(publications, 0)
+  transferBeforeUpdate = false
+  sessionCustomer = 10
+
+  for (const validClaim of [verifiedClaim, null]) {
+    report = null
+    claim = validClaim
+    assert.equal((await prepare(request)).status, 201)
+    assert.equal((await upload(request, context)).status, 200)
+    const response = await finalize(request, context)
+    assert.equal(response.status, 200)
+    const { data } = await response.json()
+    assert.match(data.url, /^http:\/\/report\.example\.test\/relatorio\//)
+    assert.equal(report.status, 'published')
+    const token = new URL(data.url).pathname.split('/').at(-1)
+    assert.ok(await share.loadPublicTowerCustomerReport(token))
+    sessionCustomer = 20
+    assert.equal(await share.loadPublicTowerCustomerReport(token), null)
+    sessionCustomer = 10
+  }
+  assert.equal(publications, 2)
+  report = null
+  claim = null
+  assert.equal((await prepare(request)).status, 201)
+  storedPaths.clear()
+  changeAtConfirmation = true
+  beforeRemoval = async () => { throw new Error('Storage unavailable') }
+  assert.equal((await upload(request, context)).status, 409)
+  assert.equal(asset.status, 'expected')
+  assert.equal(storedPaths.size, 1)
+  assert.equal((await share.cleanupExpiredTowerCustomerReports()).failed, 1)
+  assert.equal(storedPaths.size, 1)
+  beforeRemoval = undefined
+  assert.equal((await share.cleanupExpiredTowerCustomerReports()).removedAssets, 1)
+  assert.equal(storedPaths.size, 0)
+  changeAtConfirmation = false
+  sessionCustomer = 10
+
+  loseConfirmationResponse = true
+  assert.equal((await upload(request, context)).status, 503)
+  assert.ok(storedPaths.has(asset.storage_path))
+  loseConfirmationResponse = false
+  assert.equal((await upload(request, context)).status, 200)
+
+  // O ACK identifica a origem da fila. O titular válido é o da sessão atual.
+  claim = verifiedClaim
+  sessionCustomer = 20
+  report = null
+  asset = null
+  const transferredRequest = {
+    ...request,
+    json: async () => ({
+      reportId, sessionId, audience: 'customer', sourceReportId: reportId, sourceReportVersion: 1,
+      selectedSections: ['customer'], snapshot: { session: { id: sessionId }, customer: { id: 20 } }, assets: [image],
+    }),
+  }
+  assert.equal((await prepare(transferredRequest)).status, 201)
+  assert.equal((await upload(transferredRequest, context)).status, 200)
+  assert.equal((await finalize(transferredRequest, context)).status, 200)
+  assert.equal(report.customer_id, 20)
+
+  const now = new Date('2026-12-15T12:00:00Z')
+  const alreadyCleaned = {
+    id: localCustomerId, status: 'expired', expires_at: '2026-12-02T12:00:00.000Z', snapshot: { expired: true },
+  }
+  const stale = {
+    ...report, status: 'preparing', expires_at: null, created_at: '2026-12-06T12:00:00.000Z',
+    snapshot: { customer: { id: 20 } },
+  }
+  retentionReports = [alreadyCleaned, stale]
+  const stalePath = asset.storage_path
+  assert.ok(storedPaths.has(stalePath))
+  const cleanup = await share.cleanupExpiredTowerCustomerReports({ now, maxReports: 1 })
+  assert.equal(cleanup.cleaned, 1)
+  assert.equal(JSON.stringify(stale.snapshot), '{"expired":true}')
+  assert.equal(stale.status, 'expired')
+  assert.equal(storedPaths.has(stalePath), false)
+  assert.equal((await share.cleanupExpiredTowerCustomerReports({ now, maxReports: 1 })).inspected, 0)
 })

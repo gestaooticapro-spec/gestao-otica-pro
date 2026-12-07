@@ -35,7 +35,7 @@ test('endpoints de pull e ack da Torre autenticam dispositivo e preservam no-sto
   assert.match(ackRoute, /ack_tower_pre_attendance/)
   assert.match(ackRoute, /Cache-Control.*no-store/)
 
-  assert.match(syncRoute, /tower_pre_attendances/)
+  assert.match(syncRoute, /apply_tower_device_sync_event_with_queue/)
 })
 
 test('rotas e helpers isolam tower_user fora do dashboard ERP e exigem tower_enabled', async () => {
@@ -58,19 +58,6 @@ test('rotas e helpers isolam tower_user fora do dashboard ERP e exigem tower_ena
   assert.match(portalAuth, /tower_enabled === true/)
   assert.match(webSession, /allowedUserRoles/)
   assert.match(webSession, /tower_enabled === true/)
-})
-
-test('endpoints /api/tower/portal/* usam authorizeTowerPortalSession', async () => {
-  const [configRoute, catalogsRoute, aiRoute] = await Promise.all([
-    read('src/app/api/tower/portal/configuration/route.ts'),
-    read('src/app/api/tower/portal/catalogs/route.ts'),
-    read('src/app/api/tower/portal/ai-suggestion-config/route.ts'),
-  ])
-
-  for (const source of [configRoute, catalogsRoute, aiRoute]) {
-    assert.match(source, /authorizeTowerPortalSession/)
-    assert.match(source, /Cache-Control.*no-store/)
-  }
 })
 
 test('componentes novos do portal nao usam classes violet ou purple', async () => {

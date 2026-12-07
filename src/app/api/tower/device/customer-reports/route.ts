@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { authenticateTowerDevice } from '@/lib/server/tower-device-auth'
+import { TOWER_REPORT_STALE_CUSTOMER, TOWER_REPORT_STALE_MESSAGE, validateTowerReportClaim } from '@/lib/server/tower-customer-report-share'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -44,13 +45,16 @@ export async function POST(request: NextRequest) {
   const snapshotJson = JSON.stringify({ sourceReportId: parsed.data.sourceReportId, sourceReportVersion: parsed.data.sourceReportVersion, selectedSections: parsed.data.selectedSections, snapshot: parsed.data.snapshot, assets: assetManifest })
   if (Buffer.byteLength(snapshotJson, 'utf8') > 512 * 1024) return NextResponse.json({ success: false, message: 'O relatorio excede o limite permitido.' }, { status: 413 })
   const snapshotHash = createHash('sha256').update(snapshotJson, 'utf8').digest('hex')
-  const admin = createAdminClient()
+  const admin = createAdminClient({ noStore: true })
   const device = authentication.device
   const { data: session, error: sessionError } = await (admin.from('tower_sessions') as any)
     .select('id,customer_id,status').eq('id', parsed.data.sessionId).eq('tenant_id', device.tenantId).eq('store_id', device.storeId).maybeSingle()
   if (sessionError) return NextResponse.json({ success: false, message: 'Nao foi possivel validar a sessao.' }, { status: 500 })
   if (!session || ['discarded', 'expired'].includes(session.status)) return NextResponse.json({ success: false, message: 'Sessao indisponivel para publicacao.' }, { status: 409 })
   if (!session.customer_id) return NextResponse.json({ success: false, message: 'Vincule o cliente antes de publicar seu relatorio.' }, { status: 409 })
+  const claim = await validateTowerReportClaim(admin, device, session.id, session.customer_id)
+  if (claim === 'unavailable') return NextResponse.json({ success: false, message: 'Nao foi possivel verificar o vinculo do atendimento.' }, { status: 503 })
+  if (claim === 'unverified') return NextResponse.json({ success: false, message: 'O vinculo deste atendimento precisa ser verificado antes da publicacao.' }, { status: 409 })
   const snapshotSession = parsed.data.snapshot.session
   const snapshotCustomer = parsed.data.snapshot.customer
   if (!snapshotSession || typeof snapshotSession !== 'object'
@@ -68,13 +72,16 @@ export async function POST(request: NextRequest) {
   }
 
   const reports = admin.from('tower_customer_report_shares') as any
-  const { data: existing, error: existingError } = await reports.select('id,tower_session_id,audience,snapshot_hash,status').eq('id', parsed.data.reportId).maybeSingle()
+  const { data: existing, error: existingError } = await reports.select('id,tower_session_id,customer_id,audience,snapshot_hash,status').eq('id', parsed.data.reportId).maybeSingle()
   if (existingError) return NextResponse.json({ success: false, message: 'Nao foi possivel preparar o relatorio.' }, { status: 500 })
-  if (existing && (existing.tower_session_id !== session.id || existing.audience !== parsed.data.audience || existing.snapshot_hash !== snapshotHash)) return NextResponse.json({ success: false, message: 'Este identificador ja foi usado por outro relatorio.' }, { status: 409 })
+  if (existing && (existing.tower_session_id !== session.id || existing.customer_id !== session.customer_id || existing.audience !== parsed.data.audience || existing.snapshot_hash !== snapshotHash)) return NextResponse.json({ success: false, message: 'Este identificador ja foi usado por outro relatorio.' }, { status: 409 })
   if (existing && existing.status !== 'preparing') return NextResponse.json({ success: false, message: 'Este relatorio ja foi finalizado.' }, { status: 409 })
 
   if (!existing) {
     const { error } = await reports.insert({ id: parsed.data.reportId, tenant_id: device.tenantId, store_id: device.storeId, tower_session_id: session.id, customer_id: session.customer_id, source_device_id: device.id, audience: parsed.data.audience, schema_version: 1, snapshot: JSON.parse(snapshotJson), snapshot_hash: snapshotHash, asset_manifest: assetManifest, status: 'preparing' })
+    if (error?.message === TOWER_REPORT_STALE_CUSTOMER) {
+      return NextResponse.json({ success: false, message: TOWER_REPORT_STALE_MESSAGE }, { status: 409 })
+    }
     if (error) return NextResponse.json({ success: false, message: 'Nao foi possivel preparar o relatorio.' }, { status: 500 })
   }
 

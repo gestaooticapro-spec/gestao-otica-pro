@@ -1,16 +1,9 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  Activity,
-  Clock3,
-  LogOut,
-  MonitorCog,
-  RefreshCw,
-  Send,
-  Settings2,
-  Users,
+  Activity, ArrowRight, Clock3, LogOut, MonitorCog, Plus, RefreshCw, Send, Users,
 } from 'lucide-react'
 import { logoutAndRedirect } from '@/lib/auth/logout'
 import type {
@@ -19,158 +12,199 @@ import type {
   TowerPortalSessionListItem,
   TowerPreAttendanceItem,
 } from '@/lib/actions/tower-portal.actions'
-import type { TowerRemoteConfig } from '@/lib/tower/remote-config'
 import TowerSessionsTab from '@/components/tower-portal/TowerSessionsTab'
 import TowerCustomersMeasurementsTab from '@/components/tower-portal/TowerCustomersMeasurementsTab'
 import TowerPreAttendanceTab from '@/components/tower-portal/TowerPreAttendanceTab'
-import TowerSettingsTab from '@/components/tower-portal/TowerSettingsTab'
 
-type TabId = 'sessions' | 'customers' | 'pre-attendance' | 'settings'
-
+type TabId = 'sessions' | 'customers' | 'pre-attendance'
 type Props = {
   headerStatus: TowerPortalHeaderStatus
   initialSessions: TowerPortalSessionListItem[]
   initialCustomers: TowerPortalCustomerSummary[]
   initialQueue: TowerPreAttendanceItem[]
-  initialConfig: TowerRemoteConfig | null
 }
 
-function formatDateTime(value: string | null) {
-  if (!value) return 'Nenhum envio sincronizado ainda'
+const views = {
+  sessions: {
+    label: 'Atendimentos',
+    description: 'Acompanhe as sessões da Torre e consulte grau, medidas e relatórios.',
+    icon: Activity,
+  },
+  customers: {
+    label: 'Clientes e medidas',
+    description: 'Encontre um cliente para consultar medidas, imprimir fichas e compartilhar relatórios.',
+    icon: Users,
+  },
+  'pre-attendance': {
+    label: 'Pré-atendimentos',
+    description: 'Prepare um atendimento no PC e acompanhe quando a Torre baixar o envio.',
+    icon: Send,
+  },
+} satisfies Record<TabId, { label: string; description: string; icon: typeof Activity }>
+
+const viewIds = Object.keys(views) as TabId[]
+const focusClass = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300'
+
+function formatDateTime(value: string) {
   const parsed = new Date(value)
   if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(parsed)
+  return new Intl.DateTimeFormat('pt-BR', {
+    dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo',
+  }).format(parsed)
 }
 
-export default function TowerPortalWorkspace({
-  headerStatus,
-  initialSessions,
-  initialCustomers,
-  initialQueue,
-  initialConfig,
-}: Props) {
+export default function TowerPortalWorkspace({ headerStatus, initialSessions, initialCustomers, initialQueue }: Props) {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<TabId>('sessions')
+  const [visited, setVisited] = useState<TabId[]>(['sessions'])
+  const [measurementCustomerId, setMeasurementCustomerId] = useState<number | null>(null)
   const [queuedCount, setQueuedCount] = useState(headerStatus.queuedCount)
   const [refreshing, startRefreshing] = useTransition()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const focusOnNavigation = useRef(false)
 
-  function handleRefresh() {
-    startRefreshing(() => {
-      router.refresh()
-    })
+  useEffect(() => {
+    setQueuedCount(headerStatus.queuedCount)
+  }, [headerStatus])
+
+  useEffect(() => {
+    if (focusOnNavigation.current) heading.current?.focus()
+    focusOnNavigation.current = false
+  }, [activeTab])
+
+  function openView(id: TabId) {
+    if (id === activeTab) return
+    focusOnNavigation.current = true
+    setVisited(current => current.includes(id) ? current : [...current, id])
+    setActiveTab(id)
   }
 
-  const tabs: Array<{ id: TabId; label: string; icon: typeof Activity; badge?: number }> = [
-    { id: 'sessions', label: 'Atendimentos da Torre', icon: Activity },
-    { id: 'customers', label: 'Clientes & Medidas', icon: Users },
-    { id: 'pre-attendance', label: 'Pre-Atendimento', icon: Send, badge: queuedCount },
-    { id: 'settings', label: 'Configuracoes da Torre', icon: Settings2 },
-  ]
-
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <header className="print:hidden border-b border-white/10 bg-slate-900/90">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl border border-cyan-300/25 bg-cyan-300/10 text-cyan-300">
-              <MonitorCog className="h-5 w-5" />
+    <div className="min-h-screen bg-slate-950 text-slate-100 [color-scheme:dark] print:min-h-0 print:bg-white print:[color-scheme:light]">
+      <a href="#portal-conteudo" className={`sr-only fixed left-4 top-4 z-50 rounded-lg bg-cyan-300 px-4 py-3 font-semibold text-slate-950 focus:not-sr-only print:hidden ${focusClass}`}>
+        Ir para o conteúdo
+      </a>
+      <div className="mx-auto min-h-screen max-w-[1680px] xl:grid xl:grid-cols-[15.5rem_minmax(0,1fr)] print:block print:min-h-0">
+        <aside className="border-b border-slate-800 bg-slate-900/70 xl:sticky xl:top-0 xl:flex xl:h-dvh xl:flex-col xl:self-start xl:border-b-0 xl:border-r print:hidden">
+          <div className="flex min-w-0 items-center gap-3 px-4 py-4 sm:px-6 xl:py-8">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-cyan-300 text-slate-950">
+              <MonitorCog className="h-5 w-5" aria-hidden="true" />
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base font-black tracking-tight text-white sm:text-lg">
-                  Portal da Torre — {headerStatus.storeName}
-                </h1>
-                <span className="rounded-full border border-white/10 bg-slate-950 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                  Loja #{headerStatus.storeId}
-                </span>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-white">Portal da Torre</p>
+              <p className="truncate text-xs text-slate-400">{headerStatus.storeName}</p>
+            </div>
+          </div>
+          <nav aria-label="Navegação do Portal da Torre" className="grid grid-cols-3 gap-1.5 px-3 pb-3 sm:px-5 xl:grid-cols-1 xl:gap-2">
+            {viewIds.map(id => {
+              const { icon: Icon, label } = views[id]
+              const active = id === activeTab
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => openView(id)}
+                  className={`relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-center text-[11px] font-semibold transition-colors sm:flex-row sm:gap-2 sm:text-sm xl:justify-start xl:px-3 ${focusClass} ${active
+                    ? 'border-cyan-300/30 bg-cyan-300/10 text-cyan-100'
+                    : 'border-transparent text-slate-400 hover:bg-white/5 hover:text-white'}`}
+                >
+                  {active && <span aria-hidden="true" className="absolute inset-y-3 left-0 w-0.5 rounded-r bg-cyan-300" />}
+                  <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                  <span>{label}</span>
+                  {id === 'pre-attendance' && queuedCount > 0 && (
+                    <span className="hidden rounded-md bg-cyan-300/10 px-1.5 text-xs tabular-nums text-cyan-100 xl:ml-auto xl:inline">
+                      {queuedCount}<span className="sr-only"> na fila</span>
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </nav>
+
+          {headerStatus.userName && (
+            <div className="mx-5 mb-6 mt-auto hidden items-center gap-3 border-t border-slate-800 pt-5 xl:flex">
+              <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-800 text-sm font-bold text-cyan-200">
+                {headerStatus.userName.trim().slice(0, 1).toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-slate-200">{headerStatus.userName}</p>
+                <p className="text-xs text-slate-400">Loja {headerStatus.storeId}</p>
               </div>
-              <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                <span className="inline-flex items-center gap-1">
-                  <Clock3 className="h-3.5 w-3.5 text-cyan-300" />
-                  Ultimo envio da Torre: <strong className="text-slate-200">{formatDateTime(headerStatus.lastDeviceSyncAt)}</strong>
-                </span>
-                {headerStatus.userName && (
-                  <span>· Operador: <strong className="text-slate-300">{headerStatus.userName}</strong></span>
-                )}
-              </p>
             </div>
-          </div>
+          )}
+        </aside>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleRefresh}
-              disabled={refreshing}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/60 px-3 text-xs font-bold text-slate-200 hover:bg-white/5 disabled:opacity-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-              Atualizar
-            </button>
-            <button
-              type="button"
-              onClick={() => void logoutAndRedirect('/login')}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/60 px-3 text-xs font-bold text-slate-300 hover:bg-white/5"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Sair
-            </button>
-          </div>
-        </div>
-
-        <nav
-          aria-label="Navegacao do Portal da Torre"
-          className="mx-auto flex max-w-7xl gap-1.5 overflow-x-auto px-4 pb-3 sm:px-6"
-        >
-          {tabs.map((tab) => {
-            const Icon = tab.icon
-            const active = activeTab === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-black transition ${
-                  active
-                    ? 'bg-cyan-300 text-slate-950'
-                    : 'border border-white/10 bg-slate-950/50 text-slate-300 hover:bg-white/5 hover:text-white'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span>{tab.label}</span>
-                {typeof tab.badge === 'number' && tab.badge > 0 && (
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-black tabular-nums ${
-                      active ? 'bg-slate-950 text-cyan-200' : 'bg-amber-300/20 text-amber-200'
-                    }`}
-                  >
-                    {tab.badge}
-                  </span>
-                )}
+        <div className="min-w-0">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-4 py-3 sm:px-7 lg:px-9 print:hidden">
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-800 bg-slate-900 text-cyan-200">
+                <Clock3 className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="leading-tight">
+                <p className="text-xs font-medium text-slate-400">Última sincronização da Torre</p>
+                <p className="mt-1 text-sm font-semibold tabular-nums text-slate-100">
+                  {headerStatus.lastDeviceSyncAt ? formatDateTime(headerStatus.lastDeviceSyncAt) : 'Nenhum envio recebido'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => startRefreshing(() => router.refresh())} disabled={refreshing} className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-800 px-3 text-sm font-semibold text-slate-200 hover:bg-slate-900 disabled:opacity-60 ${focusClass}`}>
+                <RefreshCw className={`h-4 w-4 ${refreshing ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
+                {refreshing ? 'Atualizando…' : 'Atualizar'}
               </button>
-            )
-          })}
-        </nav>
-      </header>
+              <button type="button" onClick={() => void logoutAndRedirect('/login')} className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-slate-300 hover:bg-slate-900 ${focusClass}`}>
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                Sair
+              </button>
+            </div>
+          </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 print:max-w-none print:p-0">
-        {activeTab === 'sessions' && <TowerSessionsTab initialSessions={initialSessions} />}
-        {activeTab === 'customers' && (
-          <TowerCustomersMeasurementsTab
-            storeName={headerStatus.storeName}
-            initialCustomers={initialCustomers}
-          />
-        )}
-        {activeTab === 'pre-attendance' && (
-          <TowerPreAttendanceTab
-            initialQueue={initialQueue}
-            initialCustomers={initialCustomers}
-            onQueueCountChange={setQueuedCount}
-          />
-        )}
-        {activeTab === 'settings' && (
-          <TowerSettingsTab storeId={headerStatus.storeId} initialConfig={initialConfig} />
-        )}
-      </main>
+          <main id="portal-conteudo" className="relative mx-auto min-w-0 max-w-[1350px] px-4 pb-10 pt-6 sm:px-7 sm:pt-8 lg:px-9 print:max-w-none print:p-0">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-8 print:hidden">
+              <div className="min-w-0">
+                <h1 ref={heading} tabIndex={-1} className="break-words text-3xl font-bold tracking-tight text-white focus:outline-none sm:text-[2.5rem] sm:leading-tight">
+                  {views[activeTab].label}
+                </h1>
+                <p className="mt-2 max-w-[60ch] text-sm leading-relaxed text-slate-400">{views[activeTab].description}</p>
+              </div>
+              {activeTab !== 'pre-attendance' && (
+                <button type="button" onClick={() => openView('pre-attendance')} className={`inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-300 px-4 text-sm font-bold text-slate-950 transition-colors hover:bg-cyan-200 ${focusClass}`}>
+                  <Plus className="h-[18px] w-[18px]" aria-hidden="true" />
+                  Novo pré-atendimento
+                  <ArrowRight className="ml-1 h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <div hidden={activeTab !== 'sessions'}>
+              <TowerSessionsTab
+                initialSessions={initialSessions}
+                queuedCount={queuedCount}
+                onOpenQueue={() => openView('pre-attendance')}
+                onOpenMeasurements={customerId => {
+                  setMeasurementCustomerId(customerId)
+                  openView('customers')
+                }}
+              />
+            </div>
+            {visited.includes('customers') && (
+              <div hidden={activeTab !== 'customers'}>
+                <TowerCustomersMeasurementsTab
+                  storeName={headerStatus.storeName}
+                  initialCustomers={initialCustomers}
+                  initialCustomerId={measurementCustomerId}
+                />
+              </div>
+            )}
+            {visited.includes('pre-attendance') && (
+              <div hidden={activeTab !== 'pre-attendance'}>
+                <TowerPreAttendanceTab initialQueue={initialQueue} initialCustomers={initialCustomers} onQueueCountChange={setQueuedCount} />
+              </div>
+            )}
+          </main>
+        </div>
+      </div>
     </div>
   )
 }

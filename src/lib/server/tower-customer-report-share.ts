@@ -2,7 +2,14 @@ import 'server-only'
 
 import { createHash, createHmac } from 'crypto'
 import { createAdminClient } from '@/lib/supabase/admin'
+import type { Database } from '@/lib/database.types'
+import type { AuthenticatedTowerDevice } from '@/lib/server/tower-device-auth'
 
+type TowerReportDeviceScope = Pick<AuthenticatedTowerDevice, 'id' | 'tenantId' | 'storeId'>
+type TowerReportBinding = 'eligible' | 'unverified' | 'unavailable'
+
+export const TOWER_REPORT_STALE_CUSTOMER = 'TOWER_REPORT_STALE_CUSTOMER'
+export const TOWER_REPORT_STALE_MESSAGE = 'O titular ou o vinculo deste atendimento mudou. Gere um novo relatorio.'
 export const TOWER_CUSTOMER_REPORT_BUCKET = 'tower-customer-reports'
 export const TOWER_CUSTOMER_REPORT_TTL_SECONDS = 7 * 24 * 60 * 60
 export const TOWER_CUSTOMER_REPORT_SIGNED_ASSET_SECONDS = 5 * 60
@@ -32,7 +39,7 @@ export async function loadPublicTowerCustomerReport(token: string) {
   const tokenHash = hashTowerCustomerReportToken(token)
   const reports = admin.from('tower_customer_report_shares') as any
   const { data: report, error } = await reports
-    .select('id,audience,snapshot,expires_at,status')
+    .select('id,audience,snapshot,expires_at,status,tower_session_id,customer_id,tenant_id,store_id,source_device_id')
     .eq('public_token_hash', tokenHash)
     .eq('status', 'published')
     .maybeSingle()
@@ -42,6 +49,11 @@ export async function loadPublicTowerCustomerReport(token: string) {
     await reports.update({ status: 'expired' }).eq('id', report.id).eq('status', 'published')
     return null
   }
+
+  const binding = await validateTowerReportBinding(admin, {
+    id: report.source_device_id, tenantId: report.tenant_id, storeId: report.store_id,
+  }, report.tower_session_id, report.customer_id)
+  if (binding !== 'eligible') return null
 
   const { data: assets, error: assetError } = await (admin.from('tower_customer_report_assets') as any)
     .select('id,kind,mime_type,storage_path,captured_at')
@@ -63,6 +75,8 @@ export async function loadPublicTowerCustomerReport(token: string) {
     } : null
   }))
 
+  if (publicAssets.some(asset => !asset)) return null
+
   return {
     audience: report.audience as 'customer' | 'retailer_export',
     snapshot: report.snapshot as Record<string, unknown>,
@@ -77,19 +91,41 @@ export async function cleanupExpiredTowerCustomerReports(options?: { now?: Date;
   const stalePreparingAt = new Date(now.getTime() - TOWER_CUSTOMER_REPORT_TTL_SECONDS * 1000).toISOString()
   const admin = createAdminClient({ noStore: true })
   const reports = admin.from('tower_customer_report_shares') as any
+  const expiredSnapshot = { expired: true }
+  const expiredSnapshotFilter = JSON.stringify(expiredSnapshot)
   const [expiredResult, staleResult] = await Promise.all([
-    reports.select('id,status').in('status', ['published', 'expired']).lte('expires_at', now.toISOString()).limit(maxReports),
-    reports.select('id,status').eq('status', 'preparing').lte('created_at', stalePreparingAt).limit(maxReports),
+    reports.select('id,status,expires_at').in('status', ['published', 'expired'])
+      .lte('expires_at', now.toISOString()).neq('snapshot', expiredSnapshotFilter)
+      .order('expires_at').order('id').limit(maxReports),
+    reports.select('id,status,created_at').eq('status', 'preparing')
+      .lte('created_at', stalePreparingAt).order('created_at').order('id').limit(maxReports),
   ])
   if (expiredResult.error || staleResult.error) throw new Error('Nao foi possivel listar relatorios expirados.')
 
-  const candidates = [...new Map<string, { id: string; status: string }>([
-    ...(expiredResult.data ?? []).map((item: { id: string; status: string }) => [item.id, item] as const),
-    ...(staleResult.data ?? []).map((item: { id: string; status: string }) => [item.id, item] as const),
-  ]).values()].slice(0, maxReports)
+  const candidates = [
+    ...(expiredResult.data ?? []).map((item: { id: string; status: string; expires_at: string }) => ({
+      id: item.id, status: item.status, eligibleAt: Date.parse(item.expires_at),
+    })),
+    ...(staleResult.data ?? []).map((item: { id: string; status: string; created_at: string }) => ({
+      id: item.id, status: item.status, eligibleAt: Date.parse(item.created_at) + TOWER_CUSTOMER_REPORT_TTL_SECONDS * 1000,
+    })),
+  ].sort((left, right) => left.eligibleAt - right.eligibleAt || left.id.localeCompare(right.id))
+    .slice(0, maxReports)
   let cleaned = 0
   let failed = 0
   let removedAssets = 0
+
+  const { data: abandoned, error: abandonedError } = await (admin as any).rpc(
+    'list_abandoned_tower_report_uploads', { p_limit: maxReports },
+  )
+  if (abandonedError) {
+    failed += 1
+  } else if (abandoned?.length) {
+    const { error } = await admin.storage.from(TOWER_CUSTOMER_REPORT_BUCKET)
+      .remove(abandoned.map((object: { storage_path: string }) => object.storage_path))
+    if (error) failed += 1
+    else removedAssets += abandoned.length
+  }
 
   for (const candidate of candidates) {
     const claimQuery = candidate.status === 'preparing'
@@ -97,6 +133,7 @@ export async function cleanupExpiredTowerCustomerReports(options?: { now?: Date;
         .eq('id', candidate.id).eq('status', 'preparing').lte('created_at', stalePreparingAt)
       : reports.update({ status: 'expired' })
         .eq('id', candidate.id).in('status', ['published', 'expired']).lte('expires_at', now.toISOString())
+        .neq('snapshot', expiredSnapshotFilter)
     const { data: claimed, error: claimError } = await claimQuery.select('id').maybeSingle()
     if (claimError) {
       failed += 1
@@ -127,20 +164,62 @@ export async function cleanupExpiredTowerCustomerReports(options?: { now?: Date;
       failed += 1
       continue
     }
-    const { error: redactError } = await reports.update({
+    const { data: redacted, error: redactError } = await reports.update({
       status: 'expired',
       customer_id: null,
       public_token_hash: null,
-      snapshot: { expired: true },
+      snapshot: expiredSnapshot,
       asset_manifest: [],
-    }).eq('id', reportId).eq('status', 'expired')
+    }).eq('id', reportId).eq('status', 'expired').neq('snapshot', expiredSnapshotFilter)
+      .select('id').maybeSingle()
     if (redactError) {
       failed += 1
       continue
     }
     removedAssets += storagePaths.length
-    cleaned += 1
+    if (redacted) cleaned += 1
   }
 
   return { inspected: candidates.length, cleaned, failed, removedAssets }
+}
+
+export async function validateTowerReportClaim(
+  admin: ReturnType<typeof createAdminClient>,
+  device: TowerReportDeviceScope,
+  sessionId: string,
+  customerId: number | null,
+): Promise<TowerReportBinding> {
+  if (customerId === null) return 'unverified'
+  const { data, error } = await admin.from('tower_pre_attendances')
+    .select('status,customer_id,downloaded_by_device_id,claimed_updated_at,claimed_local_customer_id')
+    .eq('id', sessionId).eq('tenant_id', device.tenantId).eq('store_id', device.storeId)
+    .maybeSingle()
+
+  if (error) return 'unavailable'
+  const claim = data as Pick<Database['public']['Tables']['tower_pre_attendances']['Row'],
+    'status' | 'customer_id' | 'downloaded_by_device_id' | 'claimed_updated_at' | 'claimed_local_customer_id'> | null
+  if (!claim) return 'eligible'
+  if (claim.status !== 'downloaded' || claim.downloaded_by_device_id !== device.id
+      || !claim.claimed_updated_at || !claim.claimed_local_customer_id) {
+    return 'unverified'
+  }
+  return 'eligible'
+}
+
+export async function validateTowerReportBinding(
+  admin: ReturnType<typeof createAdminClient>,
+  device: TowerReportDeviceScope,
+  sessionId: string,
+  customerId: number | null,
+): Promise<TowerReportBinding> {
+  if (customerId === null) return 'unverified'
+  const { data, error } = await admin.from('tower_sessions')
+    .select('customer_id,status').eq('id', sessionId)
+    .eq('tenant_id', device.tenantId).eq('store_id', device.storeId).maybeSingle()
+  if (error) return 'unavailable'
+  const session = data as Pick<Database['public']['Tables']['tower_sessions']['Row'], 'customer_id' | 'status'> | null
+  if (!session || session.customer_id !== customerId || ['discarded', 'expired'].includes(session.status)) {
+    return 'unverified'
+  }
+  return validateTowerReportClaim(admin, device, sessionId, customerId)
 }

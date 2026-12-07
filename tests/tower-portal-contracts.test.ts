@@ -91,6 +91,11 @@ test('TowerAckRequestSchema exige UUIDs e pelo menos 1 item', () => {
   })
   assert.equal(valid.success, true)
 
+  const missingVersion = TowerAckRequestSchema.safeParse({
+    items: [{ sessionId: '11111111-1111-4111-8111-111111111111', localCustomerId: '22222222-2222-4222-8222-222222222222' }],
+  })
+  assert.equal(missingVersion.success, false)
+
   const empty = TowerAckRequestSchema.safeParse({ items: [] })
   assert.equal(empty.success, false)
 })

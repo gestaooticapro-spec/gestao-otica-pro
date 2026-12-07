@@ -109,12 +109,20 @@ function hasValidImageSignature(bytes: Uint8Array, mimeType: keyof typeof STORE_
 }
 
 export async function getStoreProfile(storeId: number): Promise<StoreRow | null> {
-    const storesTable = createAdminClient().from('stores') as unknown as StoreTableApi
+    if (!Number.isSafeInteger(storeId) || storeId <= 0) return null
 
     try {
-        const { data } = await storesTable
+        const { data: { user } } = await createClient().auth.getUser()
+        if (!user) return null
+
+        const profile = await getProfileByAdmin(user.id) as Pick<Database['public']['Tables']['profiles']['Row'], 'role' | 'tenant_id' | 'store_id'> | null
+        if (!profile?.tenant_id || !profile.role || ['tower_user', 'platform_admin'].includes(profile.role)) return null
+        if (profile.role !== 'admin' && profile.store_id !== storeId) return null
+
+        const { data } = await createAdminClient().from('stores')
             .select('*')
             .eq('id', storeId)
+            .eq('tenant_id', profile.tenant_id)
             .single()
 
         return data

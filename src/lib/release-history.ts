@@ -7,7 +7,9 @@ export type Release = {
 // A versão visível é a primeira de RELEASE_HISTORY no código publicado.
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
-export const PENDING_RELEASE_CHANGES: readonly string[] = []
+export const PENDING_RELEASE_CHANGES: readonly string[] = [
+  'O Portal da Torre permite consultar atendimentos, acessar as medidas do cliente e preparar no computador atendimentos para a Torre.',
+]
 
 const RELEASE_10209_CHANGES: readonly string[] = [
   'IMPLEMENTADO O CADASTRO DE CLIENTES PJ COM RAZAO SOCIAL, NOME FANTASIA E CNPJ, COM EMISSAO DE NFC-E PARA EMPRESAS.',

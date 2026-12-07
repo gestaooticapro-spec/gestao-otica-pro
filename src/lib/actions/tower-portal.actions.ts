@@ -227,7 +227,16 @@ export async function listTowerPortalSessions(filters?: {
   if (!auth.ok) return { success: false, message: auth.message }
 
   const admin = createAdminClient({ noStore: true })
-  let sessionQuery = (admin.from('tower_sessions') as any)
+  const rawQuery = filters?.query?.trim().slice(0, 160)
+  const sessionSource = rawQuery
+    ? (admin as any).rpc('search_tower_portal_sessions', {
+        p_store_id: auth.storeId,
+        p_tenant_id: auth.tenantId,
+        p_query: rawQuery,
+        p_digits: normalizePhoneDigits(rawQuery),
+      })
+    : admin.from('tower_sessions')
+  let sessionQuery = sessionSource
     .select(
       'id, customer_id, optical_evaluation_id, prescription_snapshot, status, current_experience, started_at, completed_at, updated_at',
     )
@@ -332,9 +341,6 @@ export async function listTowerPortalSessions(filters?: {
     publishedSessions.add(row.tower_session_id)
   }
 
-  const rawQuery = filters?.query?.trim().toLocaleLowerCase('pt-BR') || ''
-  const digitQuery = normalizePhoneDigits(rawQuery)
-
   const items: TowerPortalSessionListItem[] = sessions
     .map((session) => {
       const customer = session.customer_id ? customerMap.get(session.customer_id) : undefined
@@ -358,13 +364,6 @@ export async function listTowerPortalSessions(filters?: {
         measurementCount: measurementCounts.get(session.id) || 0,
         hasPublishedReport: publishedSessions.has(session.id),
       }
-    })
-    .filter((item) => {
-      if (!rawQuery) return true
-      const nameMatch = (item.customerName || '').toLocaleLowerCase('pt-BR').includes(rawQuery)
-      const phoneMatch = digitQuery.length >= 3 && (item.customerPhone || '').replace(/\D/g, '').includes(digitQuery)
-      const idMatch = item.id.toLowerCase().includes(rawQuery)
-      return nameMatch || phoneMatch || idMatch
     })
 
   return { success: true, message: 'OK', data: items }
@@ -770,49 +769,21 @@ export async function quickCreateTowerPortalCustomer(input: {
   }
 
   const admin = createAdminClient({ noStore: true })
-  const [phoneMatches, nameMatches] = await Promise.all([
-    (admin.from('customers') as any)
-      .select('id, full_name, fone_movel, search_mobile_digits')
-      .eq('store_id', auth.storeId)
-      .eq('tenant_id', auth.tenantId)
-      .or(`search_mobile_digits.eq.${phoneDigits},fone_movel.eq.${phoneDigits}`)
-      .limit(5),
-    (admin.from('customers') as any)
-      .select('id, full_name')
-      .eq('store_id', auth.storeId)
-      .eq('tenant_id', auth.tenantId)
-      .ilike('full_name', normalizedName)
-      .limit(10),
-  ])
-
-  if (phoneMatches.error || nameMatches.error) {
-    return { success: false, message: 'Nao foi possivel validar duplicidade de cliente.' }
-  }
-
-  const samePhone = ((phoneMatches.data || []) as Array<{ id: number; fone_movel?: string | null; search_mobile_digits?: string | null }>)
-    .find((row) => normalizePhoneDigits(row.search_mobile_digits || row.fone_movel || '') === phoneDigits)
-  if (samePhone) {
-    return { success: false, message: 'Ja existe um cliente cadastrado com este celular nesta loja.' }
-  }
-
-  const sameName = ((nameMatches.data || []) as Array<{ id: number; full_name: string }>)
-    .find((row) => normalizeCustomerName(row.full_name).toLowerCase() === normalizedName.toLowerCase())
-  if (sameName) {
-    return { success: false, message: 'Ja existe um cliente cadastrado com este nome exato nesta loja.' }
-  }
-
-  // A tabela legacy public.customers nao possui coluna updated_at.
-  const { data: created, error: insertError } = await (admin.from('customers') as any)
-    .insert({
-      tenant_id: auth.tenantId,
-      store_id: auth.storeId,
-      full_name: normalizedName,
-      fone_movel: phoneDigits,
-      created_at: new Date().toISOString(),
+  const { data: created, error: insertError } = await (admin as any)
+    .rpc('create_tower_portal_customer', {
+      p_store_id: auth.storeId,
+      p_tenant_id: auth.tenantId,
+      p_name: normalizedName,
+      p_phone: phoneDigits,
     })
-    .select('id, full_name, fone_movel, phone, created_at')
     .single()
 
+  if (insertError?.message.includes('TOWER_SYNC_CUSTOMER_PHONE_CONFLICT')) {
+    return { success: false, message: 'Ja existe um cliente cadastrado com este celular nesta loja.' }
+  }
+  if (insertError?.message.includes('TOWER_SYNC_CUSTOMER_NAME_CONFLICT')) {
+    return { success: false, message: 'Ja existe um cliente cadastrado com este nome exato nesta loja.' }
+  }
   if (insertError || !created) {
     return { success: false, message: 'Nao foi possivel cadastrar o cliente agora.' }
   }
@@ -865,6 +836,11 @@ export async function createTowerPreAttendance(input: {
 
   if (customerError || !customer) {
     return { success: false, message: 'Cliente nao encontrado nesta loja.' }
+  }
+
+  const customerPhone = normalizePhoneDigits(customer.fone_movel || '')
+  if (!customer.full_name?.trim() || customerPhone.length < 8 || customerPhone.length > 20) {
+    return { success: false, message: 'O cliente precisa ter nome e celular valido para enviar para a Torre.' }
   }
 
   const { data: inserted, error: insertError } = await (admin.from('tower_pre_attendances') as any)
