@@ -151,6 +151,8 @@ export type DailyClosingSalesSummary = {
     noneExplicitCount: number
     historicalAbsentCount: number
     topNames: IndicatedByRankingItem[]
+    coverage?: CoverageStatus
+    error?: string | null
   }
 }
 
@@ -210,7 +212,7 @@ export type DailyClosingReceiptsSummary = {
   pixPendingReconciliation: {
     count: number
     amountCents: number
-    charges: Array<{ id: number; vendaId: number | null; amountCents: number; paidAt: string | null }>
+    charges: Array<{ id: number; vendaId: number | null; amountCents: number; paidAt: string | null; dateUncertain?: boolean }>
     note: string | null
   }
   reversalsAndRefunds: MetricValue

@@ -439,10 +439,55 @@ test('Expressa recovery protocol: Direct, Pix, Carne, missing-row closure, respo
     const acl = (await db.query(`
       select
         has_function_privilege('anon', 'assert_express_store_user_access(uuid, bigint, uuid)', 'EXECUTE') as anon_acc,
-        has_function_privilege('authenticated', 'lock_express_sale_attempt(uuid, bigint, uuid, uuid)', 'EXECUTE') as auth_lock
+        has_function_privilege('authenticated', 'lock_express_sale_attempt(uuid, bigint, uuid, uuid)', 'EXECUTE') as auth_lock,
+        has_function_privilege('anon', 'lock_express_user_scope(uuid, bigint, uuid)', 'EXECUTE') as anon_scope,
+        has_function_privilege('authenticated', 'lock_express_user_scope(uuid, bigint, uuid)', 'EXECUTE') as auth_scope
     `)).rows[0]
     assert.equal(acl.anon_acc, false)
     assert.equal(acl.auth_lock, false)
+    assert.equal(acl.anon_scope, false)
+    assert.equal(acl.auth_scope, false)
+
+    // #7 (DB single-active-reservation lock): two different keys cannot stay reserved simultaneously for same (tenant, store, user)
+    const KEY_SCOPE_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa81'
+    const KEY_SCOPE_B = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa82'
+    const resScopeA = (await db.query(
+      `select reserve_express_sale_attempt($1, 1, $2, $3, 'direct', 2, $4::jsonb, 120) res`,
+      [TENANT_A, USER_1, KEY_SCOPE_A, JSON.stringify(bodyDirect)]
+    )).rows[0].res
+    assert.equal(resScopeA.outcome, 'reserved')
+
+    await assert.rejects(
+      db.query(
+        `select reserve_express_sale_attempt($1, 1, $2, $3, 'direct', 2, $4::jsonb, 120)`,
+        [TENANT_A, USER_1, KEY_SCOPE_B, JSON.stringify(bodyDirect)]
+      ),
+      /ACTIVE_ATTEMPT_EXISTS/
+    )
+
+    // Distinct account USER_2 in the same store can reserve independently without blocking USER_1
+    const KEY_SCOPE_USER2 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa83'
+    const resUser2 = (await db.query(
+      `select reserve_express_sale_attempt($1, 1, $2, $3, 'direct', 2, $4::jsonb, 120) res`,
+      [TENANT_A, USER_2, KEY_SCOPE_USER2, JSON.stringify(bodyDirect)]
+    )).rows[0].res
+    assert.equal(resUser2.outcome, 'reserved')
+
+    // Expired first reservation auto-expires on reserve_express_sale_attempt so second key can reserve cleanly
+    await db.query(
+      `update express_sale_attempts set expires_at = clock_timestamp() - interval '1 minute' where attempt_key = $1`,
+      [KEY_SCOPE_A]
+    )
+    const resScopeB = (await db.query(
+      `select reserve_express_sale_attempt($1, 1, $2, $3, 'direct', 2, $4::jsonb, 120) res`,
+      [TENANT_A, USER_1, KEY_SCOPE_B, JSON.stringify(bodyDirect)]
+    )).rows[0].res
+    assert.equal(resScopeB.outcome, 'reserved')
+    const expiredAStatus = (await db.query(`select status from express_sale_attempts where attempt_key = $1`, [KEY_SCOPE_A])).rows[0].status
+    assert.equal(expiredAStatus, 'expired')
+
+    await db.query(`select close_express_sale_attempt($1, 1, $2, $3, true, 'cleanup')`, [TENANT_A, USER_1, KEY_SCOPE_B])
+    await db.query(`select close_express_sale_attempt($1, 1, $2, $3, true, 'cleanup')`, [TENANT_A, USER_2, KEY_SCOPE_USER2])
   } finally {
     await db.close()
   }

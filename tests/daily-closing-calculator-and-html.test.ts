@@ -555,4 +555,73 @@ test('Hardening regressions for Achados #2, #3, #4 (v1 default), #11, and #12', 
   assert.equal(noonPixRes.summary.receiptsOfDay.directByMethod?.pixUnverifiedSettlement.coverage, 'partial')
   assert.equal(noonPixRes.summary.receiptsOfDay.installmentsByMethod?.pixUnverifiedSettlement.state, 'unavailable')
   assert.equal(noonPixRes.summary.receiptsOfDay.installmentsByMethod?.pixUnverifiedSettlement.coverage, 'partial')
+
+  // #2 (final audit): pending Pix settled in another civil day never leaks into creation day,
+  // and missing provider_settled_at flags dateUncertain + warning
+  const pendingNextDay = emptyPeriod('2026-12-06', '2026-12-06')
+  pendingNextDay.pixPendingCharges = [
+    {
+      id: 7001,
+      venda_id: 91,
+      amount: 150,
+      paid_at: '2026-12-07T02:50:00Z', // 2026-12-06 23:50 SP
+      provider_settled_at: '2026-12-07T14:00:00Z', // 2026-12-07 11:00 SP -> canonical civil day is 2026-12-07
+      created_at: '2026-12-07T02:49:00Z',
+      settlement_status: 'PENDING',
+      status: 'PAID',
+    },
+    {
+      id: 7002,
+      venda_id: 92,
+      amount: 80,
+      paid_at: '2026-12-06T16:00:00Z',
+      provider_settled_at: null,
+      created_at: '2026-12-06T15:59:00Z',
+      date_uncertain: true,
+      settlement_status: 'PENDING',
+      status: 'PAID',
+    },
+  ]
+  const pendingDec06 = calculateDailyClosing({
+    ...baseInput,
+    closingDate: '2026-12-06',
+    coverageMarkers: baseMarkers.map((m) => ({ ...m, coverage_started_at: '2026-12-01T00:00:00Z' })),
+    day: pendingNextDay,
+  })
+  assert.equal(pendingDec06.summary.receiptsOfDay.pixPendingReconciliation.count, 1)
+  assert.equal(pendingDec06.summary.receiptsOfDay.pixPendingReconciliation.amountCents, 8000)
+  assert.equal(pendingDec06.summary.receiptsOfDay.pixPendingReconciliation.charges[0].id, 7002)
+  assert.equal(pendingDec06.summary.receiptsOfDay.pixPendingReconciliation.charges[0].dateUncertain, true)
+  assert.ok(pendingDec06.summary.warnings.some((w) => w.includes('sem timestamp de liquidação no provedor')))
+
+  const pendingDec07 = calculateDailyClosing({
+    ...baseInput,
+    closingDate: '2026-12-07',
+    day: {
+      ...pendingNextDay,
+      startDate: '2026-12-07',
+      endDate: '2026-12-07',
+    },
+  })
+  assert.equal(pendingDec07.summary.receiptsOfDay.pixPendingReconciliation.count, 1)
+  assert.equal(pendingDec07.summary.receiptsOfDay.pixPendingReconciliation.amountCents, 15000)
+  assert.equal(pendingDec07.summary.receiptsOfDay.pixPendingReconciliation.charges[0].id, 7001)
+  assert.equal(pendingDec07.summary.receiptsOfDay.pixPendingReconciliation.charges[0].dateUncertain, false)
+
+  // #11 (final audit): indications & salesDetails queryErrors degrade overallCoverageStatus and populate warnings
+  const degradedDetailsDay = emptyPeriod(closingDate, closingDate)
+  degradedDetailsDay.queryErrors.indications = 'timeout vendas'
+  degradedDetailsDay.queryErrors.salesDetails = 'timeout customers'
+  const degradedDetailsRes = calculateDailyClosing({
+    ...baseInput,
+    day: degradedDetailsDay,
+  })
+  assert.notEqual(degradedDetailsRes.summary.overallCoverageStatus, 'complete')
+  assert.equal(degradedDetailsRes.summary.overallCoverageStatus, 'partial')
+  assert.equal(degradedDetailsRes.summary.salesOfDay.indicatedBy.coverage, 'unavailable')
+  assert.equal(degradedDetailsRes.summary.salesOfDay.indicatedBy.error, 'timeout vendas')
+  assert.ok(degradedDetailsRes.summary.coverage.some((c) => c.metricKey === 'indications' && c.status === 'unavailable'))
+  assert.ok(degradedDetailsRes.summary.coverage.some((c) => c.metricKey === 'sales_details' && c.status === 'unavailable'))
+  assert.ok(degradedDetailsRes.summary.warnings.some((w) => w.includes('indications')))
+  assert.ok(degradedDetailsRes.summary.warnings.some((w) => w.includes('sales_details')))
 })

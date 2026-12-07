@@ -439,7 +439,6 @@ export default function PaymentModal({
         }
         creatingCarneSale.current = true
         setSelectedCustomer(cust)
-        setIsAttemptLocked(true)
         startProcess(async () => {
             try {
             let attemptKeyForCarne = carneAttemptKey.current
@@ -463,6 +462,7 @@ export default function PaymentModal({
                         return
                     }
                 }
+                setIsAttemptLocked(true)
                 const reserveRes = await reserveExpressSaleAttempt({
                     storeId,
                     attemptKey: attemptKeyForCarne,

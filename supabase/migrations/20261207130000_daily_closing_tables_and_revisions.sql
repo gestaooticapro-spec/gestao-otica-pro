@@ -227,137 +227,93 @@ security definer
 set search_path = public
 as $$
 declare
-  v_parts text[] := array[p_tenant_id::text, p_store_id::text, p_closing_date::text];
+  v_tables_hash jsonb := '{}'::jsonb;
+  v_table text;
   v_val text;
-  v_fin_has_qty boolean := false;
+  v_has_tenant boolean;
+  v_has_store boolean;
+  v_has_id boolean;
+  v_order_expr text;
+  v_sql text;
 begin
-  if to_regclass('public.sale_lifecycle_events') is not null then
-    select md5(coalesce(string_agg(concat_ws(':', id, venda_id, event_type, business_date, signed_amount_cents, net_amount_cents, cash_component_cents, financing_component_cents, composition_proven, coalesce(metadata::text, '')), '|' order by id), ''))
-    into v_val
-    from public.sale_lifecycle_events
-    where tenant_id = p_tenant_id and store_id = p_store_id;
-    v_parts := array_append(v_parts, 'sle=' || v_val);
-  end if;
+  foreach v_table in array array[
+    'sale_lifecycle_events',
+    'pagamentos',
+    'installment_receipt_operations',
+    'pix_sale_charges',
+    'pix_installment_charges',
+    'direct_payment_removals',
+    'sale_return_operations',
+    'wallet_transactions',
+    'vendas',
+    'venda_itens',
+    'financiamento_loja',
+    'daily_closing_coverage_markers',
+    'caixa_diario',
+    'caixa_movimentacoes',
+    'customers',
+    'employees'
+  ] loop
+    if to_regclass('public.' || v_table) is not null then
+      select exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = v_table and column_name = 'tenant_id'
+      ) into v_has_tenant;
 
-  if to_regclass('public.pagamentos') is not null then
-    select md5(coalesce(string_agg(concat_ws(':', id, venda_id, parcela_id, receipt_operation_id, round(coalesce(valor_pago, 0) * 100)::bigint, forma_pagamento, data_pagamento, created_at), '|' order by id), ''))
-    into v_val
-    from public.pagamentos
-    where tenant_id = p_tenant_id and store_id = p_store_id;
-    v_parts := array_append(v_parts, 'pag=' || v_val);
-  end if;
+      select exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = v_table and column_name = 'store_id'
+      ) into v_has_store;
 
-  if to_regclass('public.installment_receipt_operations') is not null then
-    select md5(coalesce(string_agg(concat_ws(':', id, received_on, round(coalesce(received_amount, 0) * 100)::bigint, round(coalesce(interest_amount, 0) * 100)::bigint, payment_method, reversed_at), '|' order by id), ''))
-    into v_val
-    from public.installment_receipt_operations
-    where tenant_id = p_tenant_id and store_id = p_store_id;
-    v_parts := array_append(v_parts, 'iro=' || v_val);
-  end if;
+      select exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = v_table and column_name = 'id'
+      ) into v_has_id;
 
-  if to_regclass('public.pix_sale_charges') is not null then
-    select md5(coalesce(string_agg(concat_ws(':', id, venda_id, settlement_pagamento_id, round(coalesce(amount, 0) * 100)::bigint, status, settlement_status, provider_settled_at, provider_end_to_end_id, round(coalesce(provider_settlement_amount, 0) * 100)::bigint, settlement_date_origin), '|' order by id), ''))
-    into v_val
-    from public.pix_sale_charges
-    where tenant_id = p_tenant_id and store_id = p_store_id;
-    v_parts := array_append(v_parts, 'psc=' || v_val);
-  end if;
+      v_order_expr := case when v_has_id then 'id asc, to_jsonb(t)::text asc' else 'to_jsonb(t)::text asc' end;
 
-  if to_regclass('public.pix_installment_charges') is not null then
-    select md5(coalesce(string_agg(concat_ws(':', id, venda_id, settlement_operation_id, round(coalesce(amount, 0) * 100)::bigint, status, settlement_status, provider_settled_at, provider_end_to_end_id, round(coalesce(provider_settlement_amount, 0) * 100)::bigint, settlement_date_origin), '|' order by id), ''))
-    into v_val
-    from public.pix_installment_charges
-    where tenant_id = p_tenant_id and store_id = p_store_id;
-    v_parts := array_append(v_parts, 'pic=' || v_val);
-  end if;
+      if v_has_tenant and v_has_store then
+        v_sql := format(
+          'select md5(coalesce(jsonb_agg(to_jsonb(t) order by %s)::text, ''[]'')) from public.%I t where tenant_id = $1 and store_id = $2',
+          v_order_expr,
+          v_table
+        );
+        execute v_sql into v_val using p_tenant_id, p_store_id;
+      elsif v_has_store then
+        v_sql := format(
+          'select md5(coalesce(jsonb_agg(to_jsonb(t) order by %s)::text, ''[]'')) from public.%I t where store_id = $1',
+          v_order_expr,
+          v_table
+        );
+        execute v_sql into v_val using p_store_id;
+      elsif v_has_tenant then
+        v_sql := format(
+          'select md5(coalesce(jsonb_agg(to_jsonb(t) order by %s)::text, ''[]'')) from public.%I t where tenant_id = $1',
+          v_order_expr,
+          v_table
+        );
+        execute v_sql into v_val using p_tenant_id;
+      else
+        v_sql := format(
+          'select md5(coalesce(jsonb_agg(to_jsonb(t) order by %s)::text, ''[]'')) from public.%I t',
+          v_order_expr,
+          v_table
+        );
+        execute v_sql into v_val;
+      end if;
 
-  if to_regclass('public.sale_return_operations') is not null then
-    select md5(coalesce(string_agg(concat_ws(':', id, venda_id, coalesce(result::text, ''), created_at), '|' order by id), ''))
-    into v_val
-    from public.sale_return_operations
-    where tenant_id = p_tenant_id and store_id = p_store_id;
-    v_parts := array_append(v_parts, 'sro=' || v_val);
-  end if;
-
-  if to_regclass('public.direct_payment_removals') is not null then
-    select md5(coalesce(string_agg(concat_ws(':', id, venda_id, payment_id, coalesce(payment_snapshot::text, ''), created_at), '|' order by id), ''))
-    into v_val
-    from public.direct_payment_removals
-    where tenant_id = p_tenant_id and store_id = p_store_id;
-    v_parts := array_append(v_parts, 'dpr=' || v_val);
-  end if;
-
-  if to_regclass('public.wallet_transactions') is not null then
-    select md5(coalesce(string_agg(concat_ws(':', id, related_venda_id, payment_id, reversed_payment_id, round(coalesce(amount, 0) * 100)::bigint, operation_type, coalesce(operation_payload::text, ''), created_at), '|' order by id), ''))
-    into v_val
-    from public.wallet_transactions
-    where tenant_id = p_tenant_id and store_id = p_store_id;
-    v_parts := array_append(v_parts, 'wt=' || v_val);
-  end if;
-
-  if to_regclass('public.vendas') is not null then
-    select md5(coalesce(string_agg(concat_ws(':', id, status, round(coalesce(valor_total, 0) * 100)::bigint, round(coalesce(valor_final, 0) * 100)::bigint, indicado_por_status, indicado_por, created_at), '|' order by id), ''))
-    into v_val
-    from public.vendas
-    where tenant_id = p_tenant_id and store_id = p_store_id;
-    v_parts := array_append(v_parts, 'vnd=' || v_val);
-  end if;
-
-  if to_regclass('public.daily_closing_coverage_markers') is not null then
-    select md5(coalesce(string_agg(concat_ws(':', id, metric_key, source_key, is_active, coverage_started_at, suspended_from, suspended_until, contract_version), '|' order by id), ''))
-    into v_val
-    from public.daily_closing_coverage_markers
-    where tenant_id = p_tenant_id and store_id = p_store_id;
-    v_parts := array_append(v_parts, 'cov=' || v_val);
-  end if;
-
-  if to_regclass('public.caixa_diario') is not null then
-    select md5(coalesce(string_agg(concat_ws(':', id, status, data_abertura, saldo_final, closing_count_source, closing_counted_at, closing_counted_by_user_id, closing_counted_by_employee_id, data_fechamento), '|' order by id), ''))
-    into v_val
-    from public.caixa_diario
-    where tenant_id = p_tenant_id and store_id = p_store_id;
-    v_parts := array_append(v_parts, 'cd=' || v_val);
-  end if;
-
-  if to_regclass('public.caixa_movimentacoes') is not null then
-    select md5(coalesce(string_agg(concat_ws(':', id, caixa_id, tipo, forma_pagamento, valor, descricao, categoria, created_at), '|' order by id), ''))
-    into v_val
-    from public.caixa_movimentacoes
-    where tenant_id = p_tenant_id and store_id = p_store_id;
-    v_parts := array_append(v_parts, 'cm=' || v_val);
-  end if;
-
-  if to_regclass('public.venda_itens') is not null then
-    execute $q$
-      select md5(coalesce(string_agg(concat_ws(':', id, venda_id, item_tipo, descricao, quantidade, round(coalesce(valor_unitario, 0) * 100)::bigint, round(coalesce(valor_total_item, 0) * 100)::bigint), '|' order by id), ''))
-      from public.venda_itens
-      where tenant_id = $1 and store_id = $2
-    $q$ into v_val using p_tenant_id, p_store_id;
-    v_parts := array_append(v_parts, 'vi=' || coalesce(v_val, ''));
-  end if;
-
-  if to_regclass('public.financiamento_loja') is not null then
-    select exists (
-      select 1 from information_schema.columns
-      where table_schema = 'public' and table_name = 'financiamento_loja' and column_name = 'quantidade_parcelas'
-    ) into v_fin_has_qty;
-    if v_fin_has_qty then
-      execute $q$
-        select md5(coalesce(string_agg(concat_ws(':', id, venda_id, quantidade_parcelas, round(coalesce(valor_total_financiado, 0) * 100)::bigint), '|' order by id), ''))
-        from public.financiamento_loja
-        where tenant_id = $1 and store_id = $2
-      $q$ into v_val using p_tenant_id, p_store_id;
-    else
-      execute $q$
-        select md5(coalesce(string_agg(concat_ws(':', id, venda_id, round(coalesce(valor_total_financiado, 0) * 100)::bigint), '|' order by id), ''))
-        from public.financiamento_loja
-        where tenant_id = $1 and store_id = $2
-      $q$ into v_val using p_tenant_id, p_store_id;
+      v_tables_hash := v_tables_hash || jsonb_build_object(v_table, coalesce(v_val, ''));
     end if;
-    v_parts := array_append(v_parts, 'fl=' || coalesce(v_val, ''));
-  end if;
+  end loop;
 
-  return md5(array_to_string(v_parts, ';'));
+  return md5(
+    jsonb_build_object(
+      'tenant_id', p_tenant_id,
+      'store_id', p_store_id,
+      'closing_date', p_closing_date,
+      'tables', v_tables_hash
+    )::text
+  );
 end;
 $$;
 

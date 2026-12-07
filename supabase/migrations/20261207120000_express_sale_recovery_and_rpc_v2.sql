@@ -33,9 +33,39 @@ create index if not exists express_sale_attempts_retain_idx
   on public.express_sale_attempts (body_retain_until)
   where normalized_body is not null and status in ('committed', 'failed_before_sale', 'closed_no_sale', 'expired');
 
+create unique index if not exists express_sale_attempts_one_active_reserved_idx
+  on public.express_sale_attempts (tenant_id, store_id, user_id)
+  where status = 'reserved';
+
 alter table public.express_sale_attempts enable row level security;
 revoke all on public.express_sale_attempts from public, anon, authenticated;
 grant select, insert, update on public.express_sale_attempts to service_role;
+
+create or replace function public.lock_express_user_scope(
+  p_tenant_id uuid,
+  p_store_id bigint,
+  p_user_id uuid
+)
+returns void
+language plpgsql
+set search_path = public
+as $$
+begin
+  if p_tenant_id is null or p_store_id is null or p_user_id is null then
+    raise exception 'Escopo de tentativa expressa invalido.';
+  end if;
+
+  perform pg_advisory_xact_lock(
+    hashtextextended(
+      concat_ws(':', 'express_user_scope', p_tenant_id::text, p_store_id::text, p_user_id::text),
+      0
+    )
+  );
+end;
+$$;
+
+revoke all on function public.lock_express_user_scope(uuid, bigint, uuid) from public, anon, authenticated;
+grant execute on function public.lock_express_user_scope(uuid, bigint, uuid) to service_role;
 
 create or replace function public.lock_express_sale_attempt(
   p_tenant_id uuid,
@@ -125,6 +155,7 @@ begin
     raise exception 'Corpo normalizado da tentativa obrigatorio.';
   end if;
 
+  perform public.lock_express_user_scope(p_tenant_id, p_store_id, p_user_id);
   perform public.lock_express_sale_attempt(p_tenant_id, p_store_id, p_user_id, p_attempt_key);
   perform pg_advisory_xact_lock(
     hashtextextended(concat_ws(':', p_tenant_id, p_store_id, p_user_id, p_attempt_key), 0)
@@ -132,6 +163,19 @@ begin
   v_now := clock_timestamp();
 
   v_body_hash := md5(p_normalized_body::text);
+
+  -- Expire stale active reservations across this user/store scope before enforcing the single-active rule
+  update public.express_sale_attempts
+  set status = 'expired',
+      terminated_at = coalesce(terminated_at, v_now),
+      body_retain_until = coalesce(body_retain_until, v_now + v_retain_interval),
+      updated_at = v_now
+  where tenant_id = p_tenant_id
+    and store_id = p_store_id
+    and user_id = p_user_id
+    and status = 'reserved'
+    and expires_at is not null
+    and expires_at <= v_now;
 
   select *
   into v_existing
@@ -267,6 +311,18 @@ begin
       'reserved_at', v_existing.reserved_at,
       'expires_at', v_existing.expires_at
     );
+  end if;
+
+  if exists (
+    select 1
+    from public.express_sale_attempts
+    where tenant_id = p_tenant_id
+      and store_id = p_store_id
+      and user_id = p_user_id
+      and status = 'reserved'
+      and attempt_key <> p_attempt_key
+  ) then
+    raise exception 'ACTIVE_ATTEMPT_EXISTS: Ja existe outra tentativa ativa da Venda Expressa nesta loja para esta conta.';
   end if;
 
   insert into public.express_sale_attempts (
@@ -455,6 +511,7 @@ declare
   v_pix_charge_status text := null;
 begin
   perform public.assert_express_store_user_access(p_tenant_id, p_store_id, p_user_id);
+  perform public.lock_express_user_scope(p_tenant_id, p_store_id, p_user_id);
   perform public.lock_express_sale_attempt(p_tenant_id, p_store_id, p_user_id, p_attempt_key);
   perform pg_advisory_xact_lock(
     hashtextextended(concat_ws(':', p_tenant_id, p_store_id, p_user_id, p_attempt_key), 0)
@@ -492,7 +549,7 @@ begin
       );
     end if;
 
-    insert into public.express_sale_attempts (
+      insert into public.express_sale_attempts (
       tenant_id,
       store_id,
       user_id,
@@ -728,7 +785,8 @@ begin
     raise exception 'Tentativa da venda obrigatoria.';
   end if;
 
-  -- Same advisory lock across reservation, creation, close, and expiration
+  -- Same advisory lock ordering across reservation, creation, close, and expiration
+  perform public.lock_express_user_scope(p_tenant_id, p_store_id, p_user_id);
   perform public.lock_express_sale_attempt(p_tenant_id, p_store_id, p_user_id, p_request_id);
 
   -- Also keep compatibility with legacy advisory lock key
@@ -1010,6 +1068,7 @@ begin
   ) then raise exception 'Usuario sem acesso a esta loja.'; end if;
   if p_request_id is null then raise exception 'Tentativa da venda obrigatoria.'; end if;
 
+  perform public.lock_express_user_scope(p_tenant_id, p_store_id, p_user_id);
   perform public.lock_express_sale_attempt(p_tenant_id, p_store_id, p_user_id, p_request_id);
   perform pg_advisory_xact_lock(hashtextextended(concat_ws(':', p_tenant_id, p_store_id, p_user_id, p_request_id), 0));
 
@@ -1193,6 +1252,7 @@ begin
     raise exception 'Chave da tentativa Pix obrigatoria.';
   end if;
 
+  perform public.lock_express_user_scope(p_tenant_id, p_store_id, p_user_id);
   perform public.lock_express_sale_attempt(p_tenant_id, p_store_id, p_user_id, p_attempt_key);
   v_now := clock_timestamp();
   v_auth_employee_id := coalesce(p_authorized_by_employee_id, p_employee_id);
@@ -1410,6 +1470,7 @@ begin
     raise exception 'Chave da tentativa de carne obrigatoria.';
   end if;
 
+  perform public.lock_express_user_scope(p_tenant_id, p_store_id, p_user_id);
   perform public.lock_express_sale_attempt(p_tenant_id, p_store_id, p_user_id, p_attempt_key);
   v_now := clock_timestamp();
 

@@ -262,7 +262,15 @@ begin
   end if;
 
   if v_row.dispatch_state = 'expired_unstarted' then
-    if v_row.remote_job_id is null and v_row.executor_state = 'termination_unverified' then
+    if v_row.remote_job_id is not null then
+      if v_row.remote_job_id = p_remote_job_id
+        and v_row.remote_execution_id is not distinct from p_remote_execution_id then
+        return jsonb_build_object('bound', true, 'idempotent', true, 'late_reconciliation', true, 'attempt', to_jsonb(v_row));
+      end if;
+      raise exception 'BIND_CONFLICT: Esta tentativa expirada ja esta vinculada a outro job remoto (%).', v_row.remote_job_id;
+    end if;
+
+    if v_row.executor_state = 'termination_unverified' then
       update public.daily_closing_email_attempts
       set remote_job_id = p_remote_job_id,
           remote_execution_id = p_remote_execution_id,
@@ -514,7 +522,11 @@ begin
       raise exception 'PROOF_INSUFFICIENT: Apos chamada remota com resposta incerta, libere somente apos esgotar e comprovar a janela de deduplicacao do supervisor.';
     end if;
   elsif v_proof_kind = 'supervisor_authenticated_terminal' then
-    if (p_proof->>'remote_job_id') is distinct from v_row.remote_job_id
+    if v_row.remote_job_id is null
+      or v_row.remote_execution_id is null
+      or p_remote_job_id is null
+      or p_remote_execution_id is null
+      or (p_proof->>'remote_job_id') is distinct from v_row.remote_job_id
       or (p_proof->>'remote_execution_id') is distinct from v_row.remote_execution_id
       or (
         case

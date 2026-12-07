@@ -110,6 +110,8 @@ export type PixPendingChargeRecord = {
   amount: number | string
   paid_at: string | null
   provider_settled_at?: string | null
+  created_at?: string | null
+  date_uncertain?: boolean
   settlement_status?: string | null
   status: string
 }
@@ -160,6 +162,7 @@ export type PeriodSourceData = {
     pixPending?: string | null
     reversals?: string | null
     indications?: string | null
+    salesDetails?: string | null
     coverage?: string | null
   }
 }
@@ -890,10 +893,14 @@ function aggregateReceiptsForPeriod(
     storeCreditCount: directAcc.storeCreditCount + instAcc.storeCreditCount,
   }
 
-  // Confirmed Pix pending settlement (excluded from settled receipts)
-  const pendingCharges = period.pixPendingCharges.filter(
-    (c) => c.status === 'PAID' && c.settlement_status !== 'COMPLETED'
-  )
+  // Confirmed Pix pending settlement (excluded from settled receipts) assigned to a single canonical day
+  const pendingCharges = period.pixPendingCharges.filter((c) => {
+    if (c.status !== 'PAID' || c.settlement_status === 'COMPLETED') return false
+    const refTs = c.provider_settled_at || c.paid_at || c.created_at || null
+    if (!refTs) return true
+    const refDate = toSaoPauloIsoDate(refTs)
+    return refDate >= period.startDate && refDate <= period.endDate
+  })
   const pendingCents = pendingCharges.reduce((acc, c) => acc + toCents(c.amount), 0)
 
   const uniqueReversals = new Map<string, FinancialReversalRecord>()
@@ -1018,19 +1025,27 @@ function aggregateReceiptsForPeriod(
       interestCents: installmentsFailed || (instEffectiveCov === 'unavailable' && installmentOpCount === 0) ? null : installmentInterestCents,
       operationsCount: installmentOpCount,
     },
-    pixPendingReconciliation: {
-      count: pendingCharges.length,
-      amountCents: pendingCents,
-      charges: pendingCharges.map((c) => ({
+    pixPendingReconciliation: (() => {
+      const uncertainCount = pendingCharges.filter((c) => Boolean(c.date_uncertain || !c.provider_settled_at)).length
+      const charges = pendingCharges.map((c) => ({
         id: c.id,
         vendaId: c.venda_id,
         amountCents: toCents(c.amount),
-        paidAt: c.provider_settled_at || c.paid_at || null,
-      })),
-      note: pendingCharges.length > 0
-        ? 'Cobranças Pix confirmadas no provedor aguardando baixa no sistema (conciliação pendente).'
-        : null,
-    },
+        paidAt: c.provider_settled_at || c.paid_at || c.created_at || null,
+        dateUncertain: Boolean(c.date_uncertain || !c.provider_settled_at),
+      }))
+      const note = pendingCharges.length > 0
+        ? uncertainCount > 0
+          ? `Cobranças Pix confirmadas no provedor aguardando baixa no sistema (conciliação pendente; ${uncertainCount} sem data de liquidação do provedor, alocada(s) provisoriamente).`
+          : 'Cobranças Pix confirmadas no provedor aguardando baixa no sistema (conciliação pendente).'
+        : null
+      return {
+        count: pendingCharges.length,
+        amountCents: pendingCents,
+        charges,
+        note,
+      }
+    })(),
     reversalsAndRefunds: buildMetricValue(
       period.queryErrors.reversals ? null : reversalsCents,
       reversalsCount,
@@ -1085,7 +1100,18 @@ function buildComparativeMetric(
   }
 }
 
-function summarizeIndicatedBy(indications: SaleIndicationRecord[]) {
+function summarizeIndicatedBy(indications: SaleIndicationRecord[], queryError?: string | null) {
+  if (queryError) {
+    return {
+      informedCount: 0,
+      noneExplicitCount: 0,
+      historicalAbsentCount: 0,
+      topNames: [] as IndicatedByRankingItem[],
+      coverage: 'unavailable' as CoverageStatus,
+      error: queryError,
+    }
+  }
+
   let informedCount = 0
   let noneExplicitCount = 0
   let historicalAbsentCount = 0
@@ -1115,6 +1141,8 @@ function summarizeIndicatedBy(indications: SaleIndicationRecord[]) {
     noneExplicitCount,
     historicalAbsentCount,
     topNames,
+    coverage: 'complete' as CoverageStatus,
+    error: null,
   }
 }
 
@@ -1534,6 +1562,25 @@ export function calculateDailyClosing(input: CalculatorInput): {
     },
   ]
 
+  if (input.day.queryErrors.indications) {
+    coverage.push({
+      metricKey: 'indications',
+      source: 'vendas',
+      intervalLabel: formatIsoDateToBr(input.closingDate),
+      status: 'unavailable',
+      reason: `Falha ao consultar indicações do dia: ${input.day.queryErrors.indications}`,
+    })
+  }
+  if (input.day.queryErrors.salesDetails) {
+    coverage.push({
+      metricKey: 'sales_details',
+      source: 'vendas_itens_financiamento',
+      intervalLabel: formatIsoDateToBr(input.closingDate),
+      status: 'unavailable',
+      reason: `Falha ao consultar detalhamento complementar das vendas: ${input.day.queryErrors.salesDetails}`,
+    })
+  }
+
   const overallCoverageStatus = combineCoverage(coverage.map((c) => c.status))
   const warnings: string[] = []
   for (const c of coverage) {
@@ -1548,6 +1595,12 @@ export function calculateDailyClosing(input: CalculatorInput): {
     warnings.push(
       `${receiptsDayAgg.pixPendingReconciliation.count} cobrança(s) Pix confirmada(s) no provedor ainda sem baixa vinculada no sistema.`
     )
+    const uncertainPixCount = receiptsDayAgg.pixPendingReconciliation.charges.filter((c) => c.dateUncertain).length
+    if (uncertainPixCount > 0) {
+      warnings.push(
+        `${uncertainPixCount} cobrança(s) Pix pendente(s) sem timestamp de liquidação no provedor; alocadas provisoriamente pela data de pagamento/criação.`
+      )
+    }
   }
   if (receiptsDayAgg.byMethod.pixUnverifiedSettlement.count > 0) {
     warnings.push(
@@ -1569,7 +1622,7 @@ export function calculateDailyClosing(input: CalculatorInput): {
     returnedSales: salesDayAgg.returnedSales,
     provisionalPixDiscardedCount: salesDayAgg.provisionalPixDiscardedCount,
     averageTicket: salesDayAgg.averageTicket,
-    indicatedBy: summarizeIndicatedBy(input.day.saleIndications),
+    indicatedBy: summarizeIndicatedBy(input.day.saleIndications, input.day.queryErrors.indications),
   }
 
   const cashboxComparison = buildCashboxComparison({

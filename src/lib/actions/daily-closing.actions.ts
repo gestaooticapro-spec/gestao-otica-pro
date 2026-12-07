@@ -306,16 +306,20 @@ async function fetchAllPages<T = any>(
 
 async function fetchInChunks<T = any>(
   ids: number[],
-  chunkQuery: (chunk: number[]) => PromiseLike<{ data: T[] | null; error: { message?: string } | null }>,
+  chunkQuery: (
+    chunk: number[],
+    from: number,
+    to: number
+  ) => PromiseLike<{ data: T[] | null; error: { message?: string } | null }>,
   chunkSize = 200
 ): Promise<{ data: T[]; error: string | null }> {
   if (!ids.length) return { data: [], error: null }
   const rows: T[] = []
   for (let i = 0; i < ids.length; i += chunkSize) {
     const chunk = ids.slice(i, i + chunkSize)
-    const { data, error } = await chunkQuery(chunk)
-    if (error) return { data: [], error: error.message || 'Falha na consulta em lote.' }
-    if (data?.length) rows.push(...data)
+    const paged = await fetchAllPages<T>((from, to) => chunkQuery(chunk, from, to))
+    if (paged.error) return { data: [], error: paged.error }
+    if (paged.data.length) rows.push(...paged.data)
   }
   return { data: rows, error: null }
 }
@@ -422,8 +426,7 @@ async function fetchPeriodSources(
             .select('id, venda_id, settlement_pagamento_id, txid, amount, status, settlement_status, paid_at, provider_settled_at, provider_end_to_end_id, provider_settlement_amount, settlement_date_origin, created_at')
             .eq('tenant_id', tenantId)
             .eq('store_id', storeId)
-            .gte('created_at', startUtc)
-            .lt('created_at', endUtc)
+            .or(`and(created_at.gte.${startUtc},created_at.lt.${endUtc}),and(paid_at.gte.${startUtc},paid_at.lt.${endUtc})`)
             .order('id', { ascending: true })
             .range(from, to)
         )
@@ -435,8 +438,7 @@ async function fetchPeriodSources(
             .select('id, venda_id, settlement_operation_id, txid, amount, status, settlement_status, paid_at, provider_settled_at, provider_end_to_end_id, provider_settlement_amount, settlement_date_origin, created_at')
             .eq('tenant_id', tenantId)
             .eq('store_id', storeId)
-            .gte('created_at', startUtc)
-            .lt('created_at', endUtc)
+            .or(`and(created_at.gte.${startUtc},created_at.lt.${endUtc}),and(paid_at.gte.${startUtc},paid_at.lt.${endUtc})`)
             .order('id', { ascending: true })
             .range(from, to)
         )
@@ -473,7 +475,7 @@ async function fetchPeriodSources(
       fetchAllPages<any>((from, to) =>
         admin
           .from('pix_sale_charges')
-          .select('id, venda_id, settlement_pagamento_id, txid, amount, status, settlement_status, paid_at, provider_settled_at, provider_end_to_end_id, provider_settlement_amount, settlement_date_origin')
+          .select('id, venda_id, settlement_pagamento_id, txid, amount, status, settlement_status, paid_at, provider_settled_at, provider_end_to_end_id, provider_settlement_amount, settlement_date_origin, created_at')
           .eq('tenant_id', tenantId)
           .eq('store_id', storeId)
           .gte('provider_settled_at', startUtc)
@@ -484,7 +486,7 @@ async function fetchPeriodSources(
       fetchAllPages<any>((from, to) =>
         admin
           .from('pix_installment_charges')
-          .select('id, venda_id, settlement_operation_id, txid, amount, status, settlement_status, paid_at, provider_settled_at, provider_end_to_end_id, provider_settlement_amount, settlement_date_origin')
+          .select('id, venda_id, settlement_operation_id, txid, amount, status, settlement_status, paid_at, provider_settled_at, provider_end_to_end_id, provider_settlement_amount, settlement_date_origin, created_at')
           .eq('tenant_id', tenantId)
           .eq('store_id', storeId)
           .gte('provider_settled_at', startUtc)
@@ -622,21 +624,25 @@ async function fetchPeriodSources(
 
     // Batch lookup Pix charges by canonical settlement IDs so charges created/settled outside the window still link cleanly
     const [linkedSaleChargesRes, linkedInstChargesRes] = await Promise.all([
-      fetchInChunks<any>(allCandidatePaymentIds, (chunk) =>
+      fetchInChunks<any>(allCandidatePaymentIds, (chunk, from, to) =>
         admin
           .from('pix_sale_charges')
-          .select('id, venda_id, settlement_pagamento_id, txid, amount, status, settlement_status, paid_at, provider_settled_at, provider_end_to_end_id, provider_settlement_amount, settlement_date_origin')
+          .select('id, venda_id, settlement_pagamento_id, txid, amount, status, settlement_status, paid_at, provider_settled_at, provider_end_to_end_id, provider_settlement_amount, settlement_date_origin, created_at')
           .eq('tenant_id', tenantId)
           .eq('store_id', storeId)
           .in('settlement_pagamento_id', chunk)
+          .order('id', { ascending: true })
+          .range(from, to)
       ),
-      fetchInChunks<any>(allCandidateOpIds, (chunk) =>
+      fetchInChunks<any>(allCandidateOpIds, (chunk, from, to) =>
         admin
           .from('pix_installment_charges')
-          .select('id, venda_id, settlement_operation_id, txid, amount, status, settlement_status, paid_at, provider_settled_at, provider_end_to_end_id, provider_settlement_amount, settlement_date_origin')
+          .select('id, venda_id, settlement_operation_id, txid, amount, status, settlement_status, paid_at, provider_settled_at, provider_end_to_end_id, provider_settlement_amount, settlement_date_origin, created_at')
           .eq('tenant_id', tenantId)
           .eq('store_id', storeId)
           .in('settlement_operation_id', chunk)
+          .order('id', { ascending: true })
+          .range(from, to)
       ),
     ])
 
@@ -649,13 +655,17 @@ async function fetchPeriodSources(
       const settlementPid = c.settlement_pagamento_id != null ? Number(c.settlement_pagamento_id) : null
       if (settlementPid) pixSaleByPaymentId.set(settlementPid, c)
       if (c.status === 'PAID' && c.settlement_status !== 'COMPLETED') {
-        if (!pixPendingCharges.some((x) => x.id === Number(c.id))) {
+        const refTs = c.provider_settled_at || c.paid_at || c.created_at || null
+        const refDate = refTs ? toSaoPauloIsoDate(refTs) : null
+        if ((!refDate || (refDate >= startDate && refDate <= endDate)) && !pixPendingCharges.some((x) => x.id === Number(c.id))) {
           pixPendingCharges.push({
             id: Number(c.id),
             venda_id: c.venda_id ? Number(c.venda_id) : null,
             amount: c.amount,
             paid_at: c.paid_at || null,
             provider_settled_at: c.provider_settled_at || null,
+            created_at: c.created_at || null,
+            date_uncertain: !c.provider_settled_at,
             settlement_status: c.settlement_status || null,
             status: c.status,
           })
@@ -667,13 +677,17 @@ async function fetchPeriodSources(
     for (const c of [...pixInstRes.data, ...pixInstSettledRes.data, ...linkedInstChargesRes.data]) {
       if (c.settlement_operation_id) pixInstByOpId.set(Number(c.settlement_operation_id), c)
       if (c.status === 'PAID' && c.settlement_status !== 'COMPLETED') {
-        if (!pixPendingCharges.some((x) => x.id === Number(c.id) + 1000000000)) {
+        const refTs = c.provider_settled_at || c.paid_at || c.created_at || null
+        const refDate = refTs ? toSaoPauloIsoDate(refTs) : null
+        if ((!refDate || (refDate >= startDate && refDate <= endDate)) && !pixPendingCharges.some((x) => x.id === Number(c.id) + 1000000000)) {
           pixPendingCharges.push({
             id: Number(c.id) + 1000000000,
             venda_id: c.venda_id ? Number(c.venda_id) : null,
             amount: c.amount,
             paid_at: c.paid_at || null,
             provider_settled_at: c.provider_settled_at || null,
+            created_at: c.created_at || null,
+            date_uncertain: !c.provider_settled_at,
             settlement_status: c.settlement_status || null,
             status: c.status,
           })
@@ -691,13 +705,15 @@ async function fetchPeriodSources(
     )
     let allPaymentRows = [...paymentsRes.data]
     if (missingPaymentIds.length > 0) {
-      const extraRowsRes = await fetchInChunks<any>(missingPaymentIds, (chunk) =>
+      const extraRowsRes = await fetchInChunks<any>(missingPaymentIds, (chunk, from, to) =>
         admin
           .from('pagamentos')
           .select('id, venda_id, parcela_id, receipt_operation_id, valor_pago, forma_pagamento, data_pagamento, created_at')
           .eq('tenant_id', tenantId)
           .eq('store_id', storeId)
           .in('id', chunk)
+          .order('id', { ascending: true })
+          .range(from, to)
       )
       if (extraRowsRes.error) queryErrors.payments = extraRowsRes.error
       if (extraRowsRes.data.length) allPaymentRows = [...allPaymentRows, ...extraRowsRes.data]
@@ -778,13 +794,15 @@ async function fetchPeriodSources(
     const missingOpIds = extraOpIds.filter((id) => !existingOpIds.has(id))
     let allInstOps = [...instOpsRes.data]
     if (missingOpIds.length > 0) {
-      const extraOpsRes = await fetchInChunks<any>(missingOpIds, (chunk) =>
+      const extraOpsRes = await fetchInChunks<any>(missingOpIds, (chunk, from, to) =>
         admin
           .from('installment_receipt_operations')
           .select('id, received_on, received_amount, interest_amount, payment_method, reversed_at')
           .eq('tenant_id', tenantId)
           .eq('store_id', storeId)
           .in('id', chunk)
+          .order('id', { ascending: true })
+          .range(from, to)
       )
       if (extraOpsRes.error) queryErrors.installmentOps = extraOpsRes.error
       if (extraOpsRes.data.length) allInstOps = [...allInstOps, ...extraOpsRes.data]
@@ -873,13 +891,15 @@ async function fetchPeriodSources(
         new Set(eventsRes.data.map((e: any) => Number(e.venda_id)).filter(Number.isSafeInteger))
       )
       if (dayVendaIds.length > 0) {
-        const vendasRes = await fetchInChunks<any>(dayVendaIds, (chunk) =>
+        const vendasRes = await fetchInChunks<any>(dayVendaIds, (chunk, from, to) =>
           admin
             .from('vendas')
             .select('id, customer_id, employee_id, status, valor_total, valor_final, indicado_por_status, indicado_por')
             .eq('tenant_id', tenantId)
             .eq('store_id', storeId)
             .in('id', chunk)
+            .order('id', { ascending: true })
+            .range(from, to)
         )
         const customerIds = Array.from(
           new Set(vendasRes.data.map((v: any) => Number(v.customer_id)).filter(Number.isSafeInteger))
@@ -888,25 +908,43 @@ async function fetchPeriodSources(
           new Set(vendasRes.data.map((v: any) => Number(v.employee_id)).filter(Number.isSafeInteger))
         )
         const [customersRes, employeesRes, itensRes, finRes] = await Promise.all([
-          fetchInChunks<any>(customerIds, (chunk) => admin.from('customers').select('id, full_name').in('id', chunk)),
-          fetchInChunks<any>(employeeIds, (chunk) => admin.from('employees').select('id, full_name').in('id', chunk)),
-          fetchInChunks<any>(dayVendaIds, (chunk) =>
+          fetchInChunks<any>(customerIds, (chunk, from, to) =>
+            admin.from('customers').select('id, full_name').in('id', chunk).order('id', { ascending: true }).range(from, to)
+          ),
+          fetchInChunks<any>(employeeIds, (chunk, from, to) =>
+            admin.from('employees').select('id, full_name').in('id', chunk).order('id', { ascending: true }).range(from, to)
+          ),
+          fetchInChunks<any>(dayVendaIds, (chunk, from, to) =>
             admin
               .from('venda_itens')
-              .select('venda_id, item_tipo, descricao, quantidade, valor_total_item')
+              .select('id, venda_id, item_tipo, descricao, quantidade, valor_total_item')
               .eq('tenant_id', tenantId)
               .eq('store_id', storeId)
               .in('venda_id', chunk)
+              .order('id', { ascending: true })
+              .range(from, to)
           ),
-          fetchInChunks<any>(dayVendaIds, (chunk) =>
+          fetchInChunks<any>(dayVendaIds, (chunk, from, to) =>
             admin
               .from('financiamento_loja')
-              .select('venda_id, quantidade_parcelas, valor_total_financiado')
+              .select('id, venda_id, quantidade_parcelas, valor_total_financiado')
               .eq('tenant_id', tenantId)
               .eq('store_id', storeId)
               .in('venda_id', chunk)
+              .order('id', { ascending: true })
+              .range(from, to)
           ),
         ])
+        const salesDetailsErrors = [
+          vendasRes.error,
+          customersRes.error,
+          employeesRes.error,
+          itensRes.error,
+          finRes.error,
+        ].filter(Boolean)
+        if (salesDetailsErrors.length > 0) {
+          queryErrors.salesDetails = salesDetailsErrors.join(' | ')
+        }
         const customerNameById = new Map(customersRes.data.map((c: any) => [Number(c.id), String(c.full_name || '')]))
         const employeeNameById = new Map(employeesRes.data.map((e: any) => [Number(e.id), String(e.full_name || '')]))
         const vendaMap = new Map(vendasRes.data.map((v: any) => [Number(v.id), v]))
@@ -980,25 +1018,37 @@ async function fetchPeriodSources(
               : null
           const itemsSummary = hasFrozenItems
             ? frozenItemsSummary
-            : vItems.length
-              ? vItems
-                  .slice(0, 3)
-                  .map((it: any) => `${Number(it.quantidade || 1)}x ${String(it.descricao || it.item_tipo || 'Item').trim()}`)
-                  .join(', ') + (vItems.length > 3 ? ` (+${vItems.length - 3})` : '')
-              : null
+            : itensRes.error
+              ? 'Indisponível (falha de leitura)'
+              : vItems.length
+                ? vItems
+                    .slice(0, 3)
+                    .map((it: any) => `${Number(it.quantidade || 1)}x ${String(it.descricao || it.item_tipo || 'Item').trim()}`)
+                    .join(', ') + (vItems.length > 3 ? ` (+${vItems.length - 3})` : '')
+                : null
           const installmentsSummary = hasFrozenInstallments
             ? frozenInstallmentsSummary
-            : fin
-              ? `${Number(fin.quantidade_parcelas || 0)}x — R$ ${(toCents(fin.valor_total_financiado) / 100).toFixed(2)}`
-              : null
+            : finRes.error
+              ? 'Indisponível (falha de leitura)'
+              : fin
+                ? `${Number(fin.quantidade_parcelas || 0)}x — R$ ${(toCents(fin.valor_total_financiado) / 100).toFixed(2)}`
+                : null
           const paymentSummary = vPays.length
             ? vPays.map((p) => `${p.forma_pagamento || 'Não informado'}: R$ ${(toCents(p.valor_pago) / 100).toFixed(2)}`).join(', ')
             : 'Sem pagamento direto no dia'
           salesDetails.push({
             vendaId: vid,
             saleNumber: `#${vid}`,
-            customerName: v?.customer_id ? customerNameById.get(Number(v.customer_id)) || null : null,
-            sellerName: v?.employee_id ? employeeNameById.get(Number(v.employee_id)) || null : null,
+            customerName: vendasRes.error || customersRes.error
+              ? 'Indisponível (falha de leitura)'
+              : v?.customer_id
+                ? customerNameById.get(Number(v.customer_id)) || null
+                : null,
+            sellerName: vendasRes.error || employeesRes.error
+              ? 'Indisponível (falha de leitura)'
+              : v?.employee_id
+                ? employeeNameById.get(Number(v.employee_id)) || null
+                : null,
             status: v?.status || fallbackEv?.event_type || '—',
             eventTypes: Array.from(new Set(vEvents.map((e) => String(e.event_type)))),
             grossAmountCents: grossCents,
@@ -1060,14 +1110,17 @@ async function fetchCashboxForDate(
   const { startUtc, endUtc } = getSaoPauloDayBoundsUtc(closingDate)
 
   const [caixasRes, movesRes] = await Promise.all([
-    admin
-      .from('caixa_diario')
-      .select('id, status, data_abertura, data_fechamento, saldo_final, closing_count_source, closing_counted_at, closing_counted_by_user_id, closing_counted_by_employee_id')
-      .eq('tenant_id', tenantId)
-      .eq('store_id', storeId)
-      .gte('data_abertura', startUtc)
-      .lt('data_abertura', endUtc)
-      .order('id', { ascending: false }),
+    fetchAllPages<any>((from, to) =>
+      admin
+        .from('caixa_diario')
+        .select('id, status, data_abertura, data_fechamento, saldo_final, closing_count_source, closing_counted_at, closing_counted_by_user_id, closing_counted_by_employee_id')
+        .eq('tenant_id', tenantId)
+        .eq('store_id', storeId)
+        .gte('data_abertura', startUtc)
+        .lt('data_abertura', endUtc)
+        .order('id', { ascending: false })
+        .range(from, to)
+    ),
     fetchAllPages<any>((from, to) =>
       admin
         .from('caixa_movimentacoes')
@@ -1078,6 +1131,7 @@ async function fetchCashboxForDate(
         .gte('created_at', startUtc)
         .lt('created_at', endUtc)
         .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
         .range(from, to)
     ),
   ])
@@ -1087,20 +1141,26 @@ async function fetchCashboxForDate(
       availableMovements: [],
       closedCashboxSession: null,
       validCaixaIds: new Set<number>(),
-      cashboxQueryError: caixasRes.error?.message || movesRes.error || 'Erro ao ler Livro Caixa.',
+      cashboxQueryError: caixasRes.error || movesRes.error || 'Erro ao ler Livro Caixa.',
     }
   }
 
   const validCaixaIds = new Set<number>((caixasRes.data || []).map((c: any) => Number(c.id)))
   const closedRow = (caixasRes.data || []).find((c: any) => c.status === 'Fechado') || null
   let employeeName: string | null = null
+  let employeeLookupError: string | null = null
   if (closedRow?.closing_counted_by_employee_id) {
-    const { data: emp } = await admin
+    const { data: emp, error: empErr } = await admin
       .from('employees')
       .select('full_name')
       .eq('id', closedRow.closing_counted_by_employee_id)
       .maybeSingle()
-    employeeName = emp?.full_name || null
+    if (empErr) {
+      employeeLookupError = empErr.message || 'Falha ao consultar funcionário responsável pela contagem.'
+      employeeName = 'Indisponível (falha de leitura)'
+    } else {
+      employeeName = emp?.full_name || null
+    }
   }
 
   const closedCashboxSession: CashboxSessionRecord | null = closedRow
@@ -1120,10 +1180,14 @@ async function fetchCashboxForDate(
       }
     : null
 
-  const availableMovements: CashboxMovementCandidate[] = movesRes.data
-    .filter((m: any) => validCaixaIds.has(Number(m.caixa_id)))
-    .map((m: any) => ({
-      id: Number(m.id),
+  const seenMoveIds = new Set<number>()
+  const availableMovements: CashboxMovementCandidate[] = []
+  for (const m of movesRes.data) {
+    const id = Number(m.id)
+    if (!validCaixaIds.has(Number(m.caixa_id)) || seenMoveIds.has(id)) continue
+    seenMoveIds.add(id)
+    availableMovements.push({
+      id,
       caixa_id: Number(m.caixa_id),
       movement_date: toSaoPauloIsoDate(m.created_at),
       tipo: m.tipo,
@@ -1132,13 +1196,14 @@ async function fetchCashboxForDate(
       descricao: m.descricao || '',
       categoria: m.categoria || null,
       created_at: m.created_at,
-    }))
+    })
+  }
 
   return {
     availableMovements,
     closedCashboxSession,
     validCaixaIds,
-    cashboxQueryError: null,
+    cashboxQueryError: employeeLookupError,
   }
 }
 
@@ -1182,11 +1247,15 @@ async function computeLiveCalculationForDate(params: {
     previousWeekWeekday,
     cashbox,
   ] = await Promise.all([
-    params.admin
-      .from('daily_closing_coverage_markers')
-      .select('metric_key, source_key, coverage_started_at, is_active, suspended_from, suspended_until, reason, contract_version')
-      .eq('tenant_id', params.tenantId)
-      .eq('store_id', params.storeId),
+    fetchAllPages<any>((from, to) =>
+      params.admin
+        .from('daily_closing_coverage_markers')
+        .select('id, metric_key, source_key, coverage_started_at, is_active, suspended_from, suspended_until, reason, contract_version')
+        .eq('tenant_id', params.tenantId)
+        .eq('store_id', params.storeId)
+        .order('id', { ascending: true })
+        .range(from, to)
+    ),
     fetchPeriodSources(params.admin, params.tenantId, params.storeId, params.closingDate, params.closingDate, 'day'),
     fetchPeriodSources(params.admin, params.tenantId, params.storeId, ranges.currentMonth.startDate, ranges.currentMonth.endDate, 'cash_comparative'),
     fetchPeriodSources(params.admin, params.tenantId, params.storeId, ranges.previousMonth.startDate, ranges.previousMonth.endDate, 'cash_comparative'),
@@ -1198,7 +1267,7 @@ async function computeLiveCalculationForDate(params: {
 
   const coverageMarkers: CoverageMarkerRecord[] = markersRes.error ? [] : (markersRes.data || [])
   if (markersRes.error) {
-    day.queryErrors.coverage = markersRes.error.message
+    day.queryErrors.coverage = markersRes.error
   }
 
   // Validate cashbox links strictly against loaded availableMovements (same store/tenant/date/Saida/method, no duplicates)
@@ -1374,9 +1443,22 @@ function buildRevisionDiffs(
       if (!currBucket) continue
       const formatLinksSig = (links: typeof prevBucket.links) =>
         links
-          .map((l) => `#${l.caixa_movimentacao_id}:${fmtCents(l.amount_cents)}`)
+          .map((l) =>
+            JSON.stringify({
+              id: l.caixa_movimentacao_id,
+              caixa_id: l.caixa_id,
+              movement_date: l.movement_date,
+              movement_type: l.movement_type,
+              payment_method: l.payment_method ?? null,
+              amount_cents: l.amount_cents,
+              description_snapshot: l.description_snapshot || '',
+              category_snapshot: l.category_snapshot ?? null,
+              declared_purpose: l.declared_purpose ?? null,
+              operator_justification: l.operator_justification ?? null,
+            })
+          )
           .sort()
-          .join(', ') || 'sem vínculos'
+          .join(' | ') || 'sem vínculos'
       compareField(
         `Livro Caixa vinculado (${prevBucket.label})`,
         `${fmtCents(prevBucket.linkedCashboxCents)} (${prevBucket.linkedMovementsCount} lanç.: ${formatLinksSig(prevBucket.links)})`,
@@ -1391,6 +1473,8 @@ function buildRevisionDiffs(
       formatDrawerSig(current.cashboxComparison.drawerCashComparison)
     )
   }
+  const formatMetricSig = (m?: { state?: string; amountCents?: number | null; count?: number; coverage?: string }) =>
+    `${m?.state || 'missing'}:${m?.coverage || 'unknown'}:${fmtCents(m?.amountCents ?? null)} (${m?.count ?? 0})`
   const methodPairs: Array<[string, keyof DailyClosingSummary['receiptsOfDay']['byMethod']]> = [
     ['Dinheiro recebido (total)', 'cash'],
     ['Pix verificado (total)', 'pixVerified'],
@@ -1402,27 +1486,86 @@ function buildRevisionDiffs(
   for (const [label, key] of methodPairs) {
     compareField(
       label,
-      `${fmtCents(previous.systemSummary.receiptsOfDay.byMethod[key].amountCents)} (${previous.systemSummary.receiptsOfDay.byMethod[key].count})`,
-      `${fmtCents(current.summary.receiptsOfDay.byMethod[key].amountCents)} (${current.summary.receiptsOfDay.byMethod[key].count})`
+      formatMetricSig(previous.systemSummary.receiptsOfDay.byMethod[key]),
+      formatMetricSig(current.summary.receiptsOfDay.byMethod[key])
     )
   }
+  const compareChannelBreakdown = (
+    prefix: string,
+    prevMap?: DailyClosingSummary['receiptsOfDay']['byMethod'],
+    currMap?: DailyClosingSummary['receiptsOfDay']['byMethod']
+  ) => {
+    if (!prevMap && !currMap) return
+    for (const [label, key] of methodPairs) {
+      compareField(
+        `${prefix} — ${label}`,
+        formatMetricSig(prevMap?.[key]),
+        formatMetricSig(currMap?.[key])
+      )
+    }
+  }
+  compareChannelBreakdown(
+    'Recebimentos diretos',
+    previous.systemSummary.receiptsOfDay.directByMethod,
+    current.summary.receiptsOfDay.directByMethod
+  )
+  compareChannelBreakdown(
+    'Recebimentos de carnê',
+    previous.systemSummary.receiptsOfDay.installmentsByMethod,
+    current.summary.receiptsOfDay.installmentsByMethod
+  )
+  compareField(
+    'Total de pagamentos aplicados',
+    formatMetricSig(previous.systemSummary.receiptsOfDay.appliedPaymentsTotal),
+    formatMetricSig(current.summary.receiptsOfDay.appliedPaymentsTotal)
+  )
+  compareField(
+    'Caixa monetário do dia',
+    formatMetricSig(previous.systemSummary.receiptsOfDay.monetaryCashInTotal),
+    formatMetricSig(current.summary.receiptsOfDay.monetaryCashInTotal)
+  )
   compareField(
     'Crédito em Loja utilizado',
-    fmtCents(previous.systemSummary.receiptsOfDay.storeCreditApplied.amountCents),
-    fmtCents(current.summary.receiptsOfDay.storeCreditApplied.amountCents)
+    formatMetricSig(previous.systemSummary.receiptsOfDay.storeCreditApplied),
+    formatMetricSig(current.summary.receiptsOfDay.storeCreditApplied)
+  )
+  compareField(
+    'Pix confirmado em conciliação pendente',
+    JSON.stringify(previous.systemSummary.receiptsOfDay.pixPendingReconciliation),
+    JSON.stringify(current.summary.receiptsOfDay.pixPendingReconciliation)
   )
   compareField(
     'Estornos e devoluções',
-    `${fmtCents(previous.systemSummary.receiptsOfDay.reversalsAndRefunds.amountCents)} (${previous.systemSummary.receiptsOfDay.reversalsAndRefunds.count})`,
-    `${fmtCents(current.summary.receiptsOfDay.reversalsAndRefunds.amountCents)} (${current.summary.receiptsOfDay.reversalsAndRefunds.count})`
+    formatMetricSig(previous.systemSummary.receiptsOfDay.reversalsAndRefunds),
+    formatMetricSig(current.summary.receiptsOfDay.reversalsAndRefunds)
+  )
+  compareField(
+    'Indicado Por (resumo e ranking)',
+    JSON.stringify(previous.systemSummary.salesOfDay.indicatedBy),
+    JSON.stringify(current.summary.salesOfDay.indicatedBy)
   )
   const formatSalesSig = (rows: DailyClosingSummary['salesDetails']) =>
-    (rows || [])
-      .map(
-        (r) =>
-          `#${r.vendaId}:${r.status}:${r.netAmountCents ?? 'null'}:${r.indicatedByStatus || ''}:${r.indicatedByName || ''}:${r.itemsSummary || ''}:${r.installmentsSummary || ''}:${r.paymentSummary || ''}`
+    [...(rows || [])]
+      .sort((a, b) => a.vendaId - b.vendaId)
+      .map((r) =>
+        JSON.stringify({
+          vendaId: r.vendaId,
+          saleNumber: r.saleNumber,
+          customerName: r.customerName ?? null,
+          sellerName: r.sellerName ?? null,
+          status: r.status,
+          eventTypes: [...(r.eventTypes || [])].sort(),
+          grossAmountCents: r.grossAmountCents,
+          netAmountCents: r.netAmountCents ?? null,
+          cashComponentCents: r.cashComponentCents ?? null,
+          financingComponentCents: r.financingComponentCents ?? null,
+          indicatedByStatus: r.indicatedByStatus ?? null,
+          indicatedByName: r.indicatedByName ?? null,
+          itemsSummary: r.itemsSummary ?? null,
+          installmentsSummary: r.installmentsSummary ?? null,
+          paymentSummary: r.paymentSummary || '',
+        })
       )
-      .sort()
       .join(' | ') || 'nenhuma'
   compareField(
     'Detalhamento por venda',

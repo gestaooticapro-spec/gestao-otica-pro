@@ -143,7 +143,7 @@ export type EmailAttemptRpcAdapter = {
     remoteJobId: string
     remoteExecutionId: string
     remoteDedupExpiresAt?: string | null
-  }) => Promise<{ bound: boolean; reason?: string; attempt: DailyClosingEmailAttemptDto }>
+  }) => Promise<{ bound: boolean; reason?: string; late_reconciliation?: boolean; idempotent?: boolean; attempt: DailyClosingEmailAttemptDto }>
   beginTransmission: (input: {
     attemptId: number
     creationIdentity: string
@@ -428,10 +428,10 @@ export async function dispatchDailyClosingEmailAttempt(params: {
 
     attempt = boundRes.attempt
 
-    if (!boundRes.bound) {
+    if (!boundRes.bound || boundRes.late_reconciliation || attempt.dispatch_state === 'expired_unstarted') {
       return {
         success: false,
-        message: 'A reserva já havia sido encerrada antes de concluir o vínculo do executor.',
+        message: 'A reserva já havia expirado ou sido encerrada antes de concluir o vínculo do executor.',
         attempt,
       }
     }
@@ -453,6 +453,8 @@ export async function dispatchDailyClosingEmailAttempt(params: {
   }
 }
 
+export type ReconcileEmailAttemptOutcome = 'released' | 'pending' | 'refused' | 'error' | 'unavailable'
+
 export async function reconcileDailyClosingEmailAttempt(params: {
   supervisor: DailyClosingEmailSupervisor
   rpc: EmailAttemptRpcAdapter
@@ -460,6 +462,7 @@ export async function reconcileDailyClosingEmailAttempt(params: {
   now?: Date
 }): Promise<{
   success: boolean
+  outcome?: ReconcileEmailAttemptOutcome
   unavailable?: boolean
   message: string
   attempt?: DailyClosingEmailAttemptDto
@@ -467,6 +470,7 @@ export async function reconcileDailyClosingEmailAttempt(params: {
   if (!params.supervisor.isRealProductionSupervisor) {
     return {
       success: false,
+      outcome: 'unavailable',
       unavailable: true,
       message:
         params.supervisor.unavailableReason
@@ -474,155 +478,173 @@ export async function reconcileDailyClosingEmailAttempt(params: {
     }
   }
 
-  const attempt = await params.rpc.getAttemptById(params.attemptId)
-  if (!attempt) {
-    return { success: false, message: 'Tentativa de envio não encontrada.' }
-  }
+  try {
+    const attempt = await params.rpc.getAttemptById(params.attemptId)
+    if (!attempt) {
+      return { success: false, outcome: 'error', message: 'Tentativa de envio não encontrada.' }
+    }
 
-  const now = params.now || new Date()
+    const now = params.now || new Date()
 
-  // Case 1: creation response was lost before binding (remote_job_id is null)
-  if (!attempt.remote_job_id) {
-    const lookup = await params.supervisor.lookupByCreationIdentity(attempt.creation_identity)
-    if (lookup.found && lookup.remoteJobId && lookup.remoteExecutionId) {
-      const boundRes = await params.rpc.bindJob({
-        attemptId: attempt.id,
-        creationIdentity: attempt.creation_identity,
-        generation: attempt.generation,
-        remoteJobId: lookup.remoteJobId,
-        remoteExecutionId: lookup.remoteExecutionId,
-        remoteDedupExpiresAt: lookup.dedupExpiresAt || null,
-      })
-
-      if (!boundRes.bound) {
-        return {
-          success: false,
-          message:
-            boundRes.reason === 'already_closed'
-              ? 'Não foi possível vincular o job remoto recuperado: a tentativa já foi encerrada.'
-              : `Não foi possível vincular o job remoto recuperado (${boundRes.reason || 'recusado'}).`,
-          attempt: boundRes.attempt || attempt,
-        }
-      }
-
-      if (lookup.state === 'terminated_verified' && lookup.irreversible && lookup.proof) {
-        const term = await params.rpc.confirmExecutorTerminated({
+    // Case 1: creation response was lost before binding (remote_job_id is null)
+    if (!attempt.remote_job_id) {
+      const lookup = await params.supervisor.lookupByCreationIdentity(attempt.creation_identity)
+      if (lookup.found && lookup.remoteJobId && lookup.remoteExecutionId) {
+        const boundRes = await params.rpc.bindJob({
           attemptId: attempt.id,
           creationIdentity: attempt.creation_identity,
           generation: attempt.generation,
           remoteJobId: lookup.remoteJobId,
           remoteExecutionId: lookup.remoteExecutionId,
-          proof: lookup.proof,
+          remoteDedupExpiresAt: lookup.dedupExpiresAt || null,
         })
-        const releasedAttempt = term.attempt || boundRes.attempt
-        const releasedOk = term.released !== false && releasedAttempt?.blocks_new_send === false
+
+        if (!boundRes.bound) {
+          return {
+            success: false,
+            outcome: 'refused',
+            message:
+              boundRes.reason === 'already_closed'
+                ? 'Não foi possível vincular o job remoto recuperado: a tentativa já foi encerrada.'
+                : `Não foi possível vincular o job remoto recuperado (${boundRes.reason || 'recusado'}).`,
+            attempt: boundRes.attempt || attempt,
+          }
+        }
+
+        if (lookup.state === 'terminated_verified' && lookup.irreversible && lookup.proof) {
+          const term = await params.rpc.confirmExecutorTerminated({
+            attemptId: attempt.id,
+            creationIdentity: attempt.creation_identity,
+            generation: attempt.generation,
+            remoteJobId: lookup.remoteJobId,
+            remoteExecutionId: lookup.remoteExecutionId,
+            proof: lookup.proof,
+          })
+          const releasedAttempt = term.attempt || boundRes.attempt
+          const releasedOk = term.released !== false && releasedAttempt?.blocks_new_send === false
+          return {
+            success: releasedOk,
+            outcome: releasedOk ? 'released' : 'refused',
+            message: releasedOk
+              ? 'Job localizado pela identidade de criação e encerramento irreversível verificado.'
+              : `Job vinculado, mas a liberação para novo envio foi recusada (${term.reason || 'bloqueio mantido'}).`,
+            attempt: releasedAttempt,
+          }
+        }
+
+        return {
+          success: false,
+          outcome: 'pending',
+          message: 'Job remoto recuperado e vinculado pela mesma identidade de criação; aguardando término irreversível para liberar novo envio.',
+          attempt: boundRes.attempt,
+        }
+      }
+
+      // Not found in remote supervisor: check reservation & remote dedup window before releasing unstarted abort
+      const dedupStillActive = attempt.remote_dedup_expires_at
+        ? new Date(attempt.remote_dedup_expires_at).getTime() > now.getTime()
+        : false
+
+      if (dedupStillActive) {
+        return {
+          success: false,
+          outcome: 'pending',
+          message: 'Janela de deduplicação remota ainda ativa; mantendo tentativa bloqueada para evitar envio duplicado.',
+          attempt,
+        }
+      }
+
+      if (new Date(attempt.reservation_expires_at).getTime() <= now.getTime() && lookup.dedupExhausted === true) {
+        const term = await params.rpc.confirmExecutorTerminated({
+          attemptId: attempt.id,
+          creationIdentity: attempt.creation_identity,
+          generation: attempt.generation,
+          remoteJobId: null,
+          remoteExecutionId: null,
+          proof: {
+            proof_kind: 'unstarted_local_abort',
+            supervisor_dedup_exhausted: true,
+            irreversible: true,
+            checked_at: now.toISOString(),
+          },
+        })
+        const releasedAttempt = term.attempt || attempt
+        const releasedOk = term.released !== false && releasedAttempt.blocks_new_send === false
         return {
           success: releasedOk,
+          outcome: releasedOk ? 'released' : 'refused',
           message: releasedOk
-            ? 'Job localizado pela identidade de criação e encerramento irreversível verificado.'
-            : `Job vinculado, mas a liberação para novo envio foi recusada (${term.reason || 'bloqueio mantido'}).`,
+            ? 'Reserva expirada sem job remoto criado; novo envio manual liberado.'
+            : `Não foi possível liberar novo envio (${term.reason || 'bloqueio mantido'}).`,
           attempt: releasedAttempt,
         }
       }
 
-      return {
-        success: true,
-        message: 'Job remoto recuperado e vinculado pela mesma identidade de criação.',
-        attempt: boundRes.attempt,
+      if (new Date(attempt.reservation_expires_at).getTime() <= now.getTime()) {
+        return {
+          success: false,
+          outcome: 'pending',
+          message: 'Janela de deduplicação remota não confirmada como encerrada pelo supervisor; mantendo bloqueio preventivo.',
+          attempt,
+        }
       }
-    }
 
-    // Not found in remote supervisor: check reservation & remote dedup window before releasing unstarted abort
-    const dedupStillActive = attempt.remote_dedup_expires_at
-      ? new Date(attempt.remote_dedup_expires_at).getTime() > now.getTime()
-      : false
-
-    if (dedupStillActive) {
       return {
-        success: true,
-        message: 'Janela de deduplicação remota ainda ativa; mantendo tentativa bloqueada para evitar envio duplicado.',
+        success: false,
+        outcome: 'pending',
+        message: 'Nenhum job remoto criado ainda dentro da reserva atual; tentativa segue bloqueada até expiração e prova do supervisor.',
         attempt,
       }
     }
 
-    if (new Date(attempt.reservation_expires_at).getTime() <= now.getTime() && lookup.dedupExhausted === true) {
+    // Case 2: remote job is bound — require authenticated irreversible termination proof from supervisor!
+    if (!attempt.remote_execution_id) {
+      return {
+        success: false,
+        outcome: 'pending',
+        message: 'Tentativa sem identificador de execução remota; impossível validar término.',
+        attempt,
+      }
+    }
+
+    const execStatus = await params.supervisor.getExecutionStatus(
+      attempt.remote_job_id,
+      attempt.remote_execution_id
+    )
+
+    if (execStatus.state === 'terminated_verified' && execStatus.irreversible && execStatus.proof) {
       const term = await params.rpc.confirmExecutorTerminated({
         attemptId: attempt.id,
         creationIdentity: attempt.creation_identity,
         generation: attempt.generation,
-        remoteJobId: null,
-        remoteExecutionId: null,
-        proof: {
-          proof_kind: 'unstarted_local_abort',
-          supervisor_dedup_exhausted: true,
-          irreversible: true,
-          checked_at: now.toISOString(),
-        },
+        remoteJobId: attempt.remote_job_id,
+        remoteExecutionId: attempt.remote_execution_id,
+        proof: execStatus.proof,
       })
       const releasedAttempt = term.attempt || attempt
       const releasedOk = term.released !== false && releasedAttempt.blocks_new_send === false
       return {
         success: releasedOk,
+        outcome: releasedOk ? 'released' : 'refused',
         message: releasedOk
-          ? 'Reserva expirada sem job remoto criado; novo envio manual liberado.'
-          : `Não foi possível liberar novo envio (${term.reason || 'bloqueio mantido'}).`,
+          ? 'Término irreversível comprovado pelo supervisor; resultado original preservado e novo envio liberado.'
+          : `Término remoto reportado, mas a liberação para novo envio foi recusada (${term.reason || 'bloqueio mantido'}).`,
         attempt: releasedAttempt,
       }
     }
 
-    if (new Date(attempt.reservation_expires_at).getTime() <= now.getTime()) {
-      return {
-        success: true,
-        message: 'Janela de deduplicação remota não confirmada como encerrada pelo supervisor; mantendo bloqueio preventivo.',
-        attempt,
-      }
-    }
-
-    return {
-      success: true,
-      message: 'Nenhum job remoto criado ainda dentro da reserva atual.',
-      attempt,
-    }
-  }
-
-  // Case 2: remote job is bound — require authenticated irreversible termination proof from supervisor!
-  if (!attempt.remote_execution_id) {
     return {
       success: false,
-      message: 'Tentativa sem identificador de execução remota; impossível validar término.',
+      outcome: 'pending',
+      message: 'Executor ainda pode transmitir ou aguarda prova autenticada de término irreversível (timeout/lease expirado não liberam novo envio).',
       attempt,
     }
-  }
-
-  const execStatus = await params.supervisor.getExecutionStatus(
-    attempt.remote_job_id,
-    attempt.remote_execution_id
-  )
-
-  if (execStatus.state === 'terminated_verified' && execStatus.irreversible && execStatus.proof) {
-    const term = await params.rpc.confirmExecutorTerminated({
-      attemptId: attempt.id,
-      creationIdentity: attempt.creation_identity,
-      generation: attempt.generation,
-      remoteJobId: attempt.remote_job_id,
-      remoteExecutionId: attempt.remote_execution_id,
-      proof: execStatus.proof,
-    })
-    const releasedAttempt = term.attempt || attempt
-    const releasedOk = term.released !== false && releasedAttempt.blocks_new_send === false
+  } catch (err) {
     return {
-      success: releasedOk,
-      message: releasedOk
-        ? 'Término irreversível comprovado pelo supervisor; resultado original preservado e novo envio liberado.'
-        : `Término remoto reportado, mas a liberação para novo envio foi recusada (${term.reason || 'bloqueio mantido'}).`,
-      attempt: releasedAttempt,
+      success: false,
+      outcome: 'error',
+      message: err instanceof Error ? err.message : 'Falha na reconciliação do executor isolado de e-mail.',
     }
-  }
-
-  return {
-    success: true,
-    message: 'Executor ainda pode transmitir ou aguarda prova autenticada de término irreversível (timeout/lease expirado não liberam novo envio).',
-    attempt,
   }
 }
 

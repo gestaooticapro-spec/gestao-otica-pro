@@ -513,12 +513,15 @@ test('Daily closing revisions, conflict control, recipient history, fail-closed 
     assert.equal(lostDisp.attempt.remote_job_id, null)
 
     // Reconcile recovers remoteJobId + remoteExecutionId by creation_identity without creating a duplicate job!
+    // Recovered job without verified termination keeps blocks_new_send = true, so reconcile returns success: false (pending)
     const recovered = await reconcileDailyClosingEmailAttempt({
       supervisor: sim,
       rpc,
       attemptId: lostDisp.attempt.id,
     })
-    assert.equal(recovered.success, true)
+    assert.equal(recovered.success, false)
+    assert.equal(recovered.outcome, 'pending')
+    assert.equal(recovered.attempt.blocks_new_send, true)
     assert.ok(recovered.attempt.remote_job_id)
 
     // Expire before transmission starts -> late executor attempt to beginTransmission is rejected!
@@ -812,6 +815,275 @@ test('Achados #5 e #10: hash detecta mudanca de forma/data com mesmo valor e sup
     assert.equal(refusedCase2.success, false)
     assert.equal(refusedCase2.attempt.blocks_new_send, true)
     assert.equal(/novo envio liberado/i.test(refusedCase2.message), false)
+  } finally {
+    await db.close()
+  }
+})
+
+test('Achados #5 e #10 (rodada final): hash canonico 16 tabelas/sem colisao de delimitador e reconcile fail-closed em todos os ramos bloqueados', async () => {
+  const db = await setupDailyClosingDb()
+  try {
+    await db.exec(`
+      create table customers (
+        id bigint primary key,
+        tenant_id uuid not null,
+        store_id bigint not null,
+        full_name text
+      );
+      create table pix_sale_charges (
+        id bigint primary key,
+        tenant_id uuid not null,
+        store_id bigint not null,
+        venda_id bigint,
+        settlement_pagamento_id bigint,
+        txid text,
+        amount numeric(14,2),
+        status text,
+        settlement_status text,
+        paid_at timestamptz,
+        provider_settled_at timestamptz,
+        provider_end_to_end_id text,
+        provider_settlement_amount numeric(14,2),
+        settlement_date_origin text,
+        created_at timestamptz
+      );
+      create table caixa_movimentacoes (
+        id bigint primary key,
+        tenant_id uuid not null,
+        store_id bigint not null,
+        caixa_id bigint,
+        tipo text,
+        forma_pagamento text,
+        valor numeric(14,2),
+        descricao text,
+        categoria text,
+        created_at timestamptz
+      );
+      insert into customers values (1, '${TENANT_A}', 1, 'Cliente Original');
+      insert into pix_sale_charges values (1, '${TENANT_A}', 1, 10, null, 'tx-1', 150.00, 'PAID', 'PENDING', '2026-12-07T15:00:00Z', null, null, null, null, '2026-12-07T14:59:00Z');
+      insert into caixa_movimentacoes values (1, '${TENANT_A}', 1, 1, 'Saida', 'Dinheiro', 50.00, 'A:B', 'C', '2026-12-07T16:00:00Z');
+    `)
+
+    const hashBase = (await db.query(`select compute_daily_closing_source_state_hash($1, 1, '2026-12-07'::date) h`, [TENANT_A])).rows[0].h
+
+    // Delimiter boundary ambiguity check: ('A:B', 'C') !== ('A', 'B:C')
+    await db.query(`update caixa_movimentacoes set descricao = 'A', categoria = 'B:C' where id = 1`)
+    const hashDelimiter = (await db.query(`select compute_daily_closing_source_state_hash($1, 1, '2026-12-07'::date) h`, [TENANT_A])).rows[0].h
+    assert.notEqual(hashBase, hashDelimiter)
+
+    // Joined name mutation check (customers & employees)
+    await db.query(`update customers set full_name = 'Cliente Alterado' where id = 1`)
+    const hashCust = (await db.query(`select compute_daily_closing_source_state_hash($1, 1, '2026-12-07'::date) h`, [TENANT_A])).rows[0].h
+    assert.notEqual(hashDelimiter, hashCust)
+
+    await db.query(`update employees set full_name = 'Operador Alterado' where id = 1`)
+    const hashEmp = (await db.query(`select compute_daily_closing_source_state_hash($1, 1, '2026-12-07'::date) h`, [TENANT_A])).rows[0].h
+    assert.notEqual(hashCust, hashEmp)
+
+    // Preview captured at hashEmp, then pix_sale_charges.created_at changes -> save_daily_closing_revision MUST reject!
+    await db.query(
+      `insert into daily_closing_previews (preview_id, tenant_id, store_id, closing_date, base_revision_number, preview_hash, source_state_hash, payload, created_by_user_id, expires_at)
+       values ($1, $2, 1, '2026-12-07', 0, 'hash-pix-1', $4, '{}'::jsonb, $3, now() + interval '15 minutes')`,
+      [PREVIEW_1, TENANT_A, USER_1, hashEmp]
+    )
+    await db.query(`update pix_sale_charges set created_at = '2026-12-06T14:59:00Z' where id = 1`)
+    const hashPixMoved = (await db.query(`select compute_daily_closing_source_state_hash($1, 1, '2026-12-07'::date) h`, [TENANT_A])).rows[0].h
+    assert.notEqual(hashEmp, hashPixMoved)
+
+    await assert.rejects(
+      db.query(
+        `select save_daily_closing_revision($1, 1, '2026-12-07'::date, $2, 1, 0, $3, 'hash-pix-1', '{}'::jsonb, $4::jsonb, '[]'::jsonb, '{}'::jsonb, '[]'::jsonb, '[]'::jsonb)`,
+        [TENANT_A, USER_1, PREVIEW_1, JSON.stringify(makeDummySummary())]
+      )
+    )
+
+    // Save with fresh preview hash
+    await db.query(
+      `insert into daily_closing_previews (preview_id, tenant_id, store_id, closing_date, base_revision_number, preview_hash, source_state_hash, payload, created_by_user_id, expires_at)
+       values ($1, $2, 1, '2026-12-07', 0, 'hash-pix-2', $4, '{}'::jsonb, $3, now() + interval '15 minutes')`,
+      [PREVIEW_2, TENANT_A, USER_1, hashPixMoved]
+    )
+    const rev1 = (await db.query(
+      `select save_daily_closing_revision($1, 1, '2026-12-07'::date, $2, 1, 0, $3, 'hash-pix-2', '{}'::jsonb, $4::jsonb, '[]'::jsonb, '{}'::jsonb, '[]'::jsonb, '[]'::jsonb) r`,
+      [TENANT_A, USER_1, PREVIEW_2, JSON.stringify(makeDummySummary())]
+    )).rows[0].r
+    await db.query(`select save_daily_closing_recipient($1, 1, $2, 1, 'dono@otica.com.br', 0)`, [TENANT_A, USER_1])
+
+    // #10: Late bind idempotency / conflict + dispatchDailyClosingEmailAttempt blocking late_reconciliation
+    const rpc = makePgRpcAdapter(db)
+    const resExp = await rpc.reserveAttempt({
+      tenantId: TENANT_A,
+      storeId: 1,
+      closingDate: '2026-12-07',
+      revisionId: rev1.revision_id,
+      recipientEmail: 'dono@otica.com.br',
+      recipientRevision: 1,
+      userId: USER_1,
+      employeeId: 1,
+      attemptKey: 'cccccccc-cccc-4ccc-8ccc-cccccccccc20',
+      creationIdentity: 'dddddddd-dddd-4ddd-8ddd-dddddddddd20',
+      reservationTtlSeconds: 300,
+    })
+    await rpc.expireUnstarted({
+      attemptId: resExp.attempt.id,
+      creationIdentity: resExp.attempt.creation_identity,
+      generation: resExp.attempt.generation,
+      reason: 'Expirado antes do bind.',
+    })
+
+    // First late bind sets remote_job_id; second identical late bind is idempotent; conflicting job raises BIND_CONFLICT
+    const lateBind1 = await rpc.bindJob({
+      attemptId: resExp.attempt.id,
+      creationIdentity: resExp.attempt.creation_identity,
+      generation: resExp.attempt.generation,
+      remoteJobId: 'job-20',
+      remoteExecutionId: 'exec-20',
+    })
+    assert.equal(lateBind1.bound, true)
+    assert.equal(lateBind1.late_reconciliation, true)
+
+    const lateBindIdem = await rpc.bindJob({
+      attemptId: resExp.attempt.id,
+      creationIdentity: resExp.attempt.creation_identity,
+      generation: resExp.attempt.generation,
+      remoteJobId: 'job-20',
+      remoteExecutionId: 'exec-20',
+    })
+    assert.equal(lateBindIdem.bound, true)
+    assert.equal(lateBindIdem.idempotent, true)
+
+    await assert.rejects(
+      rpc.bindJob({
+        attemptId: resExp.attempt.id,
+        creationIdentity: resExp.attempt.creation_identity,
+        generation: resExp.attempt.generation,
+        remoteJobId: 'job-OTHER',
+        remoteExecutionId: 'exec-20',
+      }),
+      /BIND_CONFLICT/
+    )
+
+    // dispatchDailyClosingEmailAttempt must return success: false if bindJob reports late_reconciliation
+    const lateDispatch = await dispatchDailyClosingEmailAttempt({
+      supervisor: {
+        isRealProductionSupervisor: true,
+        mode: 'http_isolated_supervisor',
+        async createOrLookupJob() {
+          return { remoteJobId: 'job-late-disp', remoteExecutionId: 'exec-late-disp' }
+        },
+      },
+      rpc: {
+        ...rpc,
+        reserveAttempt: async () => ({ replayed: false, attempt: resExp.attempt }),
+        bindJob: async () => ({ bound: true, late_reconciliation: true, attempt: lateBind1.attempt }),
+      },
+      tenantId: TENANT_A,
+      storeId: 1,
+      storeName: 'Loja Centro',
+      closingDate: '2026-12-07',
+      revisionId: rev1.revision_id,
+      revisionNumber: 1,
+      recipientEmail: 'dono@otica.com.br',
+      recipientRevision: 1,
+      userId: USER_1,
+      employeeId: 1,
+      attemptKey: 'cccccccc-cccc-4ccc-8ccc-cccccccccc21',
+    })
+    assert.equal(lateDispatch.success, false)
+
+    // Release resExp via verified proof before reserving the next attempt for the same closingDate
+    const relResExp = await rpc.confirmExecutorTerminated({
+      attemptId: lateBind1.attempt.id,
+      creationIdentity: lateBind1.attempt.creation_identity,
+      generation: lateBind1.attempt.generation,
+      remoteJobId: lateBind1.attempt.remote_job_id,
+      remoteExecutionId: lateBind1.attempt.remote_execution_id,
+      proof: {
+        proof_kind: 'supervisor_authenticated_terminal',
+        generation: lateBind1.attempt.generation,
+        remote_job_id: lateBind1.attempt.remote_job_id,
+        remote_execution_id: lateBind1.attempt.remote_execution_id,
+        irreversible: true,
+      },
+    })
+    assert.equal(relResExp.released, true)
+
+    // confirmExecutorTerminated with supervisor_authenticated_terminal rejects when row has null job IDs
+    const resNullJob = await rpc.reserveAttempt({
+      tenantId: TENANT_A,
+      storeId: 1,
+      closingDate: '2026-12-07',
+      revisionId: rev1.revision_id,
+      recipientEmail: 'dono@otica.com.br',
+      recipientRevision: 1,
+      userId: USER_1,
+      employeeId: 1,
+      attemptKey: 'cccccccc-cccc-4ccc-8ccc-cccccccccc22',
+      creationIdentity: 'dddddddd-dddd-4ddd-8ddd-dddddddddd22',
+      reservationTtlSeconds: 300,
+    })
+    await assert.rejects(
+      rpc.confirmExecutorTerminated({
+        attemptId: resNullJob.attempt.id,
+        creationIdentity: resNullJob.attempt.creation_identity,
+        generation: resNullJob.attempt.generation,
+        remoteJobId: null,
+        remoteExecutionId: null,
+        proof: { proof_kind: 'supervisor_authenticated_terminal', generation: resNullJob.attempt.generation, irreversible: true },
+      }),
+      /PROOF_INSUFFICIENT/
+    )
+
+    // Every pending/error branch of reconcileDailyClosingEmailAttempt must return success: false
+    const pendingRes1 = await reconcileDailyClosingEmailAttempt({
+      supervisor: {
+        isRealProductionSupervisor: true,
+        mode: 'http_isolated_supervisor',
+        async lookupByCreationIdentity() { return { found: false, dedupExhausted: false } },
+      },
+      rpc: {
+        ...rpc,
+        getAttemptById: async () => ({
+          ...resNullJob.attempt,
+          remote_job_id: null,
+          remote_dedup_expires_at: new Date(Date.now() + 60000).toISOString(),
+          blocks_new_send: true,
+        }),
+      },
+      attemptId: resNullJob.attempt.id,
+    })
+    assert.equal(pendingRes1.success, false)
+    assert.equal(pendingRes1.outcome, 'pending')
+
+    const pendingRes2 = await reconcileDailyClosingEmailAttempt({
+      supervisor: {
+        isRealProductionSupervisor: true,
+        mode: 'http_isolated_supervisor',
+        async getExecutionStatus() { return { state: 'executing', irreversible: false } },
+      },
+      rpc: {
+        ...rpc,
+        getAttemptById: async () => ({ ...lateBind1.attempt, blocks_new_send: true }),
+      },
+      attemptId: lateBind1.attempt.id,
+    })
+    assert.equal(pendingRes2.success, false)
+    assert.equal(pendingRes2.outcome, 'pending')
+
+    const errRes = await reconcileDailyClosingEmailAttempt({
+      supervisor: {
+        isRealProductionSupervisor: true,
+        mode: 'http_isolated_supervisor',
+        async getExecutionStatus() { throw new Error('SUPERVISOR_DOWN') },
+      },
+      rpc: {
+        ...rpc,
+        getAttemptById: async () => ({ ...lateBind1.attempt, blocks_new_send: true }),
+      },
+      attemptId: lateBind1.attempt.id,
+    })
+    assert.equal(errRes.success, false)
+    assert.equal(errRes.outcome, 'error')
   } finally {
     await db.close()
   }
