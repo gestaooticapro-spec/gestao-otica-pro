@@ -597,3 +597,112 @@ test('Browser minimal storage scopes by (storeId, userId) and stores zero PIN/to
     [KEY_2]
   )
 })
+
+test('Achado #7: discard_expired_express_attempt_bodies adquire locks em ordem global unica sem inversao entre duas execucoes', async () => {
+  const db = await setupExpressDb()
+  try {
+    await db.exec(`
+      create table lock_trace (
+        seq integer generated always as identity primary key,
+        kind text not null,
+        user_id uuid not null,
+        attempt_key uuid
+      );
+
+      create or replace function public.lock_express_user_scope(
+        p_tenant_id uuid,
+        p_store_id bigint,
+        p_user_id uuid
+      ) returns void language plpgsql as $$
+      begin
+        insert into public.lock_trace (kind, user_id, attempt_key) values ('scope', p_user_id, null);
+        perform pg_advisory_xact_lock(
+          hashtextextended(concat_ws(':', 'express_user_scope', p_tenant_id::text, p_store_id::text, p_user_id::text), 0)
+        );
+      end;
+      $$;
+
+      create or replace function public.lock_express_sale_attempt(
+        p_tenant_id uuid,
+        p_store_id bigint,
+        p_user_id uuid,
+        p_attempt_key uuid
+      ) returns void language plpgsql as $$
+      begin
+        insert into public.lock_trace (kind, user_id, attempt_key) values ('attempt', p_user_id, p_attempt_key);
+        perform pg_advisory_xact_lock(
+          hashtextextended(concat_ws(':', 'express_attempt', p_tenant_id::text, p_store_id::text, p_user_id::text, p_attempt_key::text), 0)
+        );
+      end;
+      $$;
+    `)
+
+    const K_EARLY = '00000000-0000-4000-8000-000000000101' // USER_2, expired (purge at 09:00Z)
+    const K_MID   = '00000000-0000-4000-8000-000000000202' // USER_1, reserved (expires at 10:00Z)
+    const K_BOTH  = '00000000-0000-4000-8000-000000000303' // USER_2, reserved (expires 08:00Z, purge 09:45Z)
+
+    await db.query(
+      `insert into express_sale_attempts (
+         tenant_id, store_id, user_id, attempt_key, modality, payload_version,
+         normalized_body, body_hash, status, reserved_at, expires_at, body_retain_until, created_at, updated_at
+       ) values
+         ($1, 1, $3, $4, 'direct', 2, '{"old":1}'::jsonb, 'h1', 'expired', '2026-11-01T10:00:00Z', '2026-11-01T10:30:00Z', '2026-12-07T09:00:00Z', '2026-11-01T10:00:00Z', '2026-11-01T10:00:00Z'),
+         ($1, 1, $2, $5, 'direct', 2, '{"res":1}'::jsonb, 'h2', 'reserved', '2026-12-07T09:00:00Z', '2026-12-07T10:00:00Z', '2027-01-01T00:00:00Z', '2026-12-07T09:00:00Z', '2026-12-07T09:00:00Z'),
+         ($1, 1, $3, $6, 'pix',    2, '{"both":1}'::jsonb, 'h3', 'reserved', '2026-12-07T07:00:00Z', '2026-12-07T08:00:00Z', '2026-12-07T09:45:00Z', '2026-12-07T07:00:00Z', '2026-12-07T07:00:00Z')`,
+      [TENANT_A, USER_1, USER_2, K_EARLY, K_MID, K_BOTH]
+    )
+
+    // First cutoff (09:50Z): K_EARLY (purge) and K_BOTH (expire) are eligible; K_MID is not yet expired.
+    await db.query(`select discard_expired_express_attempt_bodies('2026-12-07T09:50:00Z'::timestamptz)`)
+    const trace1 = (await db.query(`select kind, user_id, attempt_key from lock_trace order by seq`)).rows
+    assert.deepEqual(
+      trace1.map((r) => `${r.kind}:${r.user_id}:${r.attempt_key || ''}`),
+      [
+        `scope:${USER_2}:`,
+        `attempt:${USER_2}:${K_EARLY}`,
+        `scope:${USER_2}:`,
+        `attempt:${USER_2}:${K_BOTH}`,
+      ]
+    )
+    const afterFirstBoth = (await db.query(
+      `select status, normalized_body from express_sale_attempts where attempt_key = $1`,
+      [K_BOTH]
+    )).rows[0]
+    assert.equal(afterFirstBoth.status, 'expired')
+    assert.equal(afterFirstBoth.normalized_body, null)
+
+    // Reset rows and test second cutoff (10:15Z) where K_MID (USER_1), K_EARLY (USER_2) and K_BOTH (USER_2) are all eligible.
+    // Every lock is acquired at most once in strictly ascending (user_id, attempt_key) order — zero B -> A vs A -> B inversion.
+    await db.query(`truncate table lock_trace restart identity`)
+    await db.query(
+      `update express_sale_attempts set status = 'expired', normalized_body = '{"old":1}'::jsonb, body_discarded_at = null where attempt_key = $1`,
+      [K_EARLY]
+    )
+    await db.query(
+      `update express_sale_attempts set status = 'reserved', normalized_body = '{"both":1}'::jsonb, body_discarded_at = null where attempt_key = $1`,
+      [K_BOTH]
+    )
+
+    await db.query(`select discard_expired_express_attempt_bodies('2026-12-07T10:15:00Z'::timestamptz)`)
+    const trace2 = (await db.query(`select kind, user_id, attempt_key from lock_trace order by seq`)).rows
+    assert.deepEqual(
+      trace2.map((r) => `${r.kind}:${r.user_id}:${r.attempt_key || ''}`),
+      [
+        `scope:${USER_1}:`,
+        `attempt:${USER_1}:${K_MID}`,
+        `scope:${USER_2}:`,
+        `attempt:${USER_2}:${K_EARLY}`,
+        `scope:${USER_2}:`,
+        `attempt:${USER_2}:${K_BOTH}`,
+      ]
+    )
+    const afterSecondBoth = (await db.query(
+      `select status, normalized_body from express_sale_attempts where attempt_key = $1`,
+      [K_BOTH]
+    )).rows[0]
+    assert.equal(afterSecondBoth.status, 'expired')
+    assert.equal(afterSecondBoth.normalized_body, null)
+  } finally {
+    await db.close()
+  }
+})

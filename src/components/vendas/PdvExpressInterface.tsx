@@ -113,6 +113,7 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
     const [activeAttemptKey, setActiveAttemptKey] = useState<string | null>(null)
     const [resumedAttemptBody, setResumedAttemptBody] = useState<NormalizedExpressBodyV2 | null>(null)
     const activeHeadKeyRef = useRef<string | null>(null)
+    const closingAttemptKeyRef = useRef<string | null>(null)
     const checkSeqRef = useRef(0)
 
     const pendingAttemptView =
@@ -135,13 +136,20 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
     useEffect(() => { searchInputRef.current?.focus() }, [])
 
     const checkPendingAttempt = useCallback(async (ref: StoredExpressAttemptRef) => {
+        if (closingAttemptKeyRef.current === ref.attemptKey) {
+            return
+        }
         const seq = ++checkSeqRef.current
         activeHeadKeyRef.current = ref.attemptKey
         setIsCheckingAttempt(true)
         setAttemptFeedback(null)
         try {
             const res = await getExpressSaleAttemptStatus(storeId, ref.attemptKey)
-            if (checkSeqRef.current !== seq || activeHeadKeyRef.current !== ref.attemptKey) {
+            if (
+                checkSeqRef.current !== seq ||
+                activeHeadKeyRef.current !== ref.attemptKey ||
+                closingAttemptKeyRef.current === ref.attemptKey
+            ) {
                 return
             }
             if (!res.success) {
@@ -165,9 +173,17 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                 }
                 return
             }
-            setPendingAttemptState({ attemptKey: ref.attemptKey, view })
+            setPendingAttemptState((prev) =>
+                prev?.attemptKey === ref.attemptKey && prev.view.status === 'committed' && view.status !== 'committed'
+                    ? prev
+                    : { attemptKey: ref.attemptKey, view }
+            )
         } catch {
-            if (checkSeqRef.current !== seq || activeHeadKeyRef.current !== ref.attemptKey) {
+            if (
+                checkSeqRef.current !== seq ||
+                activeHeadKeyRef.current !== ref.attemptKey ||
+                closingAttemptKeyRef.current === ref.attemptKey
+            ) {
                 return
             }
             setPendingAttemptState(null)
@@ -220,9 +236,10 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
     }, [storeId, refreshStoredAttempts])
 
     const handleClosePendingAttempt = async (closeExistingReservation = false) => {
-        if (!pendingAttemptRef) return
-        const seq = ++checkSeqRef.current
+        if (!pendingAttemptRef || closingAttemptKeyRef.current === pendingAttemptRef.attemptKey) return
         const targetKey = pendingAttemptRef.attemptKey
+        closingAttemptKeyRef.current = targetKey
+        const seq = ++checkSeqRef.current
         setIsCheckingAttempt(true)
         setAttemptFeedback(null)
         try {
@@ -231,6 +248,38 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                 attemptKey: targetKey,
                 closeExistingReservation,
             })
+            if (res.success && res.canStartNew) {
+                removeStoredExpressAttemptRef(storeId, targetKey, undefined, currentUserId)
+                const remaining = readAllStoredExpressAttemptRefs(storeId, undefined, currentUserId)
+                setPendingAttemptsCount(remaining.length)
+                if (activeHeadKeyRef.current === targetKey) {
+                    checkSeqRef.current += 1
+                    const nextRef = remaining[0] ?? null
+                    activeHeadKeyRef.current = nextRef?.attemptKey ?? null
+                    setPendingAttemptRef(nextRef)
+                    setPendingAttemptState(null)
+                    setActiveAttemptKey(null)
+                    setResumedAttemptBody(null)
+                    closingAttemptKeyRef.current = null
+                    if (nextRef) {
+                        setAttemptFeedback('Tentativa encerrada. Ainda há outra tentativa pendente em outra aba.')
+                        void checkPendingAttempt(nextRef)
+                    } else {
+                        setAttemptFeedback('Tentativa encerrada sem venda gravada. Você já pode iniciar uma nova tentativa.')
+                        setIsCheckingAttempt(false)
+                    }
+                }
+                return
+            }
+            if (res.success && res.outcome === 'already_committed') {
+                if (activeHeadKeyRef.current === targetKey) {
+                    checkSeqRef.current += 1
+                    setPendingAttemptState({ attemptKey: targetKey, view: res.attempt })
+                    setAttemptFeedback('A venda original já foi confirmada para esta chave.')
+                    setIsCheckingAttempt(false)
+                }
+                return
+            }
             if (checkSeqRef.current !== seq || activeHeadKeyRef.current !== targetKey) {
                 return
             }
@@ -239,37 +288,22 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                 return
             }
             if (res.outcome === 'reservation_found') {
-                setPendingAttemptState({ attemptKey: targetKey, view: res.attempt })
+                setPendingAttemptState((prev) =>
+                    prev?.attemptKey === targetKey && prev.view.status === 'committed'
+                        ? prev
+                        : { attemptKey: targetKey, view: res.attempt }
+                )
                 setAttemptFeedback('Reserva localizada no servidor. Retome a venda ou confirme o encerramento.')
                 return
-            }
-            if (res.outcome === 'already_committed') {
-                setPendingAttemptState({ attemptKey: targetKey, view: res.attempt })
-                setAttemptFeedback('A venda original já foi confirmada para esta chave.')
-                return
-            }
-            if (res.canStartNew) {
-                removeStoredExpressAttemptRef(storeId, targetKey, undefined, currentUserId)
-                const remaining = readAllStoredExpressAttemptRefs(storeId, undefined, currentUserId)
-                setPendingAttemptsCount(remaining.length)
-                const nextRef = remaining[0] ?? null
-                activeHeadKeyRef.current = nextRef?.attemptKey ?? null
-                setPendingAttemptRef(nextRef)
-                setPendingAttemptState(null)
-                setActiveAttemptKey(null)
-                setResumedAttemptBody(null)
-                if (nextRef) {
-                    setAttemptFeedback('Tentativa encerrada. Ainda há outra tentativa pendente em outra aba.')
-                    void checkPendingAttempt(nextRef)
-                } else {
-                    setAttemptFeedback('Tentativa encerrada sem venda gravada. Você já pode iniciar uma nova tentativa.')
-                }
             }
         } catch {
             if (checkSeqRef.current === seq && activeHeadKeyRef.current === targetKey) {
                 setAttemptFeedback('A resposta do encerramento se perdeu. Consulte novamente pela mesma chave antes de tentar outra venda.')
             }
         } finally {
+            if (closingAttemptKeyRef.current === targetKey) {
+                closingAttemptKeyRef.current = null
+            }
             if (checkSeqRef.current === seq) {
                 setIsCheckingAttempt(false)
             }

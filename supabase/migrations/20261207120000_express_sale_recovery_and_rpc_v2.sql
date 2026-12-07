@@ -685,17 +685,28 @@ declare
   v_count integer := 0;
   v_step integer := 0;
 begin
-  -- First expire abandoned active reservations under the user-scope then attempt lock so late callers observe expired status.
+  -- Single globally ordered pass over all rows needing expiration and/or body purge:
+  -- locks each (tenant, store, user, attempt_key) at most once in canonical order (user scope -> attempt key)
+  -- to guarantee lock ordering cannot invert across concurrent cleanups.
   for v_row in
     select tenant_id, store_id, user_id, attempt_key
     from public.express_sale_attempts
-    where status = 'reserved'
+    where (
+      status = 'reserved'
       and expires_at is not null
       and expires_at <= p_now
+    )
+    or (
+      status in ('committed', 'failed_before_sale', 'closed_no_sale', 'expired')
+      and body_retain_until is not null
+      and body_retain_until <= p_now
+      and normalized_body is not null
+    )
     order by tenant_id, store_id, user_id, attempt_key
   loop
     perform public.lock_express_user_scope(v_row.tenant_id, v_row.store_id, v_row.user_id);
     perform public.lock_express_sale_attempt(v_row.tenant_id, v_row.store_id, v_row.user_id, v_row.attempt_key);
+
     update public.express_sale_attempts
     set status = 'expired',
         terminated_at = coalesce(terminated_at, p_now),
@@ -708,20 +719,7 @@ begin
       and status = 'reserved'
       and expires_at is not null
       and expires_at <= p_now;
-  end loop;
 
-  -- Discard retained bodies past body_retain_until while preserving minimal terminal row so key can never be reused.
-  for v_row in
-    select tenant_id, store_id, user_id, attempt_key
-    from public.express_sale_attempts
-    where status in ('committed', 'failed_before_sale', 'closed_no_sale', 'expired')
-      and body_retain_until is not null
-      and body_retain_until <= p_now
-      and normalized_body is not null
-    order by tenant_id, store_id, user_id, attempt_key
-  loop
-    perform public.lock_express_user_scope(v_row.tenant_id, v_row.store_id, v_row.user_id);
-    perform public.lock_express_sale_attempt(v_row.tenant_id, v_row.store_id, v_row.user_id, v_row.attempt_key);
     update public.express_sale_attempts
     set normalized_body = null,
         body_discarded_at = coalesce(body_discarded_at, p_now),
