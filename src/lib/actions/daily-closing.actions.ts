@@ -19,6 +19,22 @@ import {
   type SaleIndicationRecord,
   type SaleLifecycleEventRecord,
 } from '@/lib/daily-closing/calculator'
+import type {
+  CashboxComparisonSnapshot,
+  CashboxLinkBucket,
+  CashboxMovementCandidate,
+  CashboxMovementLinkInput,
+  DailyClosingEmailAttemptDto,
+  DailyClosingPreviewResult,
+  DailyClosingRecipientDto,
+  DailyClosingRecipientHistoryDto,
+  DailyClosingRevisionDto,
+  DailyClosingSaleDetailRow,
+  DailyClosingSummary,
+  LostSaleInput,
+  ManualClosingFields,
+  RevisionDiffItem,
+} from '@/lib/daily-closing/types'
 import {
   formatIsoDateToBr,
   getComparativePeriodRanges,
@@ -36,39 +52,19 @@ import {
   type EmailAttemptRpcAdapter,
 } from '@/lib/daily-closing/email-supervisor'
 import { renderDailyClosingEmailHtml, renderDailyClosingEmailSubject } from '@/lib/daily-closing/html-renderer'
-import type {
-  CashboxComparisonSnapshot,
-  CashboxLinkBucket,
-  CashboxMovementCandidate,
-  CashboxMovementLinkInput,
-  DailyClosingEmailAttemptDto,
-  DailyClosingPreviewResult,
-  DailyClosingRecipientDto,
-  DailyClosingRecipientHistoryDto,
-  DailyClosingRevisionDto,
-  DailyClosingSummary,
-  LostSaleInput,
-  ManualClosingFields,
-  RevisionDiffItem,
-} from '@/lib/daily-closing/types'
 
-type VerifiedActor = {
+type VerifiedSessionActor = {
   userId: string
   tenantId: string
   storeId: number
   storeName: string
   role: string
-  employeeId: number
-  employeeName: string
 }
 
-async function authorizeDailyClosingActor(params: {
-  storeId: number
-  authToken: string | null
-  purpose: EmployeeAuthorizationPurpose
-  context: string
-}): Promise<{ ok: true; actor: VerifiedActor; admin: any } | { ok: false; message: string }> {
-  if (!Number.isSafeInteger(params.storeId) || params.storeId <= 0) {
+async function authenticateDailyClosingSession(storeId: number): Promise<
+  { ok: true; actor: VerifiedSessionActor; admin: any } | { ok: false; message: string }
+> {
+  if (!Number.isSafeInteger(storeId) || storeId <= 0) {
     return { ok: false, message: 'Loja inválida.' }
   }
 
@@ -92,7 +88,7 @@ async function authorizeDailyClosingActor(params: {
     return { ok: false, message: 'Perfil sem permissão operacional para o Fechamento Diário.' }
   }
 
-  if (profile.role !== 'admin' && Number(profile.store_id) !== params.storeId) {
+  if (profile.role !== 'admin' && Number(profile.store_id) !== storeId) {
     return { ok: false, message: 'Acesso negado: loja fora da autorização do usuário.' }
   }
 
@@ -100,21 +96,54 @@ async function authorizeDailyClosingActor(params: {
   const { data: storeRow } = await admin
     .from('stores')
     .select('id, tenant_id, name')
-    .eq('id', params.storeId)
+    .eq('id', storeId)
     .maybeSingle()
 
   if (!storeRow || storeRow.tenant_id !== profile.tenant_id) {
     return { ok: false, message: 'Acesso negado: loja não pertence à empresa.' }
   }
 
-  const featureRes = await getTenantFeatureSettingsForStore(params.storeId)
+  const featureRes = await getTenantFeatureSettingsForStore(storeId)
   if (!featureRes.success || !featureRes.data.daily_closing_email_enabled) {
     return { ok: false, message: 'O módulo Fechamento Diário está desativado nas opções da empresa.' }
   }
 
+  return {
+    ok: true,
+    actor: {
+      userId: user.id,
+      tenantId: profile.tenant_id,
+      storeId,
+      storeName: storeRow.name || `Loja ${storeId}`,
+      role: profile.role,
+    },
+    admin,
+  }
+}
+
+type VerifiedActor = {
+  userId: string
+  tenantId: string
+  storeId: number
+  storeName: string
+  role: string
+  employeeId: number
+  employeeName: string
+}
+
+async function authorizeDailyClosingActor(params: {
+  storeId: number
+  authToken: string | null
+  purpose: EmployeeAuthorizationPurpose
+  context: string
+}): Promise<{ ok: true; actor: VerifiedActor; admin: any } | { ok: false; message: string }> {
+  const session = await authenticateDailyClosingSession(params.storeId)
+  if (!session.ok) return session
+  const { actor: baseActor, admin } = session
+
   const verifiedAuth = verifyEmployeeAuthorization(params.authToken, {
-    userId: user.id,
-    tenantId: profile.tenant_id,
+    userId: baseActor.userId,
+    tenantId: baseActor.tenantId,
     storeId: params.storeId,
     purpose: params.purpose,
     context: params.context,
@@ -129,7 +158,7 @@ async function authorizeDailyClosingActor(params: {
     .select('id, full_name, is_active, store_id, tenant_id')
     .eq('id', verifiedAuth.employeeId)
     .eq('store_id', params.storeId)
-    .eq('tenant_id', profile.tenant_id)
+    .eq('tenant_id', baseActor.tenantId)
     .maybeSingle()
 
   if (!empRow || empRow.is_active !== true) {
@@ -140,11 +169,11 @@ async function authorizeDailyClosingActor(params: {
     ok: true,
     admin,
     actor: {
-      userId: user.id,
-      tenantId: profile.tenant_id,
+      userId: baseActor.userId,
+      tenantId: baseActor.tenantId,
       storeId: params.storeId,
-      storeName: storeRow.name || `Loja ${params.storeId}`,
-      role: profile.role,
+      storeName: baseActor.storeName,
+      role: baseActor.role,
       employeeId: Number(empRow.id),
       employeeName: String(empRow.full_name || 'Funcionário'),
     },
@@ -257,129 +286,327 @@ function isMovementCompatibleWithBucket(bucket: CashboxLinkBucket, paymentMethod
   return norm.includes('dinheiro')
 }
 
+async function fetchAllPages<T = any>(
+  queryFactory: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message?: string } | null }>,
+  pageSize = 1000
+): Promise<{ data: T[]; error: string | null }> {
+  const rows: T[] = []
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await queryFactory(from, from + pageSize - 1)
+    if (error) {
+      return { data: [], error: error.message || 'Falha de paginação ao consultar registros.' }
+    }
+    const page = data || []
+    rows.push(...page)
+    if (page.length < pageSize) break
+  }
+  return { data: rows, error: null }
+}
+
+async function fetchInChunks<T = any>(
+  ids: number[],
+  chunkQuery: (chunk: number[]) => PromiseLike<{ data: T[] | null; error: { message?: string } | null }>,
+  chunkSize = 200
+): Promise<{ data: T[]; error: string | null }> {
+  if (!ids.length) return { data: [], error: null }
+  const rows: T[] = []
+  for (let i = 0; i < ids.length; i += chunkSize) {
+    const chunk = ids.slice(i, i + chunkSize)
+    const { data, error } = await chunkQuery(chunk)
+    if (error) return { data: [], error: error.message || 'Falha na consulta em lote.' }
+    if (data?.length) rows.push(...data)
+  }
+  return { data: rows, error: null }
+}
+
+function isFreeOrUncategorizedCashboxCategory(category: string | null | undefined): boolean {
+  const norm = normalizeMethodForCashbox(category)
+  return !norm || norm.includes('outro') || norm.includes('divers') || norm.includes('sem categoria')
+}
+
 async function fetchPeriodSources(
   admin: any,
   tenantId: string,
   storeId: number,
   startDate: string,
   endDate: string,
-  includeDetails: boolean
+  mode: 'day' | 'cash_comparative' | 'sales_comparative'
 ): Promise<PeriodSourceData> {
   const { startUtc, endUtc } = getSaoPauloRangeBoundsUtc(startDate, endDate)
   const queryErrors: PeriodSourceData['queryErrors'] = {}
+  const includeReceipts = mode === 'day' || mode === 'cash_comparative'
+  const includeFullDayDetails = mode === 'day'
 
   const [eventsRes, paymentsRes, instOpsRes, pixSaleRes, pixInstRes] = await Promise.all([
-    admin
-      .from('sale_lifecycle_events')
-      .select('id, venda_id, event_type, business_date, occurred_at, origin_context, signed_amount_cents, net_amount_cents, cash_component_cents, financing_component_cents, composition_proven, reverses_event_id')
-      .eq('tenant_id', tenantId)
-      .eq('store_id', storeId)
-      .gte('business_date', startDate)
-      .lte('business_date', endDate),
-    includeDetails
-      ? admin
-          .from('pagamentos')
-          .select('id, venda_id, parcela_id, receipt_operation_id, valor_pago, forma_pagamento, data_pagamento, created_at')
-          .eq('tenant_id', tenantId)
-          .eq('store_id', storeId)
-          .gte('data_pagamento', startDate)
-          .lte('data_pagamento', endDate)
+    fetchAllPages<any>((from, to) =>
+      admin
+        .from('sale_lifecycle_events')
+        .select('id, venda_id, event_type, business_date, occurred_at, origin_context, signed_amount_cents, net_amount_cents, cash_component_cents, financing_component_cents, composition_proven, reverses_event_id')
+        .eq('tenant_id', tenantId)
+        .eq('store_id', storeId)
+        .gte('business_date', startDate)
+        .lte('business_date', endDate)
+        .order('id', { ascending: true })
+        .range(from, to)
+    ),
+    includeReceipts
+      ? fetchAllPages<any>((from, to) =>
+          admin
+            .from('pagamentos')
+            .select('id, venda_id, parcela_id, receipt_operation_id, valor_pago, forma_pagamento, data_pagamento, created_at')
+            .eq('tenant_id', tenantId)
+            .eq('store_id', storeId)
+            .gte('data_pagamento', startDate)
+            .lte('data_pagamento', endDate)
+            .order('id', { ascending: true })
+            .range(from, to)
+        )
       : Promise.resolve({ data: [], error: null }),
-    includeDetails
-      ? admin
-          .from('installment_receipt_operations')
-          .select('id, received_on, received_amount, interest_amount, payment_method, reversed_at')
-          .eq('tenant_id', tenantId)
-          .eq('store_id', storeId)
-          .gte('received_on', startDate)
-          .lte('received_on', endDate)
+    includeReceipts
+      ? fetchAllPages<any>((from, to) =>
+          admin
+            .from('installment_receipt_operations')
+            .select('id, received_on, received_amount, interest_amount, payment_method, reversed_at')
+            .eq('tenant_id', tenantId)
+            .eq('store_id', storeId)
+            .gte('received_on', startDate)
+            .lte('received_on', endDate)
+            .order('id', { ascending: true })
+            .range(from, to)
+        )
       : Promise.resolve({ data: [], error: null }),
-    includeDetails
-      ? admin
-          .from('pix_sale_charges')
-          .select('id, venda_id, pagamento_id, amount, status, settlement_status, paid_at, provider_settled_at, settlement_date_origin, created_at')
-          .eq('tenant_id', tenantId)
-          .eq('store_id', storeId)
-          .gte('created_at', startUtc)
-          .lt('created_at', endUtc)
+    includeReceipts
+      ? fetchAllPages<any>((from, to) =>
+          admin
+            .from('pix_sale_charges')
+            .select('id, venda_id, settlement_pagamento_id, txid, amount, status, settlement_status, paid_at, provider_settled_at, provider_end_to_end_id, provider_settlement_amount, settlement_date_origin, created_at')
+            .eq('tenant_id', tenantId)
+            .eq('store_id', storeId)
+            .gte('created_at', startUtc)
+            .lt('created_at', endUtc)
+            .order('id', { ascending: true })
+            .range(from, to)
+        )
       : Promise.resolve({ data: [], error: null }),
-    includeDetails
-      ? admin
-          .from('pix_installment_charges')
-          .select('id, venda_id, settlement_operation_id, amount, status, settlement_status, paid_at, provider_settled_at, settlement_date_origin, created_at')
-          .eq('tenant_id', tenantId)
-          .eq('store_id', storeId)
-          .gte('created_at', startUtc)
-          .lt('created_at', endUtc)
+    includeReceipts
+      ? fetchAllPages<any>((from, to) =>
+          admin
+            .from('pix_installment_charges')
+            .select('id, venda_id, settlement_operation_id, txid, amount, status, settlement_status, paid_at, provider_settled_at, provider_end_to_end_id, provider_settlement_amount, settlement_date_origin, created_at')
+            .eq('tenant_id', tenantId)
+            .eq('store_id', storeId)
+            .gte('created_at', startUtc)
+            .lt('created_at', endUtc)
+            .order('id', { ascending: true })
+            .range(from, to)
+        )
       : Promise.resolve({ data: [], error: null }),
   ])
 
-  if (eventsRes.error) queryErrors.events = eventsRes.error.message
-  if (paymentsRes.error) queryErrors.payments = paymentsRes.error.message
-  if (instOpsRes.error) queryErrors.installmentOps = instOpsRes.error.message
+  if (eventsRes.error) queryErrors.events = eventsRes.error
+  if (paymentsRes.error) queryErrors.payments = paymentsRes.error
+  if (instOpsRes.error) queryErrors.installmentOps = instOpsRes.error
   if (pixSaleRes.error || pixInstRes.error) {
-    queryErrors.pixPending = pixSaleRes.error?.message || pixInstRes.error?.message || 'Erro Pix'
+    queryErrors.pixPending = pixSaleRes.error || pixInstRes.error || 'Erro Pix'
   }
 
   let saleIndications: SaleIndicationRecord[] = []
-  let reversals: FinancialReversalRecord[] = []
+  const reversals: FinancialReversalRecord[] = []
   let payments: DirectPaymentRecord[] = []
+  let reconstructedPayments: DirectPaymentRecord[] = []
   let installmentOps: InstallmentReceiptOperationRecord[] = []
   const pixPendingCharges: PixPendingChargeRecord[] = []
+  const salesDetails: DailyClosingSaleDetailRow[] = []
 
-  if (includeDetails) {
-    // Also fetch any Pix charges whose provider_settled_at falls inside [startUtc, endUtc) even if created earlier!
-    const [pixSaleSettledRes, pixInstSettledRes, returnsRes, removalsRes, openedVendasRes] = await Promise.all([
-      admin
-        .from('pix_sale_charges')
-        .select('id, venda_id, pagamento_id, amount, status, settlement_status, paid_at, provider_settled_at, settlement_date_origin')
-        .eq('tenant_id', tenantId)
-        .eq('store_id', storeId)
-        .gte('provider_settled_at', startUtc)
-        .lt('provider_settled_at', endUtc),
-      admin
-        .from('pix_installment_charges')
-        .select('id, venda_id, settlement_operation_id, amount, status, settlement_status, paid_at, provider_settled_at, settlement_date_origin')
-        .eq('tenant_id', tenantId)
-        .eq('store_id', storeId)
-        .gte('provider_settled_at', startUtc)
-        .lt('provider_settled_at', endUtc),
-      admin
-        .from('sale_return_operations')
-        .select('id, result, created_at')
-        .eq('tenant_id', tenantId)
-        .eq('store_id', storeId)
-        .gte('created_at', startUtc)
-        .lt('created_at', endUtc),
-      admin
-        .from('direct_payment_removals')
-        .select('id, payment_snapshot, created_at')
-        .eq('tenant_id', tenantId)
-        .eq('store_id', storeId)
-        .gte('created_at', startUtc)
-        .lt('created_at', endUtc),
-      admin
-        .from('vendas')
-        .select('id, indicado_por_status, indicado_por, valor_final')
-        .eq('tenant_id', tenantId)
-        .eq('store_id', storeId)
-        .gte('created_at', startUtc)
-        .lt('created_at', endUtc),
+  if (includeReceipts) {
+    const [
+      pixSaleSettledRes,
+      pixInstSettledRes,
+      removedOriginalRes,
+      walletUsageRes,
+      returnsRes,
+      removalsDayRes,
+      instReversedDayRes,
+      walletRevDayRes,
+      openedVendasRes,
+    ] = await Promise.all([
+      fetchAllPages<any>((from, to) =>
+        admin
+          .from('pix_sale_charges')
+          .select('id, venda_id, settlement_pagamento_id, txid, amount, status, settlement_status, paid_at, provider_settled_at, provider_end_to_end_id, provider_settlement_amount, settlement_date_origin')
+          .eq('tenant_id', tenantId)
+          .eq('store_id', storeId)
+          .gte('provider_settled_at', startUtc)
+          .lt('provider_settled_at', endUtc)
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages<any>((from, to) =>
+        admin
+          .from('pix_installment_charges')
+          .select('id, venda_id, settlement_operation_id, txid, amount, status, settlement_status, paid_at, provider_settled_at, provider_end_to_end_id, provider_settlement_amount, settlement_date_origin')
+          .eq('tenant_id', tenantId)
+          .eq('store_id', storeId)
+          .gte('provider_settled_at', startUtc)
+          .lt('provider_settled_at', endUtc)
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages<any>((from, to) =>
+        admin
+          .from('direct_payment_removals')
+          .select('id, venda_id, payment_id, payment_snapshot, created_at')
+          .eq('tenant_id', tenantId)
+          .eq('store_id', storeId)
+          .gte('payment_snapshot->>data_pagamento', startDate)
+          .lte('payment_snapshot->>data_pagamento', endDate)
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages<any>((from, to) =>
+        admin
+          .from('wallet_transactions')
+          .select('id, related_venda_id, payment_id, amount, operation_type, operation_payload, created_at')
+          .eq('tenant_id', tenantId)
+          .eq('store_id', storeId)
+          .eq('operation_type', 'Uso_Venda')
+          .not('payment_id', 'is', null)
+          .gte('created_at', startUtc)
+          .lt('created_at', endUtc)
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      includeFullDayDetails
+        ? fetchAllPages<any>((from, to) =>
+            admin
+              .from('sale_return_operations')
+              .select('id, result, created_at')
+              .eq('tenant_id', tenantId)
+              .eq('store_id', storeId)
+              .gte('created_at', startUtc)
+              .lt('created_at', endUtc)
+              .order('id', { ascending: true })
+              .range(from, to)
+          )
+        : Promise.resolve({ data: [], error: null }),
+      includeFullDayDetails
+        ? fetchAllPages<any>((from, to) =>
+            admin
+              .from('direct_payment_removals')
+              .select('id, venda_id, payment_id, payment_snapshot, created_at')
+              .eq('tenant_id', tenantId)
+              .eq('store_id', storeId)
+              .gte('created_at', startUtc)
+              .lt('created_at', endUtc)
+              .order('id', { ascending: true })
+              .range(from, to)
+          )
+        : Promise.resolve({ data: [], error: null }),
+      includeFullDayDetails
+        ? fetchAllPages<any>((from, to) =>
+            admin
+              .from('installment_receipt_operations')
+              .select('id, received_amount, reversed_at')
+              .eq('tenant_id', tenantId)
+              .eq('store_id', storeId)
+              .gte('reversed_at', startUtc)
+              .lt('reversed_at', endUtc)
+              .order('id', { ascending: true })
+              .range(from, to)
+          )
+        : Promise.resolve({ data: [], error: null }),
+      includeFullDayDetails
+        ? fetchAllPages<any>((from, to) =>
+            admin
+              .from('wallet_transactions')
+              .select('id, amount, reversed_payment_id, created_at')
+              .eq('tenant_id', tenantId)
+              .eq('store_id', storeId)
+              .not('reversed_payment_id', 'is', null)
+              .gte('created_at', startUtc)
+              .lt('created_at', endUtc)
+              .order('id', { ascending: true })
+              .range(from, to)
+          )
+        : Promise.resolve({ data: [], error: null }),
+      includeFullDayDetails
+        ? fetchAllPages<any>((from, to) =>
+            admin
+              .from('vendas')
+              .select('id, indicado_por_status, indicado_por, valor_final')
+              .eq('tenant_id', tenantId)
+              .eq('store_id', storeId)
+              .gte('created_at', startUtc)
+              .lt('created_at', endUtc)
+              .order('id', { ascending: true })
+              .range(from, to)
+          )
+        : Promise.resolve({ data: [], error: null }),
     ])
 
     if (pixSaleSettledRes.error || pixInstSettledRes.error) {
-      queryErrors.pixPending = pixSaleSettledRes.error?.message || pixInstSettledRes.error?.message
+      queryErrors.pixPending = pixSaleSettledRes.error || pixInstSettledRes.error
     }
-    if (returnsRes.error || removalsRes.error) {
-      queryErrors.reversals = returnsRes.error?.message || removalsRes.error?.message
+    if (removedOriginalRes.error || walletUsageRes.error || returnsRes.error || removalsDayRes.error || instReversedDayRes.error || walletRevDayRes.error) {
+      queryErrors.reversals =
+        returnsRes.error ||
+        removalsDayRes.error ||
+        instReversedDayRes.error ||
+        walletRevDayRes.error ||
+        removedOriginalRes.error ||
+        walletUsageRes.error
     }
     if (openedVendasRes.error) {
-      queryErrors.indications = openedVendasRes.error.message
+      queryErrors.indications = openedVendasRes.error
+    }
+
+    const activePaymentIds = paymentsRes.data.map((p: any) => Number(p.id)).filter(Number.isSafeInteger)
+    const reconstructedRemovedList: Array<{ raw: any; snap: any }> = []
+    for (const rm of removedOriginalRes.data) {
+      const snap = (rm.payment_snapshot || {}) as Record<string, any>
+      const pid = Number(rm.payment_id || snap.id || 0)
+      if (!pid || activePaymentIds.includes(pid)) continue
+      reconstructedRemovedList.push({ raw: rm, snap })
+    }
+
+    const allCandidatePaymentIds = Array.from(
+      new Set([
+        ...activePaymentIds,
+        ...reconstructedRemovedList.map((item) => Number(item.raw.payment_id || item.snap.id)),
+      ])
+    )
+    const allCandidateOpIds = Array.from(
+      new Set(instOpsRes.data.map((o: any) => Number(o.id)).filter(Number.isSafeInteger))
+    )
+
+    // Batch lookup Pix charges by canonical settlement IDs so charges created/settled outside the window still link cleanly
+    const [linkedSaleChargesRes, linkedInstChargesRes] = await Promise.all([
+      fetchInChunks<any>(allCandidatePaymentIds, (chunk) =>
+        admin
+          .from('pix_sale_charges')
+          .select('id, venda_id, settlement_pagamento_id, txid, amount, status, settlement_status, paid_at, provider_settled_at, provider_end_to_end_id, provider_settlement_amount, settlement_date_origin')
+          .eq('tenant_id', tenantId)
+          .eq('store_id', storeId)
+          .in('settlement_pagamento_id', chunk)
+      ),
+      fetchInChunks<any>(allCandidateOpIds, (chunk) =>
+        admin
+          .from('pix_installment_charges')
+          .select('id, venda_id, settlement_operation_id, txid, amount, status, settlement_status, paid_at, provider_settled_at, provider_end_to_end_id, provider_settlement_amount, settlement_date_origin')
+          .eq('tenant_id', tenantId)
+          .eq('store_id', storeId)
+          .in('settlement_operation_id', chunk)
+      ),
+    ])
+
+    if (linkedSaleChargesRes.error || linkedInstChargesRes.error) {
+      queryErrors.pixPending = linkedSaleChargesRes.error || linkedInstChargesRes.error
     }
 
     const pixSaleByPaymentId = new Map<number, any>()
-    for (const c of [...(pixSaleRes.data || []), ...(pixSaleSettledRes.data || [])]) {
-      if (c.pagamento_id) pixSaleByPaymentId.set(Number(c.pagamento_id), c)
+    for (const c of [...pixSaleRes.data, ...pixSaleSettledRes.data, ...linkedSaleChargesRes.data]) {
+      const settlementPid = c.settlement_pagamento_id != null ? Number(c.settlement_pagamento_id) : null
+      if (settlementPid) pixSaleByPaymentId.set(settlementPid, c)
       if (c.status === 'PAID' && c.settlement_status !== 'COMPLETED') {
         if (!pixPendingCharges.some((x) => x.id === Number(c.id))) {
           pixPendingCharges.push({
@@ -396,7 +623,7 @@ async function fetchPeriodSources(
     }
 
     const pixInstByOpId = new Map<number, any>()
-    for (const c of [...(pixInstRes.data || []), ...(pixInstSettledRes.data || [])]) {
+    for (const c of [...pixInstRes.data, ...pixInstSettledRes.data, ...linkedInstChargesRes.data]) {
       if (c.settlement_operation_id) pixInstByOpId.set(Number(c.settlement_operation_id), c)
       if (c.status === 'PAID' && c.settlement_status !== 'COMPLETED') {
         if (!pixPendingCharges.some((x) => x.id === Number(c.id) + 1000000000)) {
@@ -413,23 +640,33 @@ async function fetchPeriodSources(
       }
     }
 
-    // Also include settled Pix charges whose provider_settled_at is today even if data_pagamento differed
     const extraPaymentIds = Array.from(pixSaleByPaymentId.keys())
-    const existingPaymentIds = new Set((paymentsRes.data || []).map((p: any) => Number(p.id)))
-    const missingPaymentIds = extraPaymentIds.filter((id) => !existingPaymentIds.has(id))
-    let allPaymentRows = [...(paymentsRes.data || [])]
+    const existingPaymentIds = new Set(activePaymentIds)
+    const reconstructedPaymentIds = new Set(
+      reconstructedRemovedList.map((item) => Number(item.raw.payment_id || item.snap.id))
+    )
+    const missingPaymentIds = extraPaymentIds.filter(
+      (id) => !existingPaymentIds.has(id) && !reconstructedPaymentIds.has(id)
+    )
+    let allPaymentRows = [...paymentsRes.data]
     if (missingPaymentIds.length > 0) {
-      const { data: extraRows } = await admin
-        .from('pagamentos')
-        .select('id, venda_id, parcela_id, receipt_operation_id, valor_pago, forma_pagamento, data_pagamento, created_at')
-        .in('id', missingPaymentIds)
-      if (extraRows?.length) allPaymentRows = [...allPaymentRows, ...extraRows]
+      const extraRowsRes = await fetchInChunks<any>(missingPaymentIds, (chunk) =>
+        admin
+          .from('pagamentos')
+          .select('id, venda_id, parcela_id, receipt_operation_id, valor_pago, forma_pagamento, data_pagamento, created_at')
+          .eq('tenant_id', tenantId)
+          .eq('store_id', storeId)
+          .in('id', chunk)
+      )
+      if (extraRowsRes.error) queryErrors.payments = extraRowsRes.error
+      if (extraRowsRes.data.length) allPaymentRows = [...allPaymentRows, ...extraRowsRes.data]
     }
 
-    payments = allPaymentRows.map((p: any) => {
-      const linkedPix = pixSaleByPaymentId.get(Number(p.id))
+    const toDirectRecord = (p: any, fromRemoval = false): DirectPaymentRecord => {
+      const pid = Number(p.id)
+      const linkedPix = pixSaleByPaymentId.get(pid)
       return {
-        id: Number(p.id),
+        id: pid,
         venda_id: p.venda_id ? Number(p.venda_id) : null,
         parcela_id: p.parcela_id ? Number(p.parcela_id) : null,
         receipt_operation_id: p.receipt_operation_id ? Number(p.receipt_operation_id) : null,
@@ -440,19 +677,76 @@ async function fetchPeriodSources(
         is_pix_integrated: Boolean(linkedPix),
         pix_settlement_origin: linkedPix?.settlement_date_origin || null,
         pix_provider_settled_at: linkedPix?.provider_settled_at || null,
+        pix_end_to_end_id: linkedPix?.provider_end_to_end_id || null,
+        pix_settlement_amount_cents:
+          linkedPix?.provider_settlement_amount != null
+            ? toCents(linkedPix.provider_settlement_amount)
+            : null,
+        reconstructed_from_removal: fromRemoval,
       }
-    })
+    }
+
+    payments = allPaymentRows.map((p: any) => toDirectRecord(p, false))
+    const seenPaymentIds = new Set(payments.map((p) => p.id))
+
+    reconstructedPayments = reconstructedRemovedList
+      .filter(({ raw, snap }) => !seenPaymentIds.has(Number(raw.payment_id || snap.id)))
+      .map(({ raw, snap }) => {
+        const pid = Number(raw.payment_id || snap.id)
+        seenPaymentIds.add(pid)
+        return toDirectRecord(
+          {
+            id: pid,
+            venda_id: raw.venda_id ?? snap.venda_id ?? null,
+            parcela_id: snap.parcela_id ?? null,
+            receipt_operation_id: snap.receipt_operation_id ?? null,
+            valor_pago: snap.valor_pago,
+            forma_pagamento: snap.forma_pagamento ?? null,
+            data_pagamento: snap.data_pagamento ?? null,
+            created_at: snap.created_at ?? raw.created_at,
+          },
+          true
+        )
+      })
+
+    for (const wt of walletUsageRes.data) {
+      const pid = Number(wt.payment_id || 0)
+      if (!pid || seenPaymentIds.has(pid)) continue
+      const opDate = String(wt.operation_payload?.date || toSaoPauloIsoDate(wt.created_at))
+      if (opDate < startDate || opDate > endDate) continue
+      seenPaymentIds.add(pid)
+      reconstructedPayments.push(
+        toDirectRecord(
+          {
+            id: pid,
+            venda_id: wt.related_venda_id ?? wt.operation_payload?.sale ?? null,
+            parcela_id: null,
+            receipt_operation_id: null,
+            valor_pago: Math.abs(Number(wt.amount || 0)),
+            forma_pagamento: 'Crédito em Loja',
+            data_pagamento: opDate,
+            created_at: wt.created_at,
+          },
+          true
+        )
+      )
+    }
 
     const extraOpIds = Array.from(pixInstByOpId.keys())
-    const existingOpIds = new Set((instOpsRes.data || []).map((o: any) => Number(o.id)))
+    const existingOpIds = new Set(activePaymentIds.length >= 0 ? allCandidateOpIds : [])
     const missingOpIds = extraOpIds.filter((id) => !existingOpIds.has(id))
-    let allInstOps = [...(instOpsRes.data || [])]
+    let allInstOps = [...instOpsRes.data]
     if (missingOpIds.length > 0) {
-      const { data: extraOps } = await admin
-        .from('installment_receipt_operations')
-        .select('id, received_on, received_amount, interest_amount, payment_method, reversed_at')
-        .in('id', missingOpIds)
-      if (extraOps?.length) allInstOps = [...allInstOps, ...extraOps]
+      const extraOpsRes = await fetchInChunks<any>(missingOpIds, (chunk) =>
+        admin
+          .from('installment_receipt_operations')
+          .select('id, received_on, received_amount, interest_amount, payment_method, reversed_at')
+          .eq('tenant_id', tenantId)
+          .eq('store_id', storeId)
+          .in('id', chunk)
+      )
+      if (extraOpsRes.error) queryErrors.installmentOps = extraOpsRes.error
+      if (extraOpsRes.data.length) allInstOps = [...allInstOps, ...extraOpsRes.data]
     }
 
     installmentOps = allInstOps.map((op: any) => {
@@ -467,41 +761,152 @@ async function fetchPeriodSources(
         is_pix_integrated: Boolean(linkedPix),
         pix_settlement_origin: linkedPix?.settlement_date_origin || null,
         pix_provider_settled_at: linkedPix?.provider_settled_at || null,
+        pix_end_to_end_id: linkedPix?.provider_end_to_end_id || null,
+        pix_settlement_amount_cents:
+          linkedPix?.provider_settlement_amount != null
+            ? toCents(linkedPix.provider_settlement_amount)
+            : null,
       }
     })
 
-    for (const r of returnsRes.data || []) {
-      const creditAmount = toCents((r.result as any)?.credit_amount ?? (r.result as any)?.refunded_amount ?? 0)
-      if (creditAmount > 0) {
-        reversals.push({
-          id: Number(r.id),
-          amount_cents: creditAmount,
-          business_date: toSaoPauloIsoDate(r.created_at),
-          is_monetary_refund: false,
-        })
+    if (includeFullDayDetails) {
+      for (const r of returnsRes.data) {
+        const resObj = (r.result || {}) as Record<string, any>
+        const returnAmount = toCents(resObj.amount ?? resObj.credit_amount ?? resObj.refunded_amount ?? 0)
+        if (returnAmount > 0) {
+          reversals.push({
+            id: Number(r.id),
+            kind: 'sale_return_credit',
+            amount_cents: returnAmount,
+            business_date: toSaoPauloIsoDate(r.created_at),
+            is_monetary_refund: false,
+          })
+        }
       }
-    }
-    for (const rm of removalsRes.data || []) {
-      const amt = toCents((rm.payment_snapshot as any)?.valor_pago ?? 0)
-      if (amt > 0) {
-        reversals.push({
-          id: Number(rm.id) + 1000000,
-          amount_cents: amt,
-          business_date: toSaoPauloIsoDate(rm.created_at),
-          is_monetary_refund: false,
-        })
+      for (const rm of removalsDayRes.data) {
+        const amt = toCents((rm.payment_snapshot as any)?.valor_pago ?? 0)
+        if (amt > 0) {
+          reversals.push({
+            id: Number(rm.id),
+            kind: 'direct_payment_removal',
+            amount_cents: amt,
+            business_date: toSaoPauloIsoDate(rm.created_at),
+            is_monetary_refund: false,
+          })
+        }
       }
-    }
+      for (const revOp of instReversedDayRes.data) {
+        const amt = toCents(revOp.received_amount ?? 0)
+        if (amt > 0 && revOp.reversed_at) {
+          reversals.push({
+            id: Number(revOp.id),
+            kind: 'installment_reversal',
+            amount_cents: amt,
+            business_date: toSaoPauloIsoDate(revOp.reversed_at),
+            is_monetary_refund: false,
+          })
+        }
+      }
+      for (const wtRev of walletRevDayRes.data) {
+        const amt = Math.abs(toCents(wtRev.amount ?? 0))
+        if (amt > 0) {
+          reversals.push({
+            id: Number(wtRev.id),
+            kind: 'wallet_reversal',
+            amount_cents: amt,
+            business_date: toSaoPauloIsoDate(wtRev.created_at),
+            is_monetary_refund: false,
+          })
+        }
+      }
 
-    saleIndications = (openedVendasRes.data || []).map((v: any) => ({
-      id: Number(v.id),
-      indicado_por_status: v.indicado_por_status || null,
-      indicado_por: v.indicado_por || null,
-      net_amount_cents: toCents(v.valor_final || 0),
-    }))
+      saleIndications = openedVendasRes.data.map((v: any) => ({
+        id: Number(v.id),
+        indicado_por_status: v.indicado_por_status || null,
+        indicado_por: v.indicado_por || null,
+        net_amount_cents: toCents(v.valor_final || 0),
+      }))
+
+      // Build per-sale details rows for all vendas touched in today's events
+      const dayVendaIds = Array.from(
+        new Set(eventsRes.data.map((e: any) => Number(e.venda_id)).filter(Number.isSafeInteger))
+      )
+      if (dayVendaIds.length > 0) {
+        const vendasRes = await fetchInChunks<any>(dayVendaIds, (chunk) =>
+          admin
+            .from('vendas')
+            .select('id, customer_id, employee_id, status, valor_total, valor_final, indicado_por_status, indicado_por')
+            .eq('tenant_id', tenantId)
+            .eq('store_id', storeId)
+            .in('id', chunk)
+        )
+        const customerIds = Array.from(
+          new Set(vendasRes.data.map((v: any) => Number(v.customer_id)).filter(Number.isSafeInteger))
+        )
+        const employeeIds = Array.from(
+          new Set(vendasRes.data.map((v: any) => Number(v.employee_id)).filter(Number.isSafeInteger))
+        )
+        const [customersRes, employeesRes] = await Promise.all([
+          fetchInChunks<any>(customerIds, (chunk) => admin.from('customers').select('id, full_name').in('id', chunk)),
+          fetchInChunks<any>(employeeIds, (chunk) => admin.from('employees').select('id, full_name').in('id', chunk)),
+        ])
+        const customerNameById = new Map(customersRes.data.map((c: any) => [Number(c.id), String(c.full_name || '')]))
+        const employeeNameById = new Map(employeesRes.data.map((e: any) => [Number(e.id), String(e.full_name || '')]))
+        const vendaMap = new Map(vendasRes.data.map((v: any) => [Number(v.id), v]))
+
+        const eventsByVenda = new Map<number, any[]>()
+        for (const ev of eventsRes.data) {
+          const vid = Number(ev.venda_id)
+          const list = eventsByVenda.get(vid) || []
+          list.push(ev)
+          eventsByVenda.set(vid, list)
+        }
+
+        const paymentsByVenda = new Map<number, DirectPaymentRecord[]>()
+        for (const p of [...payments, ...reconstructedPayments]) {
+          if (!p.venda_id) continue
+          const list = paymentsByVenda.get(p.venda_id) || []
+          if (!list.some((x) => x.id === p.id)) list.push(p)
+          paymentsByVenda.set(p.venda_id, list)
+        }
+
+        for (const vid of dayVendaIds.sort((a, b) => a - b)) {
+          const v = vendaMap.get(vid)
+          const vEvents = eventsByVenda.get(vid) || []
+          const vPays = paymentsByVenda.get(vid) || []
+          const closedEv = vEvents.find((e) => e.event_type === 'closed') || vEvents[vEvents.length - 1]
+          const grossCents = vEvents
+            .filter((e) => e.event_type === 'closed')
+            .reduce((acc, e) => acc + Number(e.signed_amount_cents || 0), 0)
+          const netCents = v
+            ? toCents(v.valor_final ?? v.valor_total ?? 0)
+            : closedEv?.net_amount_cents != null
+              ? Number(closedEv.net_amount_cents)
+              : null
+          const paymentSummary = vPays.length
+            ? vPays.map((p) => `${p.forma_pagamento || 'Não informado'}: R$ ${(toCents(p.valor_pago) / 100).toFixed(2)}`).join(', ')
+            : 'Sem pagamento direto no dia'
+          salesDetails.push({
+            vendaId: vid,
+            saleNumber: `#${vid}`,
+            customerName: v?.customer_id ? customerNameById.get(Number(v.customer_id)) || null : null,
+            sellerName: v?.employee_id ? employeeNameById.get(Number(v.employee_id)) || null : null,
+            status: v?.status || closedEv?.event_type || '—',
+            eventTypes: Array.from(new Set(vEvents.map((e) => String(e.event_type)))),
+            grossAmountCents: grossCents,
+            netAmountCents: netCents,
+            cashComponentCents: closedEv?.cash_component_cents != null ? Number(closedEv.cash_component_cents) : null,
+            financingComponentCents: closedEv?.financing_component_cents != null ? Number(closedEv.financing_component_cents) : null,
+            indicatedByStatus: v?.indicado_por_status || null,
+            indicatedByName: v?.indicado_por || null,
+            paymentSummary,
+          })
+        }
+      }
+    }
   }
 
-  const events: SaleLifecycleEventRecord[] = (eventsRes.data || []).map((e: any) => ({
+  const events: SaleLifecycleEventRecord[] = eventsRes.data.map((e: any) => ({
     id: Number(e.id),
     venda_id: Number(e.venda_id),
     event_type: e.event_type,
@@ -521,10 +926,12 @@ async function fetchPeriodSources(
     endDate,
     events,
     payments,
+    reconstructedPayments,
     installmentOps,
     pixPendingCharges,
     reversals,
     saleIndications,
+    salesDetails,
     queryErrors,
   }
 }
@@ -537,6 +944,7 @@ async function fetchCashboxForDate(
 ): Promise<{
   availableMovements: CashboxMovementCandidate[]
   closedCashboxSession: CashboxSessionRecord | null
+  validCaixaIds: Set<number>
   cashboxQueryError: string | null
 }> {
   const { startUtc, endUtc } = getSaoPauloDayBoundsUtc(closingDate)
@@ -550,25 +958,30 @@ async function fetchCashboxForDate(
       .gte('data_abertura', startUtc)
       .lt('data_abertura', endUtc)
       .order('id', { ascending: false }),
-    admin
-      .from('caixa_movimentacoes')
-      .select('id, caixa_id, tipo, forma_pagamento, valor, descricao, categoria, created_at')
-      .eq('tenant_id', tenantId)
-      .eq('store_id', storeId)
-      .eq('tipo', 'Saida')
-      .gte('created_at', startUtc)
-      .lt('created_at', endUtc)
-      .order('created_at', { ascending: true }),
+    fetchAllPages<any>((from, to) =>
+      admin
+        .from('caixa_movimentacoes')
+        .select('id, caixa_id, tipo, forma_pagamento, valor, descricao, categoria, created_at')
+        .eq('tenant_id', tenantId)
+        .eq('store_id', storeId)
+        .eq('tipo', 'Saida')
+        .gte('created_at', startUtc)
+        .lt('created_at', endUtc)
+        .order('created_at', { ascending: true })
+        .range(from, to)
+    ),
   ])
 
   if (caixasRes.error || movesRes.error) {
     return {
       availableMovements: [],
       closedCashboxSession: null,
-      cashboxQueryError: caixasRes.error?.message || movesRes.error?.message || 'Erro ao ler Livro Caixa.',
+      validCaixaIds: new Set<number>(),
+      cashboxQueryError: caixasRes.error?.message || movesRes.error || 'Erro ao ler Livro Caixa.',
     }
   }
 
+  const validCaixaIds = new Set<number>((caixasRes.data || []).map((c: any) => Number(c.id)))
   const closedRow = (caixasRes.data || []).find((c: any) => c.status === 'Fechado') || null
   let employeeName: string | null = null
   if (closedRow?.closing_counted_by_employee_id) {
@@ -597,23 +1010,40 @@ async function fetchCashboxForDate(
       }
     : null
 
-  const availableMovements: CashboxMovementCandidate[] = (movesRes.data || []).map((m: any) => ({
-    id: Number(m.id),
-    caixa_id: Number(m.caixa_id),
-    movement_date: toSaoPauloIsoDate(m.created_at),
-    tipo: m.tipo,
-    forma_pagamento: m.forma_pagamento || 'Dinheiro',
-    valor_cents: toCents(m.valor),
-    descricao: m.descricao || '',
-    categoria: m.categoria || null,
-    created_at: m.created_at,
-  }))
+  const availableMovements: CashboxMovementCandidate[] = movesRes.data
+    .filter((m: any) => validCaixaIds.has(Number(m.caixa_id)))
+    .map((m: any) => ({
+      id: Number(m.id),
+      caixa_id: Number(m.caixa_id),
+      movement_date: toSaoPauloIsoDate(m.created_at),
+      tipo: m.tipo,
+      forma_pagamento: m.forma_pagamento ? String(m.forma_pagamento).trim() || null : null,
+      valor_cents: toCents(m.valor),
+      descricao: m.descricao || '',
+      categoria: m.categoria || null,
+      created_at: m.created_at,
+    }))
 
   return {
     availableMovements,
     closedCashboxSession,
+    validCaixaIds,
     cashboxQueryError: null,
   }
+}
+
+async function fetchCashboxForDateSummary(
+  admin: any,
+  tenantId: string,
+  storeId: number,
+  closingDate: string
+): Promise<{
+  availableMovements: CashboxMovementCandidate[]
+  closedCashboxSession: CashboxSessionRecord | null
+  validCaixaIds: Set<number>
+  cashboxQueryError: string | null
+}> {
+  return fetchCashboxForDate(admin, tenantId, storeId, closingDate) as any
 }
 
 async function computeLiveCalculationForDate(params: {
@@ -643,16 +1073,16 @@ async function computeLiveCalculationForDate(params: {
   ] = await Promise.all([
     params.admin
       .from('daily_closing_coverage_markers')
-      .select('metric_key, source_key, coverage_started_at, is_active, suspended_from, suspended_until, reason')
+      .select('metric_key, source_key, coverage_started_at, is_active, suspended_from, suspended_until, reason, contract_version')
       .eq('tenant_id', params.tenantId)
       .eq('store_id', params.storeId),
-    fetchPeriodSources(params.admin, params.tenantId, params.storeId, params.closingDate, params.closingDate, true),
-    fetchPeriodSources(params.admin, params.tenantId, params.storeId, ranges.currentMonth.startDate, ranges.currentMonth.endDate, false),
-    fetchPeriodSources(params.admin, params.tenantId, params.storeId, ranges.previousMonth.startDate, ranges.previousMonth.endDate, false),
-    fetchPeriodSources(params.admin, params.tenantId, params.storeId, ranges.previousYearMonth.startDate, ranges.previousYearMonth.endDate, false),
-    fetchPeriodSources(params.admin, params.tenantId, params.storeId, ranges.previousDay.date, ranges.previousDay.date, false),
-    fetchPeriodSources(params.admin, params.tenantId, params.storeId, ranges.previousWeekSameWeekday.date, ranges.previousWeekSameWeekday.date, false),
-    fetchCashboxForDate(params.admin, params.tenantId, params.storeId, params.closingDate),
+    fetchPeriodSources(params.admin, params.tenantId, params.storeId, params.closingDate, params.closingDate, 'day'),
+    fetchPeriodSources(params.admin, params.tenantId, params.storeId, ranges.currentMonth.startDate, ranges.currentMonth.endDate, 'cash_comparative'),
+    fetchPeriodSources(params.admin, params.tenantId, params.storeId, ranges.previousMonth.startDate, ranges.previousMonth.endDate, 'cash_comparative'),
+    fetchPeriodSources(params.admin, params.tenantId, params.storeId, ranges.previousYearMonth.startDate, ranges.previousYearMonth.endDate, 'cash_comparative'),
+    fetchPeriodSources(params.admin, params.tenantId, params.storeId, ranges.previousDay.date, ranges.previousDay.date, 'sales_comparative'),
+    fetchPeriodSources(params.admin, params.tenantId, params.storeId, ranges.previousWeekSameWeekday.date, ranges.previousWeekSameWeekday.date, 'sales_comparative'),
+    fetchCashboxForDateSummary(params.admin, params.tenantId, params.storeId, params.closingDate),
   ])
 
   const coverageMarkers: CoverageMarkerRecord[] = markersRes.error ? [] : (markersRes.data || [])
@@ -671,11 +1101,16 @@ async function computeLiveCalculationForDate(params: {
       throw new Error('Movimentação do Livro Caixa duplicada ou inválida na vinculação.')
     }
     const mov = movementById.get(movId)
-    if (!mov || mov.tipo !== 'Saida' || mov.movement_date !== params.closingDate) {
-      throw new Error(`A movimentação #${movId} não pertence ao Livro Caixa desta loja/data ou não é uma saída válida.`)
+    if (!mov || mov.tipo !== 'Saida' || mov.movement_date !== params.closingDate || !cashbox.validCaixaIds.has(mov.caixa_id)) {
+      throw new Error(`A movimentação #${movId} não pertence a um caixa desta loja/data ou não é uma saída válida.`)
     }
     if (!isMovementCompatibleWithBucket(link.link_bucket, mov.forma_pagamento)) {
-      throw new Error(`A forma de pagamento da movimentação #${movId} (${mov.forma_pagamento}) não é compatível com esta categoria.`)
+      throw new Error(`A forma de pagamento da movimentação #${movId} (${mov.forma_pagamento || 'Não informado'}) não é compatível com esta categoria.`)
+    }
+    const declaredPurpose = link.declared_purpose ? String(link.declared_purpose).trim() : null
+    const operatorJustification = link.operator_justification ? String(link.operator_justification).trim() : null
+    if (isFreeOrUncategorizedCashboxCategory(mov.categoria) && (!declaredPurpose || !operatorJustification || operatorJustification.length < 3)) {
+      throw new Error(`A movimentação #${movId} está sem categoria específica no caixa e exige finalidade declarada e justificativa do operador para vinculação.`)
     }
     seenMovementIds.add(movId)
     validatedLinks.push({
@@ -688,8 +1123,8 @@ async function computeLiveCalculationForDate(params: {
       amount_cents: mov.valor_cents,
       description_snapshot: mov.descricao,
       category_snapshot: mov.categoria,
-      declared_purpose: link.declared_purpose ? String(link.declared_purpose).trim() : null,
-      operator_justification: link.operator_justification ? String(link.operator_justification).trim() : null,
+      declared_purpose: declaredPurpose,
+      operator_justification: operatorJustification,
       movement_created_at_snapshot: mov.created_at,
     })
   }
@@ -764,7 +1199,7 @@ function hydrateRevisionRow(
   }
 }
 
-export function buildRevisionDiffs(
+function buildRevisionDiffs(
   previous: DailyClosingRevisionDto | null,
   current: {
     summary: DailyClosingSummary
@@ -973,6 +1408,29 @@ export async function searchSavedDailyClosing(
     }
   })
 
+  let liveRecalculation: DailyClosingSummary | null = null
+  let diffFromLive: RevisionDiffItem[] = []
+  if (bundle.currentRevision) {
+    try {
+      const existingLinks = bundle.currentRevision.cashboxComparison.buckets.flatMap((b) => b.links)
+      const live = await computeLiveCalculationForDate({
+        admin: auth.admin,
+        tenantId: auth.actor.tenantId,
+        storeId,
+        closingDate,
+        manualFields: bundle.currentRevision.manualFields,
+        requestedLinks: existingLinks,
+      })
+      liveRecalculation = live.summary
+      diffFromLive = buildRevisionDiffs(bundle.currentRevision, {
+        summary: live.summary,
+        manualFields: bundle.currentRevision.manualFields,
+      })
+    } catch {
+      // Keep saved revision viewable even if live recalculation fails
+    }
+  }
+
   return {
     success: true as const,
     data: {
@@ -981,6 +1439,99 @@ export async function searchSavedDailyClosing(
       revisions: bundle.revisions,
       attempts: bundle.attempts,
       diffsWithPrevious,
+      liveRecalculation,
+      diffFromLive,
+    },
+  }
+}
+
+async function createDailyClosingPreviewRecord(params: {
+  admin: any
+  tenantId: string
+  userId: string
+  storeId: number
+  closingDate: string
+  manualFields: ManualClosingFields
+  cashboxLinks: Array<{
+    link_bucket: CashboxLinkBucket
+    caixa_movimentacao_id: number
+    declared_purpose?: string | null
+    operator_justification?: string | null
+  }>
+}): Promise<{ ok: true; data: DailyClosingPreviewResult } | { ok: false; message: string }> {
+  const [bundle, calc, hashRes] = await Promise.all([
+    loadSavedRevisionBundle(params.admin, params.tenantId, params.storeId, params.closingDate),
+    computeLiveCalculationForDate({
+      admin: params.admin,
+      tenantId: params.tenantId,
+      storeId: params.storeId,
+      closingDate: params.closingDate,
+      manualFields: params.manualFields,
+      requestedLinks: params.cashboxLinks,
+    }),
+    params.admin.rpc('compute_daily_closing_source_state_hash', {
+      p_tenant_id: params.tenantId,
+      p_store_id: params.storeId,
+      p_closing_date: params.closingDate,
+    }),
+  ])
+
+  if (hashRes.error || !hashRes.data) {
+    return {
+      ok: false,
+      message: hashRes.error?.message || 'Não foi possível calcular o hash transacional das fontes do fechamento.',
+    }
+  }
+
+  const savedBaseRev = bundle.currentRevision?.revision_number ?? 0
+  const previewId = randomUUID()
+  const previewHash = calc.summary.sourceFingerprint
+  const sourceStateHash = String(hashRes.data)
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString()
+
+  const { error: insertError } = await params.admin
+    .from('daily_closing_previews')
+    .insert({
+      preview_id: previewId,
+      tenant_id: params.tenantId,
+      store_id: params.storeId,
+      closing_date: params.closingDate,
+      base_revision_number: savedBaseRev,
+      preview_hash: previewHash,
+      source_state_hash: sourceStateHash,
+      payload: {
+        summary: calc.summary,
+        cashboxComparison: calc.cashboxComparison,
+        manualFields: params.manualFields,
+        validatedLinks: calc.validatedLinks,
+      },
+      created_by_user_id: params.userId,
+      expires_at: expiresAt,
+    })
+
+  if (insertError) {
+    return { ok: false, message: `Não foi possível registrar a prévia do fechamento: ${insertError.message}` }
+  }
+
+  const diffFromSaved = buildRevisionDiffs(bundle.currentRevision, {
+    summary: calc.summary,
+    manualFields: params.manualFields,
+  })
+
+  return {
+    ok: true,
+    data: {
+      previewId,
+      previewHash,
+      sourceStateHash,
+      expiresAt,
+      closingDate: params.closingDate,
+      baseRevisionNumber: savedBaseRev,
+      summary: calc.summary,
+      cashboxComparison: calc.cashboxComparison,
+      manualFields: params.manualFields,
+      availableMovements: calc.availableMovements,
+      diffFromSaved,
     },
   }
 }
@@ -1018,65 +1569,19 @@ export async function prepareDailyClosingPreview(params: {
   }
 
   try {
-    const bundle = await loadSavedRevisionBundle(auth.admin, auth.actor.tenantId, params.storeId, params.closingDate)
-    const savedBaseRev = bundle.currentRevision?.revision_number ?? 0
-
-    const calc = await computeLiveCalculationForDate({
+    const preview = await createDailyClosingPreviewRecord({
       admin: auth.admin,
       tenantId: auth.actor.tenantId,
+      userId: auth.actor.userId,
       storeId: params.storeId,
       closingDate: params.closingDate,
       manualFields: sanitized.fields,
-      requestedLinks: Array.isArray(params.cashboxLinks) ? params.cashboxLinks : [],
+      cashboxLinks: Array.isArray(params.cashboxLinks) ? params.cashboxLinks : [],
     })
-
-    const previewId = randomUUID()
-    const previewHash = calc.summary.sourceFingerprint
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString()
-
-    const { error: insertError } = await auth.admin
-      .from('daily_closing_previews')
-      .insert({
-        preview_id: previewId,
-        tenant_id: auth.actor.tenantId,
-        store_id: params.storeId,
-        closing_date: params.closingDate,
-        base_revision_number: savedBaseRev,
-        preview_hash: previewHash,
-        payload: {
-          summary: calc.summary,
-          cashboxComparison: calc.cashboxComparison,
-          manualFields: sanitized.fields,
-          validatedLinks: calc.validatedLinks,
-        },
-        created_by_user_id: auth.actor.userId,
-        expires_at: expiresAt,
-      })
-
-    if (insertError) {
-      return { success: false, message: `Não foi possível registrar a prévia do fechamento: ${insertError.message}` }
+    if (!preview.ok) {
+      return { success: false, message: preview.message }
     }
-
-    const diffFromSaved = buildRevisionDiffs(bundle.currentRevision, {
-      summary: calc.summary,
-      manualFields: sanitized.fields,
-    })
-
-    return {
-      success: true,
-      data: {
-        previewId,
-        previewHash,
-        expiresAt,
-        closingDate: params.closingDate,
-        baseRevisionNumber: savedBaseRev,
-        summary: calc.summary,
-        cashboxComparison: calc.cashboxComparison,
-        manualFields: sanitized.fields,
-        availableMovements: calc.availableMovements,
-        diffFromSaved,
-      },
-    }
+    return { success: true, data: preview.data }
   } catch (err) {
     return {
       success: false,
@@ -1104,6 +1609,7 @@ export async function saveDailyClosingRevisionAction(params: {
   code?: 'PREVIEW_BASE_CHANGED' | 'CONFLICT_REVISION'
   message: string
   revision?: DailyClosingRevisionDto
+  freshPreview?: DailyClosingPreviewResult
 }> {
   if (!isValidIsoDate(params.closingDate) || !params.previewId || !params.previewHash) {
     return { success: false, message: 'Dados da prévia do fechamento inválidos.' }
@@ -1124,22 +1630,34 @@ export async function saveDailyClosingRevisionAction(params: {
     return { success: false, message: sanitized.message }
   }
 
+  const requestedLinks = Array.isArray(params.cashboxLinks) ? params.cashboxLinks : []
+
   try {
-    // Recalculate live sources under consistent server read: if underlying base changed, reject and force new preview!
+    // Recalculate live sources under consistent server read: if underlying base changed, reject and return freshPreview!
     const liveCalc = await computeLiveCalculationForDate({
       admin: auth.admin,
       tenantId: auth.actor.tenantId,
       storeId: params.storeId,
       closingDate: params.closingDate,
       manualFields: sanitized.fields,
-      requestedLinks: Array.isArray(params.cashboxLinks) ? params.cashboxLinks : [],
+      requestedLinks,
     })
 
     if (liveCalc.summary.sourceFingerprint !== params.previewHash) {
+      const fresh = await createDailyClosingPreviewRecord({
+        admin: auth.admin,
+        tenantId: auth.actor.tenantId,
+        userId: auth.actor.userId,
+        storeId: params.storeId,
+        closingDate: params.closingDate,
+        manualFields: sanitized.fields,
+        cashboxLinks: requestedLinks,
+      })
       return {
         success: false,
         code: 'PREVIEW_BASE_CHANGED',
-        message: 'Os dados do dia, o Livro Caixa ou os valores informados mudaram após gerar a prévia. Gere e confira uma nova prévia antes de confirmar.',
+        message: 'Os dados do dia, o Livro Caixa ou os valores informados mudaram após gerar a prévia. Confira a prévia atualizada antes de confirmar.',
+        ...(fresh.ok ? { freshPreview: fresh.data } : {}),
       }
     }
 
@@ -1174,6 +1692,23 @@ export async function saveDailyClosingRevisionAction(params: {
 
     if (rpcErr || !rpcRes) {
       const msg = rpcErr?.message || 'Não foi possível salvar a revisão do Fechamento Diário.'
+      if (/PREVIEW_BASE_CHANGED/i.test(msg)) {
+        const fresh = await createDailyClosingPreviewRecord({
+          admin: auth.admin,
+          tenantId: auth.actor.tenantId,
+          userId: auth.actor.userId,
+          storeId: params.storeId,
+          closingDate: params.closingDate,
+          manualFields: sanitized.fields,
+          cashboxLinks: requestedLinks,
+        })
+        return {
+          success: false,
+          code: 'PREVIEW_BASE_CHANGED',
+          message: msg,
+          ...(fresh.ok ? { freshPreview: fresh.data } : {}),
+        }
+      }
       return {
         success: false,
         code: /CONFLICT_REVISION/i.test(msg) ? 'CONFLICT_REVISION' : undefined,
@@ -1372,11 +1907,16 @@ export async function sendDailyClosingEmailAction(params: {
     return { success: false, message: 'Revisão do fechamento inválida para envio.' }
   }
 
-  const adminPre = createAdminClient() as any
-  const { data: recipientRow } = await adminPre
+  const session = await authenticateDailyClosingSession(params.storeId)
+  if (!session.ok) {
+    return { success: false, message: session.message }
+  }
+
+  const { data: recipientRow } = await session.admin
     .from('daily_closing_recipients')
     .select('store_id, tenant_id, recipient_email, revision')
     .eq('store_id', params.storeId)
+    .eq('tenant_id', session.actor.tenantId)
     .maybeSingle()
 
   if (!recipientRow) {
@@ -1395,10 +1935,6 @@ export async function sendDailyClosingEmailAction(params: {
   })
   if (!auth.ok) {
     return { success: false, message: auth.message }
-  }
-
-  if (recipientRow.tenant_id !== auth.actor.tenantId) {
-    return { success: false, message: 'Destinatário inconsistente com a empresa da loja.' }
   }
 
   const supervisor = getConfiguredDailyClosingSupervisor()

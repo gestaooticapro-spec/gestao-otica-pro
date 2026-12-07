@@ -3,8 +3,10 @@ import {
   addDaysToIsoDate,
   formatIsoDateToBr,
   getComparativePeriodRanges,
+  getSaoPauloRangeBoundsUtc,
   toSaoPauloIsoDate,
 } from '@/lib/daily-closing/dates'
+import { VERIFIED_PIX_SETTLEMENT_ORIGIN } from '@/lib/pix/sicredi-settlement'
 import type {
   BucketConfrontationRow,
   CashboxComparisonSnapshot,
@@ -14,11 +16,14 @@ import type {
   ComparativeMetric,
   CoverageEntry,
   CoverageStatus,
+  DailyClosingSaleDetailRow,
   DailyClosingSummary,
   IndicatedByRankingItem,
   ManualClosingFields,
   MetricState,
   MetricValue,
+  ReceiptsMethodBreakdown,
+  ReversalsBreakdown,
 } from '@/lib/daily-closing/types'
 
 export function toCents(value: number | string | null | undefined): number {
@@ -36,6 +41,7 @@ export type CoverageMarkerRecord = {
   suspended_from: string | null
   suspended_until: string | null
   reason: string | null
+  contract_version?: number | null
 }
 
 export type SaleLifecycleEventRecord = {
@@ -79,6 +85,9 @@ export type DirectPaymentRecord = {
   is_pix_integrated?: boolean
   pix_settlement_origin?: string | null
   pix_provider_settled_at?: string | null
+  pix_end_to_end_id?: string | null
+  pix_settlement_amount_cents?: number | null
+  reconstructed_from_removal?: boolean
 }
 
 export type InstallmentReceiptOperationRecord = {
@@ -91,6 +100,8 @@ export type InstallmentReceiptOperationRecord = {
   is_pix_integrated?: boolean
   pix_settlement_origin?: string | null
   pix_provider_settled_at?: string | null
+  pix_end_to_end_id?: string | null
+  pix_settlement_amount_cents?: number | null
 }
 
 export type PixPendingChargeRecord = {
@@ -103,8 +114,16 @@ export type PixPendingChargeRecord = {
   status: string
 }
 
+export type FinancialReversalKind =
+  | 'direct_payment_removal'
+  | 'installment_reversal'
+  | 'sale_return_credit'
+  | 'wallet_reversal'
+  | 'monetary_refund'
+
 export type FinancialReversalRecord = {
-  id: number
+  id: number | string
+  kind?: FinancialReversalKind
   amount_cents: number
   business_date: string
   is_monetary_refund: boolean
@@ -128,10 +147,12 @@ export type PeriodSourceData = {
   endDate: string
   events: SaleLifecycleEventRecord[]
   payments: DirectPaymentRecord[]
+  reconstructedPayments?: DirectPaymentRecord[]
   installmentOps: InstallmentReceiptOperationRecord[]
   pixPendingCharges: PixPendingChargeRecord[]
   reversals: FinancialReversalRecord[]
   saleIndications: SaleIndicationRecord[]
+  salesDetails?: DailyClosingSaleDetailRow[]
   queryErrors: {
     events?: string | null
     payments?: string | null
@@ -190,12 +211,13 @@ export function evaluateSourceCoverage(
   startDate: string,
   endDate: string,
   queryError?: string | null
-): { status: CoverageStatus; reason: string | null; markerStart: string | null } {
+): { status: CoverageStatus; reason: string | null; markerStart: string | null; contractVersion: number | null } {
   if (queryError) {
     return {
       status: 'unavailable',
       reason: `Falha na consulta da fonte (${sourceKey}): ${queryError}`,
       markerStart: null,
+      contractVersion: null,
     }
   }
 
@@ -203,46 +225,66 @@ export function evaluateSourceCoverage(
     || markers.find((m) => m.metric_key === 'all' && m.source_key === sourceKey)
     || markers.find((m) => m.metric_key === metricKey && m.source_key === 'all')
 
-  if (!marker || !marker.is_active) {
+  const contractVersion = marker?.contract_version != null ? Number(marker.contract_version) : null
+
+  if (!marker || !marker.is_active || (contractVersion !== null && (!Number.isFinite(contractVersion) || contractVersion < 1))) {
     return {
       status: 'unavailable',
       reason: marker?.reason || `Cobertura não certificada para ${sourceKey} neste período.`,
       markerStart: marker?.coverage_started_at || null,
+      contractVersion,
     }
   }
 
+  const markerStartMs = Date.parse(marker.coverage_started_at)
   const markerStartDate = toSaoPauloIsoDate(marker.coverage_started_at)
-  if (!markerStartDate) {
+  if (!Number.isFinite(markerStartMs) || !markerStartDate) {
     return {
       status: 'unavailable',
       reason: `Data inicial de cobertura inválida para ${sourceKey}.`,
       markerStart: marker.coverage_started_at,
+      contractVersion,
     }
   }
 
-  if (markerStartDate > endDate) {
+  const bounds = getSaoPauloRangeBoundsUtc(startDate, endDate)
+  const rangeStartMs = Date.parse(bounds.startUtc)
+  const rangeEndMs = Date.parse(bounds.endUtc)
+
+  if (markerStartMs >= rangeEndMs) {
     return {
       status: 'unavailable',
       reason: `O intervalo (${formatIsoDateToBr(startDate)} a ${formatIsoDateToBr(endDate)}) antecede o início da cobertura em ${formatIsoDateToBr(markerStartDate)}.`,
       markerStart: marker.coverage_started_at,
+      contractVersion,
     }
   }
 
-  let status: CoverageStatus = markerStartDate > startDate ? 'partial' : 'complete'
-  let reason: string | null = markerStartDate > startDate
-    ? `Cobertura parcial: captura iniciada em ${formatIsoDateToBr(markerStartDate)}.`
+  let status: CoverageStatus = markerStartMs > rangeStartMs ? 'partial' : 'complete'
+  let reason: string | null = markerStartMs > rangeStartMs
+    ? `Cobertura parcial: captura iniciada em ${marker.coverage_started_at} (${formatIsoDateToBr(markerStartDate)}).`
     : null
 
   if (marker.suspended_from) {
-    const suspStartDate = toSaoPauloIsoDate(marker.suspended_from)
-    const suspEndDate = marker.suspended_until ? toSaoPauloIsoDate(marker.suspended_until) : null
-    const overlaps = (!suspEndDate || suspEndDate >= startDate) && suspStartDate <= endDate
+    const suspStartMs = Date.parse(marker.suspended_from)
+    const suspEndMs = marker.suspended_until ? Date.parse(marker.suspended_until) : Number.POSITIVE_INFINITY
+    const validBounds = Number.isFinite(suspStartMs) && (!marker.suspended_until || Number.isFinite(suspEndMs))
+    if (!validBounds) {
+      return {
+        status: 'unavailable',
+        reason: `Janela de suspensão inválida para ${sourceKey}.`,
+        markerStart: marker.coverage_started_at,
+        contractVersion,
+      }
+    }
+    const overlaps = suspEndMs > rangeStartMs && suspStartMs < rangeEndMs
     if (overlaps) {
-      if (suspStartDate <= startDate && (!suspEndDate || suspEndDate >= endDate)) {
+      if (suspStartMs <= rangeStartMs && suspEndMs >= rangeEndMs) {
         return {
           status: 'unavailable',
           reason: marker.reason || `Cobertura suspensa em todo o intervalo para ${sourceKey}.`,
           markerStart: marker.coverage_started_at,
+          contractVersion,
         }
       }
       status = 'partial'
@@ -254,6 +296,7 @@ export function evaluateSourceCoverage(
     status,
     reason,
     markerStart: marker.coverage_started_at,
+    contractVersion,
   }
 }
 
@@ -273,16 +316,36 @@ export function buildMetricValue(
   breakdown?: Record<string, unknown>
 ): MetricValue {
   if (coverage === 'unavailable' || amountCents === null) {
+    if (count > 0 && amountCents !== null) {
+      return {
+        state: 'partial_subtotal',
+        amountCents,
+        count,
+        coverage: 'partial',
+        reason: reason || 'Subtotal parcial: há registros comprovados sem cobertura certificada completa.',
+        breakdown,
+      }
+    }
     return {
       state: 'unavailable',
       amountCents: null,
-      count,
+      count: 0,
       coverage: 'unavailable',
       reason: reason || 'Histórico indisponível ou falha de leitura.',
       breakdown,
     }
   }
   if (coverage === 'partial') {
+    if (count === 0) {
+      return {
+        state: 'unavailable',
+        amountCents: null,
+        count: 0,
+        coverage: 'partial',
+        reason: reason || 'Cobertura parcial sem operações comprovadas no intervalo.',
+        breakdown,
+      }
+    }
     return {
       state: 'partial_subtotal',
       amountCents,
@@ -326,7 +389,7 @@ function aggregateSalesEventsForPeriod(
   period: PeriodSourceData,
   coverage: { status: CoverageStatus; reason: string | null }
 ) {
-  if (coverage.status === 'unavailable') {
+  if (period.queryErrors.events) {
     return {
       openedCount: 0,
       closedGrossAmount: buildMetricValue(null, 0, 'unavailable', coverage.reason),
@@ -346,6 +409,7 @@ function aggregateSalesEventsForPeriod(
       provisionalPixDiscardedCount: 0,
       averageTicket: buildMetricValue(null, 0, 'unavailable', coverage.reason),
       netClosedSaleCount: 0,
+      unprovedReopenedCount: 0,
     }
   }
 
@@ -375,6 +439,7 @@ function aggregateSalesEventsForPeriod(
   let returnedCount = 0
   let provisionalPixDiscardedCount = 0
   let unprovedCompositionCount = 0
+  let unprovedReopenedCount = 0
 
   for (const ev of uniqueEvents.values()) {
     switch (ev.event_type) {
@@ -426,8 +491,13 @@ function aggregateSalesEventsForPeriod(
         break
       }
       case 'reopened': {
-        const absAmt = Math.abs(Number(ev.signed_amount_cents || 0))
         reopenedCount += 1
+        if (ev.net_amount_cents === null && Number(ev.signed_amount_cents || 0) === 0) {
+          unprovedReopenedCount += 1
+          netClosedCount -= 1
+          break
+        }
+        const absAmt = Math.abs(Number(ev.signed_amount_cents || 0))
         reopenedAmountCents += absAmt
         netClosedCents -= absAmt
         netClosedCount -= 1
@@ -466,21 +536,30 @@ function aggregateSalesEventsForPeriod(
   }
 
   const netOpsCount = grossClosedCount + reopenedCount + reclosedCount
-  const compCoverage: CoverageStatus = unprovedCompositionCount > 0 && coverage.status === 'complete'
+  const netSalesCoverage: CoverageStatus = unprovedReopenedCount > 0 && coverage.status === 'complete'
+    ? 'partial'
+    : coverage.status
+  const netSalesReason = unprovedReopenedCount > 0
+    ? `${unprovedReopenedCount} evento(s) legado(s) de reabertura sem valor líquido comprovado.`
+    : coverage.reason
+
+  const compCoverage: CoverageStatus = (unprovedCompositionCount > 0 || unprovedReopenedCount > 0) && coverage.status === 'complete'
     ? 'partial'
     : coverage.status
 
-  const compReason = unprovedCompositionCount > 0
-    ? `${unprovedCompositionCount} evento(s) sem composição à vista/carnê comprovada.`
-    : coverage.reason
+  const compReason = unprovedReopenedCount > 0
+    ? netSalesReason
+    : unprovedCompositionCount > 0
+      ? `${unprovedCompositionCount} evento(s) sem composição à vista/carnê comprovada.`
+      : coverage.reason
 
-  const ticketCoverage: CoverageStatus = coverage.status === 'complete' && netClosedCount > 0
+  const ticketCoverage: CoverageStatus = netSalesCoverage === 'complete' && netClosedCount > 0
     ? 'complete'
-    : coverage.status === 'partial'
+    : netSalesCoverage === 'partial'
       ? 'partial'
       : netClosedCount <= 0 && netOpsCount > 0
         ? 'unavailable'
-        : coverage.status
+        : netSalesCoverage
 
   const ticketValueCents = ticketCoverage === 'unavailable'
     ? null
@@ -491,7 +570,7 @@ function aggregateSalesEventsForPeriod(
   return {
     openedCount,
     closedGrossAmount: buildMetricValue(grossClosedCents, grossClosedCount, coverage.status, coverage.reason),
-    closedNetAmount: buildMetricValue(netClosedCents, netOpsCount, coverage.status, coverage.reason),
+    closedNetAmount: buildMetricValue(netClosedCents, netOpsCount, netSalesCoverage, netSalesReason),
     reopenedCount,
     reopenedAmountCents,
     reclosedCount,
@@ -521,9 +600,133 @@ function aggregateSalesEventsForPeriod(
       ticketCoverage,
       netClosedCount <= 0 && netOpsCount > 0
         ? 'Sem vendas líquidas positivas no período para calcular ticket médio.'
-        : coverage.reason
+        : netSalesReason
     ),
     netClosedSaleCount: netClosedCount,
+    unprovedReopenedCount,
+  }
+}
+
+type MutableMethodAccumulator = {
+  cashCents: number
+  cashCount: number
+  pixVerifiedCents: number
+  pixVerifiedCount: number
+  pixUnverifiedCents: number
+  pixUnverifiedCount: number
+  debitCents: number
+  debitCount: number
+  creditCardCents: number
+  creditCardCount: number
+  otherCents: number
+  otherCount: number
+  storeCreditCents: number
+  storeCreditCount: number
+}
+
+function createEmptyMethodAcc(): MutableMethodAccumulator {
+  return {
+    cashCents: 0,
+    cashCount: 0,
+    pixVerifiedCents: 0,
+    pixVerifiedCount: 0,
+    pixUnverifiedCents: 0,
+    pixUnverifiedCount: 0,
+    debitCents: 0,
+    debitCount: 0,
+    creditCardCents: 0,
+    creditCardCount: 0,
+    otherCents: 0,
+    otherCount: 0,
+    storeCreditCents: 0,
+    storeCreditCount: 0,
+  }
+}
+
+function addToMethodAcc(
+  acc: MutableMethodAccumulator,
+  bucket: ReturnType<typeof classifyPaymentMethodBucket>,
+  amount: number,
+  countDelta = 1
+) {
+  switch (bucket) {
+    case 'storeCredit':
+      acc.storeCreditCents += amount
+      acc.storeCreditCount += countDelta
+      break
+    case 'cash':
+      acc.cashCents += amount
+      acc.cashCount += countDelta
+      break
+    case 'pix':
+      acc.pixVerifiedCents += amount
+      acc.pixVerifiedCount += countDelta
+      break
+    case 'debit':
+      acc.debitCents += amount
+      acc.debitCount += countDelta
+      break
+    case 'creditCard':
+      acc.creditCardCents += amount
+      acc.creditCardCount += countDelta
+      break
+    default:
+      acc.otherCents += amount
+      acc.otherCount += countDelta
+      break
+  }
+}
+
+function isPixSettlementStrictlyVerified(record: {
+  pix_settlement_origin?: string | null
+  pix_provider_settled_at?: string | null
+  pix_end_to_end_id?: string | null
+  pix_settlement_amount_cents?: number | null
+}, expectedCents: number): boolean {
+  if (record.pix_settlement_origin !== VERIFIED_PIX_SETTLEMENT_ORIGIN) return false
+  if (!record.pix_provider_settled_at) return false
+  if (!record.pix_end_to_end_id || !String(record.pix_end_to_end_id).trim()) return false
+  if (record.pix_settlement_amount_cents == null || record.pix_settlement_amount_cents !== expectedCents) return false
+  return true
+}
+
+function finalizeMethodBreakdown(
+  acc: MutableMethodAccumulator,
+  baseCoverage: CoverageStatus,
+  baseReason: string | null,
+  pixCov: { status: CoverageStatus; reason: string | null },
+  pixQueryFailed: boolean
+): ReceiptsMethodBreakdown {
+  const pixDepCov: CoverageStatus = pixQueryFailed
+    ? (baseCoverage === 'unavailable' ? 'unavailable' : 'partial')
+    : combineCoverage([baseCoverage, pixCov.status])
+  const pixReason = pixQueryFailed ? pixCov.reason : baseReason || pixCov.reason
+
+  return {
+    cash: buildMetricValue(baseCoverage === 'unavailable' ? null : acc.cashCents, acc.cashCount, baseCoverage, baseReason),
+    pixVerified: buildMetricValue(
+      pixDepCov === 'unavailable' && acc.pixVerifiedCount === 0 ? null : acc.pixVerifiedCents,
+      acc.pixVerifiedCount,
+      pixDepCov,
+      pixReason
+    ),
+    pixUnverifiedSettlement: buildMetricValue(
+      pixCov.status === 'unavailable' && acc.pixUnverifiedCount === 0
+        ? null
+        : acc.pixUnverifiedCents,
+      acc.pixUnverifiedCount,
+      pixCov.status === 'unavailable' && acc.pixUnverifiedCount === 0
+        ? 'unavailable'
+        : acc.pixUnverifiedCount > 0
+          ? 'partial'
+          : 'complete',
+      acc.pixUnverifiedCount > 0
+        ? 'Baixas Pix sem prova completa do provedor (horário, identificador ou valor): exibidas separadamente sem compor o total monetário do dia.'
+        : pixCov.reason
+    ),
+    debit: buildMetricValue(baseCoverage === 'unavailable' ? null : acc.debitCents, acc.debitCount, baseCoverage, baseReason),
+    creditCard: buildMetricValue(baseCoverage === 'unavailable' ? null : acc.creditCardCents, acc.creditCardCount, baseCoverage, baseReason),
+    other: buildMetricValue(baseCoverage === 'unavailable' ? null : acc.otherCents, acc.otherCount, baseCoverage, baseReason),
   }
 }
 
@@ -534,13 +737,22 @@ function aggregateReceiptsForPeriod(
   pixCov: { status: CoverageStatus; reason: string | null },
   reversalsCov: { status: CoverageStatus; reason: string | null }
 ) {
-  const anyReceiptUnavailable = paymentsCov.status === 'unavailable' || installmentsCov.status === 'unavailable'
-  const receiptCombinedCoverage = combineCoverage([paymentsCov.status, installmentsCov.status])
+  const pixQueryFailed = Boolean(period.queryErrors.pixPending)
+  const paymentsFailed = Boolean(period.queryErrors.payments)
+  const installmentsFailed = Boolean(period.queryErrors.installmentOps)
+  const receiptCombinedCoverage = combineCoverage([
+    paymentsCov.status,
+    installmentsCov.status,
+    ...(pixQueryFailed ? ['partial' as CoverageStatus] : []),
+  ])
+  const receiptReason = period.queryErrors.pixPending
+    ? pixCov.reason
+    : paymentsCov.reason || installmentsCov.reason
 
-  // Deduplicate direct payments (exclude child rows linked to installment_receipt_operations)
+  // Deduplicate direct payments (and reconstruct removed payments by original payment ID without duplicating)
   const uniquePayments = new Map<number, DirectPaymentRecord>()
   const childPaymentsByOpId = new Map<number, DirectPaymentRecord[]>()
-  for (const p of period.payments) {
+  for (const p of [...period.payments, ...(period.reconstructedPayments || [])]) {
     if (p.receipt_operation_id !== null) {
       const existing = childPaymentsByOpId.get(p.receipt_operation_id) || []
       if (!existing.some((x) => x.id === p.id)) existing.push(p)
@@ -548,76 +760,40 @@ function aggregateReceiptsForPeriod(
       continue
     }
     if (p.parcela_id !== null) continue
-    uniquePayments.set(p.id, p)
+    if (!uniquePayments.has(p.id)) {
+      uniquePayments.set(p.id, p)
+    }
   }
 
-  // Deduplicate installment receipt operations
+  // Deduplicate installment receipt operations (NEVER exclude reversed ops from their original receipt date!)
   const uniqueInstallments = new Map<number, InstallmentReceiptOperationRecord>()
   for (const op of period.installmentOps) {
-    if (op.reversed_at) continue
     uniqueInstallments.set(op.id, op)
   }
 
-  let cashCents = 0
-  let cashCount = 0
-  let pixVerifiedCents = 0
-  let pixVerifiedCount = 0
-  let pixUnverifiedCents = 0
-  let pixUnverifiedCount = 0
-  let debitCents = 0
-  let debitCount = 0
-  let creditCardCents = 0
-  let creditCardCount = 0
-  let storeCreditCents = 0
-  let storeCreditCount = 0
-  let otherCents = 0
-  let otherCount = 0
+  const directAcc = createEmptyMethodAcc()
+  const instAcc = createEmptyMethodAcc()
 
-  for (const p of uniquePayments.values()) {
-    const cents = toCents(p.valor_pago)
-    if (cents <= 0) continue
+  if (!paymentsFailed) {
+    for (const p of uniquePayments.values()) {
+      const cents = toCents(p.valor_pago)
+      if (cents <= 0) continue
 
-    if (p.is_pix_integrated) {
-      if (p.pix_settlement_origin === 'provider_verified' && p.pix_provider_settled_at) {
-        const settledDate = toSaoPauloIsoDate(p.pix_provider_settled_at)
-        if (settledDate >= period.startDate && settledDate <= period.endDate) {
-          pixVerifiedCents += cents
-          pixVerifiedCount += 1
+      if (p.is_pix_integrated) {
+        if (isPixSettlementStrictlyVerified(p, cents) && p.pix_provider_settled_at) {
+          const settledDate = toSaoPauloIsoDate(p.pix_provider_settled_at)
+          if (settledDate >= period.startDate && settledDate <= period.endDate) {
+            directAcc.pixVerifiedCents += cents
+            directAcc.pixVerifiedCount += 1
+          }
+        } else {
+          directAcc.pixUnverifiedCents += cents
+          directAcc.pixUnverifiedCount += 1
         }
-      } else {
-        // Settled without verified provider timestamp: shown separately, excluded from daily monetary total
-        pixUnverifiedCents += cents
-        pixUnverifiedCount += 1
+        continue
       }
-      continue
-    }
 
-    const bucket = classifyPaymentMethodBucket(p.forma_pagamento)
-    switch (bucket) {
-      case 'storeCredit':
-        storeCreditCents += cents
-        storeCreditCount += 1
-        break
-      case 'cash':
-        cashCents += cents
-        cashCount += 1
-        break
-      case 'pix':
-        pixVerifiedCents += cents
-        pixVerifiedCount += 1
-        break
-      case 'debit':
-        debitCents += cents
-        debitCount += 1
-        break
-      case 'creditCard':
-        creditCardCents += cents
-        creditCardCount += 1
-        break
-      default:
-        otherCents += cents
-        otherCount += 1
-        break
+      addToMethodAcc(directAcc, classifyPaymentMethodBucket(p.forma_pagamento), cents, 1)
     }
   }
 
@@ -625,75 +801,65 @@ function aggregateReceiptsForPeriod(
   let installmentInterestCents = 0
   let installmentOpCount = 0
 
-  const addBucketAmount = (bucket: ReturnType<typeof classifyPaymentMethodBucket>, amount: number, countDelta = 1) => {
-    switch (bucket) {
-      case 'storeCredit':
-        storeCreditCents += amount
-        storeCreditCount += countDelta
-        break
-      case 'cash':
-        cashCents += amount
-        cashCount += countDelta
-        break
-      case 'pix':
-        pixVerifiedCents += amount
-        pixVerifiedCount += countDelta
-        break
-      case 'debit':
-        debitCents += amount
-        debitCount += countDelta
-        break
-      case 'creditCard':
-        creditCardCents += amount
-        creditCardCount += countDelta
-        break
-      default:
-        otherCents += amount
-        otherCount += countDelta
-        break
+  if (!installmentsFailed) {
+    for (const op of uniqueInstallments.values()) {
+      const receivedCents = toCents(op.received_amount)
+      const interestCents = toCents(op.interest_amount)
+      if (receivedCents <= 0) continue
+
+      if (op.is_pix_integrated) {
+        if (isPixSettlementStrictlyVerified(op, receivedCents) && op.pix_provider_settled_at) {
+          const settledDate = toSaoPauloIsoDate(op.pix_provider_settled_at)
+          if (settledDate >= period.startDate && settledDate <= period.endDate) {
+            instAcc.pixVerifiedCents += receivedCents
+            instAcc.pixVerifiedCount += 1
+            installmentTotalCents += receivedCents
+            installmentInterestCents += interestCents
+            installmentOpCount += 1
+          }
+        } else {
+          instAcc.pixUnverifiedCents += receivedCents
+          instAcc.pixUnverifiedCount += 1
+        }
+        continue
+      }
+
+      installmentTotalCents += receivedCents
+      installmentInterestCents += interestCents
+      installmentOpCount += 1
+
+      const childRows = childPaymentsByOpId.get(op.id) || []
+      const childSum = childRows.reduce((sum, row) => sum + toCents(row.valor_pago), 0)
+      if (childRows.length > 0 && childSum === receivedCents) {
+        childRows.forEach((child) => {
+          const childCents = toCents(child.valor_pago)
+          if (childCents <= 0) return
+          addToMethodAcc(instAcc, classifyPaymentMethodBucket(child.forma_pagamento), childCents, 1)
+        })
+      } else {
+        const rawMethods = String(op.payment_methods || '')
+        const isMixedUnreconciled = /[,/+]/.test(rawMethods)
+        const bucket = isMixedUnreconciled ? 'other' : classifyPaymentMethodBucket(rawMethods)
+        addToMethodAcc(instAcc, bucket, receivedCents, 1)
+      }
     }
   }
 
-  for (const op of uniqueInstallments.values()) {
-    const receivedCents = toCents(op.received_amount)
-    const interestCents = toCents(op.interest_amount)
-    if (receivedCents <= 0) continue
-
-    if (op.is_pix_integrated) {
-      if (op.pix_settlement_origin === 'provider_verified' && op.pix_provider_settled_at) {
-        const settledDate = toSaoPauloIsoDate(op.pix_provider_settled_at)
-        if (settledDate >= period.startDate && settledDate <= period.endDate) {
-          pixVerifiedCents += receivedCents
-          pixVerifiedCount += 1
-          installmentTotalCents += receivedCents
-          installmentInterestCents += interestCents
-          installmentOpCount += 1
-        }
-      } else {
-        pixUnverifiedCents += receivedCents
-        pixUnverifiedCount += 1
-      }
-      continue
-    }
-
-    installmentTotalCents += receivedCents
-    installmentInterestCents += interestCents
-    installmentOpCount += 1
-
-    const childRows = childPaymentsByOpId.get(op.id) || []
-    const childSum = childRows.reduce((sum, row) => sum + toCents(row.valor_pago), 0)
-    if (childRows.length > 0 && childSum === receivedCents) {
-      childRows.forEach((child) => {
-        const childCents = toCents(child.valor_pago)
-        if (childCents <= 0) return
-        addBucketAmount(classifyPaymentMethodBucket(child.forma_pagamento), childCents, 1)
-      })
-    } else {
-      const rawMethods = String(op.payment_methods || '')
-      const isMixedUnreconciled = /[,/+]/.test(rawMethods)
-      const bucket = isMixedUnreconciled ? 'other' : classifyPaymentMethodBucket(rawMethods)
-      addBucketAmount(bucket, receivedCents, 1)
-    }
+  const totalAcc: MutableMethodAccumulator = {
+    cashCents: directAcc.cashCents + instAcc.cashCents,
+    cashCount: directAcc.cashCount + instAcc.cashCount,
+    pixVerifiedCents: directAcc.pixVerifiedCents + instAcc.pixVerifiedCents,
+    pixVerifiedCount: directAcc.pixVerifiedCount + instAcc.pixVerifiedCount,
+    pixUnverifiedCents: directAcc.pixUnverifiedCents + instAcc.pixUnverifiedCents,
+    pixUnverifiedCount: directAcc.pixUnverifiedCount + instAcc.pixUnverifiedCount,
+    debitCents: directAcc.debitCents + instAcc.debitCents,
+    debitCount: directAcc.debitCount + instAcc.debitCount,
+    creditCardCents: directAcc.creditCardCents + instAcc.creditCardCents,
+    creditCardCount: directAcc.creditCardCount + instAcc.creditCardCount,
+    otherCents: directAcc.otherCents + instAcc.otherCents,
+    otherCount: directAcc.otherCount + instAcc.otherCount,
+    storeCreditCents: directAcc.storeCreditCents + instAcc.storeCreditCents,
+    storeCreditCount: directAcc.storeCreditCount + instAcc.storeCreditCount,
   }
 
   // Confirmed Pix pending settlement (excluded from settled receipts)
@@ -702,61 +868,105 @@ function aggregateReceiptsForPeriod(
   )
   const pendingCents = pendingCharges.reduce((acc, c) => acc + toCents(c.amount), 0)
 
-  const uniqueReversals = new Map<number, FinancialReversalRecord>()
+  const uniqueReversals = new Map<string, FinancialReversalRecord>()
   for (const rev of period.reversals) {
-    uniqueReversals.set(rev.id, rev)
+    const dedupKey = `${rev.kind || 'reversal'}:${rev.id}`
+    uniqueReversals.set(dedupKey, rev)
   }
+
+  const reversalsBreakdown: ReversalsBreakdown = {
+    directPaymentRemovalsCents: 0,
+    directPaymentRemovalsCount: 0,
+    installmentReversalsCents: 0,
+    installmentReversalsCount: 0,
+    saleReturnsCreditCents: 0,
+    saleReturnsCreditCount: 0,
+    walletReversalsCents: 0,
+    walletReversalsCount: 0,
+    monetaryOutflowsCents: 0,
+    monetaryOutflowsCount: 0,
+  }
+
   let reversalsCents = 0
   let reversalsCount = 0
-  for (const rev of uniqueReversals.values()) {
-    reversalsCents += Math.abs(rev.amount_cents)
-    reversalsCount += 1
+  if (!period.queryErrors.reversals) {
+    for (const rev of uniqueReversals.values()) {
+      const absAmt = Math.abs(rev.amount_cents)
+      reversalsCents += absAmt
+      reversalsCount += 1
+      switch (rev.kind) {
+        case 'direct_payment_removal':
+          reversalsBreakdown.directPaymentRemovalsCents += absAmt
+          reversalsBreakdown.directPaymentRemovalsCount += 1
+          break
+        case 'installment_reversal':
+          reversalsBreakdown.installmentReversalsCents += absAmt
+          reversalsBreakdown.installmentReversalsCount += 1
+          break
+        case 'sale_return_credit':
+          reversalsBreakdown.saleReturnsCreditCents += absAmt
+          reversalsBreakdown.saleReturnsCreditCount += 1
+          break
+        case 'wallet_reversal':
+          reversalsBreakdown.walletReversalsCents += absAmt
+          reversalsBreakdown.walletReversalsCount += 1
+          break
+        case 'monetary_refund':
+          break
+      }
+      if (rev.is_monetary_refund) {
+        reversalsBreakdown.monetaryOutflowsCents += absAmt
+        reversalsBreakdown.monetaryOutflowsCount += 1
+      }
+    }
   }
 
-  const monetaryCashCents = cashCents + pixVerifiedCents + debitCents + creditCardCents + otherCents
-  const monetaryOpsCount = cashCount + pixVerifiedCount + debitCount + creditCardCount + otherCount
-  const appliedPaymentsCents = monetaryCashCents + storeCreditCents
-  const appliedOpsCount = monetaryOpsCount + storeCreditCount
+  const monetaryCashCents =
+    totalAcc.cashCents +
+    totalAcc.pixVerifiedCents +
+    totalAcc.debitCents +
+    totalAcc.creditCardCents +
+    totalAcc.otherCents
+  const monetaryOpsCount =
+    totalAcc.cashCount +
+    totalAcc.pixVerifiedCount +
+    totalAcc.debitCount +
+    totalAcc.creditCardCount +
+    totalAcc.otherCount
+  const appliedPaymentsCents = monetaryCashCents + totalAcc.storeCreditCents
+  const appliedOpsCount = monetaryOpsCount + totalAcc.storeCreditCount
 
   const installmentPrincipalCents = Math.max(0, installmentTotalCents - installmentInterestCents)
+  const totalUnavailable = (paymentsFailed && installmentsFailed) || (paymentsFailed && receiptCombinedCoverage === 'unavailable' && appliedOpsCount === 0)
+
+  const directEffectiveCov: CoverageStatus = paymentsFailed ? 'unavailable' : combineCoverage([paymentsCov.status, ...(pixQueryFailed ? ['partial' as CoverageStatus] : [])])
+  const instEffectiveCov: CoverageStatus = installmentsFailed ? 'unavailable' : combineCoverage([installmentsCov.status, ...(pixQueryFailed ? ['partial' as CoverageStatus] : [])])
 
   return {
-    appliedPaymentsTotal: anyReceiptUnavailable && receiptCombinedCoverage === 'unavailable'
-      ? buildMetricValue(null, 0, 'unavailable', paymentsCov.reason || installmentsCov.reason)
-      : buildMetricValue(appliedPaymentsCents, appliedOpsCount, receiptCombinedCoverage, paymentsCov.reason || installmentsCov.reason),
-    monetaryCashInTotal: anyReceiptUnavailable && receiptCombinedCoverage === 'unavailable'
-      ? buildMetricValue(null, 0, 'unavailable', paymentsCov.reason || installmentsCov.reason)
-      : buildMetricValue(monetaryCashCents, monetaryOpsCount, receiptCombinedCoverage, paymentsCov.reason || installmentsCov.reason),
+    appliedPaymentsTotal: totalUnavailable
+      ? buildMetricValue(null, 0, 'unavailable', receiptReason)
+      : buildMetricValue(appliedPaymentsCents, appliedOpsCount, receiptCombinedCoverage, receiptReason),
+    monetaryCashInTotal: totalUnavailable
+      ? buildMetricValue(null, 0, 'unavailable', receiptReason)
+      : buildMetricValue(monetaryCashCents, monetaryOpsCount, receiptCombinedCoverage, receiptReason),
     storeCreditApplied: buildMetricValue(
-      paymentsCov.status === 'unavailable' ? null : storeCreditCents,
-      storeCreditCount,
-      paymentsCov.status,
+      paymentsFailed ? null : totalAcc.storeCreditCents,
+      totalAcc.storeCreditCount,
+      paymentsFailed ? 'unavailable' : paymentsCov.status,
       paymentsCov.reason
     ),
-    byMethod: {
-      cash: buildMetricValue(cashCents, cashCount, receiptCombinedCoverage, paymentsCov.reason || installmentsCov.reason),
-      pixVerified: buildMetricValue(pixVerifiedCents, pixVerifiedCount, combineCoverage([receiptCombinedCoverage, pixCov.status]), pixCov.reason),
-      pixUnverifiedSettlement: buildMetricValue(
-        pixUnverifiedCents,
-        pixUnverifiedCount,
-        pixCov.status === 'unavailable' ? 'unavailable' : pixUnverifiedCount > 0 ? 'partial' : 'complete',
-        pixUnverifiedCount > 0
-          ? 'Baixas Pix sem instante autenticado do provedor: exibidas separadamente sem compor o total monetário do dia.'
-          : null
-      ),
-      debit: buildMetricValue(debitCents, debitCount, receiptCombinedCoverage),
-      creditCard: buildMetricValue(creditCardCents, creditCardCount, receiptCombinedCoverage),
-      other: buildMetricValue(otherCents, otherCount, receiptCombinedCoverage),
-    },
+    byMethod: finalizeMethodBreakdown(totalAcc, receiptCombinedCoverage, receiptReason, pixCov, pixQueryFailed),
+    directByMethod: finalizeMethodBreakdown(directAcc, directEffectiveCov, paymentsCov.reason || receiptReason, pixCov, pixQueryFailed),
+    installmentsByMethod: finalizeMethodBreakdown(instAcc, instEffectiveCov, installmentsCov.reason || receiptReason, pixCov, pixQueryFailed),
     installmentReceipts: {
       totalReceived: buildMetricValue(
-        installmentsCov.status === 'unavailable' ? null : installmentTotalCents,
+        installmentsFailed ? null : installmentTotalCents,
         installmentOpCount,
-        installmentsCov.status,
+        instEffectiveCov,
         installmentsCov.reason
       ),
-      principalCents: installmentsCov.status === 'unavailable' ? null : installmentPrincipalCents,
-      interestCents: installmentsCov.status === 'unavailable' ? null : installmentInterestCents,
+      principalCents: installmentsFailed || (instEffectiveCov === 'unavailable' && installmentOpCount === 0) ? null : installmentPrincipalCents,
+      interestCents: installmentsFailed || (instEffectiveCov === 'unavailable' && installmentOpCount === 0) ? null : installmentInterestCents,
       operationsCount: installmentOpCount,
     },
     pixPendingReconciliation: {
@@ -773,11 +983,12 @@ function aggregateReceiptsForPeriod(
         : null,
     },
     reversalsAndRefunds: buildMetricValue(
-      reversalsCov.status === 'unavailable' ? null : reversalsCents,
+      period.queryErrors.reversals ? null : reversalsCents,
       reversalsCount,
-      reversalsCov.status,
+      period.queryErrors.reversals ? 'unavailable' : reversalsCov.status,
       reversalsCov.reason
     ),
+    reversalsBreakdown,
   }
 }
 
@@ -989,61 +1200,72 @@ export function buildCashboxComparison(params: {
       isDivergent: false,
       note: 'Sem comparação: não há fechamento contado no Livro Caixa para esta data.',
     }
-  } else if (closedCashboxSession.closing_count_source !== 'manual_count') {
-    const sourceKind = closedCashboxSession.closing_count_source === 'auto_closed_on_opening'
-      ? 'auto_closed_on_opening'
-      : closedCashboxSession.closing_count_source === 'inherited'
-        ? 'inherited'
-        : 'legacy_unknown'
-    drawerCashComparison = {
-      manualAmountCents: manualDrawer,
-      cashboxClosedCountCents: closedCashboxSession.saldo_final !== null ? toCents(closedCashboxSession.saldo_final) : null,
-      cashboxCountSource: sourceKind,
-      countedAt: closedCashboxSession.closing_counted_at || closedCashboxSession.data_fechamento,
-      countedByUserId: closedCashboxSession.closing_counted_by_user_id,
-      countedByEmployeeId: closedCashboxSession.closing_counted_by_employee_id,
-      countedByEmployeeName: closedCashboxSession.closing_counted_by_employee_name || null,
-      differenceCents: null,
-      comparable: false,
-      isDivergent: false,
-      note: sourceKind === 'auto_closed_on_opening'
-        ? 'Sem comparação: o caixa foi fechado automaticamente ao abrir o caixa seguinte (saldo herdado, não é contagem efetiva da gaveta).'
-        : 'Sem comparação: o saldo final registrado no Livro Caixa não possui origem comprovada como contagem manual da gaveta.',
-    }
-  } else if (manualDrawer === null) {
-    drawerCashComparison = {
-      manualAmountCents: null,
-      cashboxClosedCountCents: toCents(closedCashboxSession.saldo_final),
-      cashboxCountSource: 'manual_count',
-      countedAt: closedCashboxSession.closing_counted_at || closedCashboxSession.data_fechamento,
-      countedByUserId: closedCashboxSession.closing_counted_by_user_id,
-      countedByEmployeeId: closedCashboxSession.closing_counted_by_employee_id,
-      countedByEmployeeName: closedCashboxSession.closing_counted_by_employee_name || null,
-      differenceCents: null,
-      comparable: false,
-      isDivergent: false,
-      note: 'Contagem manual registrada no Livro Caixa disponível; valor na gaveta ainda não informado no fechamento diário.',
-    }
   } else {
-    const cashboxCents = toCents(closedCashboxSession.saldo_final)
-    const diff = manualDrawer - cashboxCents
-    const isDiv = diff !== 0
-    if (isDiv) hasAnyDivergence = true
+    const countedDate = closedCashboxSession.closing_counted_at
+      ? toSaoPauloIsoDate(closedCashboxSession.closing_counted_at)
+      : null
+    const countedOnWrongDay = closedCashboxSession.closing_count_source === 'manual_count'
+      && Boolean(countedDate)
+      && countedDate !== closingDate
 
-    drawerCashComparison = {
-      manualAmountCents: manualDrawer,
-      cashboxClosedCountCents: cashboxCents,
-      cashboxCountSource: 'manual_count',
-      countedAt: closedCashboxSession.closing_counted_at || closedCashboxSession.data_fechamento,
-      countedByUserId: closedCashboxSession.closing_counted_by_user_id,
-      countedByEmployeeId: closedCashboxSession.closing_counted_by_employee_id,
-      countedByEmployeeName: closedCashboxSession.closing_counted_by_employee_name || null,
-      differenceCents: diff,
-      comparable: true,
-      isDivergent: isDiv,
-      note: isDiv
-        ? 'Divergência entre dinheiro informado na gaveta e contagem manual registrada no Livro Caixa.'
-        : 'Dinheiro na gaveta confere com a contagem manual do Livro Caixa.',
+    if (closedCashboxSession.closing_count_source !== 'manual_count' || countedOnWrongDay) {
+      const sourceKind = closedCashboxSession.closing_count_source === 'auto_closed_on_opening'
+        ? 'auto_closed_on_opening'
+        : closedCashboxSession.closing_count_source === 'inherited'
+          ? 'inherited'
+          : 'legacy_unknown'
+      drawerCashComparison = {
+        manualAmountCents: manualDrawer,
+        cashboxClosedCountCents: closedCashboxSession.saldo_final !== null ? toCents(closedCashboxSession.saldo_final) : null,
+        cashboxCountSource: countedOnWrongDay ? 'legacy_unknown' : sourceKind,
+        countedAt: closedCashboxSession.closing_counted_at || closedCashboxSession.data_fechamento,
+        countedByUserId: closedCashboxSession.closing_counted_by_user_id,
+        countedByEmployeeId: closedCashboxSession.closing_counted_by_employee_id,
+        countedByEmployeeName: closedCashboxSession.closing_counted_by_employee_name || null,
+        differenceCents: null,
+        comparable: false,
+        isDivergent: false,
+        note: countedOnWrongDay
+          ? `Sem comparação: contagem do caixa registrada em data civil diferente (${formatIsoDateToBr(countedDate!)}).`
+          : sourceKind === 'auto_closed_on_opening'
+            ? 'Sem comparação: o caixa foi fechado automaticamente ao abrir o caixa seguinte (saldo herdado, não é contagem efetiva da gaveta).'
+            : 'Sem comparação: o saldo final registrado no Livro Caixa não possui origem comprovada como contagem manual da gaveta.',
+      }
+    } else if (manualDrawer === null) {
+      drawerCashComparison = {
+        manualAmountCents: null,
+        cashboxClosedCountCents: toCents(closedCashboxSession.saldo_final),
+        cashboxCountSource: 'manual_count',
+        countedAt: closedCashboxSession.closing_counted_at || closedCashboxSession.data_fechamento,
+        countedByUserId: closedCashboxSession.closing_counted_by_user_id,
+        countedByEmployeeId: closedCashboxSession.closing_counted_by_employee_id,
+        countedByEmployeeName: closedCashboxSession.closing_counted_by_employee_name || null,
+        differenceCents: null,
+        comparable: false,
+        isDivergent: false,
+        note: 'Contagem manual registrada no Livro Caixa disponível; valor na gaveta ainda não informado no fechamento diário.',
+      }
+    } else {
+      const cashboxCents = toCents(closedCashboxSession.saldo_final)
+      const diff = manualDrawer - cashboxCents
+      const isDiv = diff !== 0
+      if (isDiv) hasAnyDivergence = true
+
+      drawerCashComparison = {
+        manualAmountCents: manualDrawer,
+        cashboxClosedCountCents: cashboxCents,
+        cashboxCountSource: 'manual_count',
+        countedAt: closedCashboxSession.closing_counted_at || closedCashboxSession.data_fechamento,
+        countedByUserId: closedCashboxSession.closing_counted_by_user_id,
+        countedByEmployeeId: closedCashboxSession.closing_counted_by_employee_id,
+        countedByEmployeeName: closedCashboxSession.closing_counted_by_employee_name || null,
+        differenceCents: diff,
+        comparable: true,
+        isDivergent: isDiv,
+        note: isDiv
+          ? 'Divergência entre dinheiro informado na gaveta e contagem manual registrada no Livro Caixa.'
+          : 'Dinheiro na gaveta confere com a contagem manual do Livro Caixa.',
+      }
     }
   }
 
@@ -1073,7 +1295,10 @@ export function computeDailyClosingFingerprint(payload: {
   closingDate: string
   salesOfDay: DailyClosingSummary['salesOfDay']
   receiptsOfDay: DailyClosingSummary['receiptsOfDay']
+  salesDetails: DailyClosingSummary['salesDetails']
   comparatives: DailyClosingSummary['comparatives']
+  coverage: CoverageEntry[]
+  cashboxLinks: CashboxMovementLinkInput[]
   manualFields: ManualClosingFields
   cashboxComparison: CashboxComparisonSnapshot
 }): string {
@@ -1106,11 +1331,25 @@ export function calculateDailyClosing(input: CalculatorInput): {
   const prevDayEventsCov = evaluateSourceCoverage(markers, 'sales_events', 'sale_lifecycle_events', ranges.previousDay.date, ranges.previousDay.date, input.previousDay.queryErrors.events)
   const prevWeekEventsCov = evaluateSourceCoverage(markers, 'sales_events', 'sale_lifecycle_events', ranges.previousWeekSameWeekday.date, ranges.previousWeekSameWeekday.date, input.previousWeekWeekday.queryErrors.events)
 
+  const mtdPaymentsCov = evaluateSourceCoverage(markers, 'receipts_direct', 'pagamentos', ranges.currentMonth.startDate, ranges.currentMonth.endDate, input.currentMonth.queryErrors.payments)
+  const mtdInstallmentsCov = evaluateSourceCoverage(markers, 'receipts_installments', 'installment_receipt_operations', ranges.currentMonth.startDate, ranges.currentMonth.endDate, input.currentMonth.queryErrors.installmentOps)
+  const mtdPixCov = evaluateSourceCoverage(markers, 'pix_settlement', 'pix_charges', ranges.currentMonth.startDate, ranges.currentMonth.endDate, input.currentMonth.queryErrors.pixPending)
+  const prevMonthPaymentsCov = evaluateSourceCoverage(markers, 'receipts_direct', 'pagamentos', ranges.previousMonth.startDate, ranges.previousMonth.endDate, input.previousMonth.queryErrors.payments)
+  const prevMonthInstallmentsCov = evaluateSourceCoverage(markers, 'receipts_installments', 'installment_receipt_operations', ranges.previousMonth.startDate, ranges.previousMonth.endDate, input.previousMonth.queryErrors.installmentOps)
+  const prevMonthPixCov = evaluateSourceCoverage(markers, 'pix_settlement', 'pix_charges', ranges.previousMonth.startDate, ranges.previousMonth.endDate, input.previousMonth.queryErrors.pixPending)
+  const prevYearPaymentsCov = evaluateSourceCoverage(markers, 'receipts_direct', 'pagamentos', ranges.previousYearMonth.startDate, ranges.previousYearMonth.endDate, input.previousYearMonth.queryErrors.payments)
+  const prevYearInstallmentsCov = evaluateSourceCoverage(markers, 'receipts_installments', 'installment_receipt_operations', ranges.previousYearMonth.startDate, ranges.previousYearMonth.endDate, input.previousYearMonth.queryErrors.installmentOps)
+  const prevYearPixCov = evaluateSourceCoverage(markers, 'pix_settlement', 'pix_charges', ranges.previousYearMonth.startDate, ranges.previousYearMonth.endDate, input.previousYearMonth.queryErrors.pixPending)
+
   const mtdSales = aggregateSalesEventsForPeriod(input.currentMonth, mtdEventsCov)
   const prevMonthSales = aggregateSalesEventsForPeriod(input.previousMonth, prevMonthEventsCov)
   const prevYearSales = aggregateSalesEventsForPeriod(input.previousYearMonth, prevYearEventsCov)
   const prevDaySales = aggregateSalesEventsForPeriod(input.previousDay, prevDayEventsCov)
   const prevWeekSales = aggregateSalesEventsForPeriod(input.previousWeekWeekday, prevWeekEventsCov)
+
+  const mtdReceipts = aggregateReceiptsForPeriod(input.currentMonth, mtdPaymentsCov, mtdInstallmentsCov, mtdPixCov, { status: 'complete', reason: null })
+  const prevMonthReceipts = aggregateReceiptsForPeriod(input.previousMonth, prevMonthPaymentsCov, prevMonthInstallmentsCov, prevMonthPixCov, { status: 'complete', reason: null })
+  const prevYearReceipts = aggregateReceiptsForPeriod(input.previousYearMonth, prevYearPaymentsCov, prevYearInstallmentsCov, prevYearPixCov, { status: 'complete', reason: null })
 
   const comparatives: ComparativeMetric[] = [
     buildComparativeMetric(
@@ -1128,6 +1367,22 @@ export function calculateDailyClosing(input: CalculatorInput): {
       ranges.previousYearMonth.label,
       mtdSales.closedNetAmount,
       prevYearSales.closedNetAmount
+    ),
+    buildComparativeMetric(
+      'cash_mtd_vs_prev_month',
+      ranges.isFullMonthComparison ? 'Caixa Monetário: Mês completo vs Mês anterior completo' : 'Caixa Monetário: Acumulado do mês vs Mês anterior',
+      ranges.currentMonth.label,
+      ranges.previousMonth.label,
+      mtdReceipts.monetaryCashInTotal,
+      prevMonthReceipts.monetaryCashInTotal
+    ),
+    buildComparativeMetric(
+      'cash_mtd_vs_prev_year',
+      ranges.isFullMonthComparison ? 'Caixa Monetário: Mês completo vs Mesmo mês do ano anterior' : 'Caixa Monetário: Acumulado do mês vs Ano anterior',
+      ranges.currentMonth.label,
+      ranges.previousYearMonth.label,
+      mtdReceipts.monetaryCashInTotal,
+      prevYearReceipts.monetaryCashInTotal
     ),
     buildComparativeMetric(
       'day_vs_prev_day',
@@ -1155,6 +1410,7 @@ export function calculateDailyClosing(input: CalculatorInput): {
       status: dayEventsCov.status,
       reason: dayEventsCov.reason,
       markerStart: dayEventsCov.markerStart,
+      contractVersion: dayEventsCov.contractVersion,
     },
     {
       metricKey: 'receipts_direct',
@@ -1163,6 +1419,7 @@ export function calculateDailyClosing(input: CalculatorInput): {
       status: dayPaymentsCov.status,
       reason: dayPaymentsCov.reason,
       markerStart: dayPaymentsCov.markerStart,
+      contractVersion: dayPaymentsCov.contractVersion,
     },
     {
       metricKey: 'receipts_installments',
@@ -1171,6 +1428,7 @@ export function calculateDailyClosing(input: CalculatorInput): {
       status: dayInstallmentsCov.status,
       reason: dayInstallmentsCov.reason,
       markerStart: dayInstallmentsCov.markerStart,
+      contractVersion: dayInstallmentsCov.contractVersion,
     },
     {
       metricKey: 'pix_settlement',
@@ -1179,6 +1437,7 @@ export function calculateDailyClosing(input: CalculatorInput): {
       status: dayPixCov.status,
       reason: dayPixCov.reason,
       markerStart: dayPixCov.markerStart,
+      contractVersion: dayPixCov.contractVersion,
     },
     {
       metricKey: 'reversals',
@@ -1187,6 +1446,7 @@ export function calculateDailyClosing(input: CalculatorInput): {
       status: dayReversalsCov.status,
       reason: dayReversalsCov.reason,
       markerStart: dayReversalsCov.markerStart,
+      contractVersion: dayReversalsCov.contractVersion,
     },
     {
       metricKey: 'comparative_prev_month',
@@ -1195,6 +1455,7 @@ export function calculateDailyClosing(input: CalculatorInput): {
       status: prevMonthEventsCov.status,
       reason: prevMonthEventsCov.reason,
       markerStart: prevMonthEventsCov.markerStart,
+      contractVersion: prevMonthEventsCov.contractVersion,
     },
     {
       metricKey: 'comparative_prev_year',
@@ -1203,6 +1464,7 @@ export function calculateDailyClosing(input: CalculatorInput): {
       status: prevYearEventsCov.status,
       reason: prevYearEventsCov.reason,
       markerStart: prevYearEventsCov.markerStart,
+      contractVersion: prevYearEventsCov.contractVersion,
     },
   ]
 
@@ -1213,6 +1475,9 @@ export function calculateDailyClosing(input: CalculatorInput): {
       warnings.push(`${c.metricKey} (${c.intervalLabel}): ${c.reason}`)
     }
   }
+  if (salesDayAgg.unprovedReopenedCount > 0) {
+    warnings.push(`${salesDayAgg.unprovedReopenedCount} reabertura(s) legada(s) sem valor líquido comprovado no dia.`)
+  }
   if (receiptsDayAgg.pixPendingReconciliation.count > 0) {
     warnings.push(
       `${receiptsDayAgg.pixPendingReconciliation.count} cobrança(s) Pix confirmada(s) no provedor ainda sem baixa vinculada no sistema.`
@@ -1220,7 +1485,7 @@ export function calculateDailyClosing(input: CalculatorInput): {
   }
   if (receiptsDayAgg.byMethod.pixUnverifiedSettlement.count > 0) {
     warnings.push(
-      `${receiptsDayAgg.byMethod.pixUnverifiedSettlement.count} recebimento(s) Pix baixado(s) sem instante autenticado do provedor (exibido fora do total monetário diário).`
+      `${receiptsDayAgg.byMethod.pixUnverifiedSettlement.count} recebimento(s) Pix baixado(s) sem prova completa do provedor (exibido fora do total monetário diário).`
     )
   }
 
@@ -1254,11 +1519,28 @@ export function calculateDailyClosing(input: CalculatorInput): {
     warnings.push('Há divergências apontadas no confronto entre valores manuais e Livro Caixa (marcadas em amarelo).')
   }
 
+  const salesDetails = input.day.salesDetails || []
+  const receiptsOfDay: DailyClosingSummary['receiptsOfDay'] = {
+    appliedPaymentsTotal: receiptsDayAgg.appliedPaymentsTotal,
+    monetaryCashInTotal: receiptsDayAgg.monetaryCashInTotal,
+    storeCreditApplied: receiptsDayAgg.storeCreditApplied,
+    byMethod: receiptsDayAgg.byMethod,
+    directByMethod: receiptsDayAgg.directByMethod,
+    installmentsByMethod: receiptsDayAgg.installmentsByMethod,
+    installmentReceipts: receiptsDayAgg.installmentReceipts,
+    pixPendingReconciliation: receiptsDayAgg.pixPendingReconciliation,
+    reversalsAndRefunds: receiptsDayAgg.reversalsAndRefunds,
+    reversalsBreakdown: receiptsDayAgg.reversalsBreakdown,
+  }
+
   const sourceFingerprint = computeDailyClosingFingerprint({
     closingDate: input.closingDate,
     salesOfDay,
-    receiptsOfDay: receiptsDayAgg,
+    receiptsOfDay,
+    salesDetails,
     comparatives,
+    coverage,
+    cashboxLinks: input.cashboxLinks,
     manualFields: input.manualFields,
     cashboxComparison,
   })
@@ -1269,7 +1551,8 @@ export function calculateDailyClosing(input: CalculatorInput): {
       timezone: 'America/Sao_Paulo',
       calculatedAt: input.calculatedAt || new Date().toISOString(),
       salesOfDay,
-      receiptsOfDay: receiptsDayAgg,
+      receiptsOfDay,
+      salesDetails,
       comparatives,
       coverage,
       overallCoverageStatus,

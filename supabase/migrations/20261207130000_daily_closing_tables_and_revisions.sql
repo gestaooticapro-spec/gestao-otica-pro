@@ -128,12 +128,16 @@ create table if not exists public.daily_closing_previews (
   closing_date date not null,
   base_revision_number integer not null,
   preview_hash text not null,
+  source_state_hash text not null default '',
   payload jsonb not null,
   created_by_user_id uuid not null,
   created_at timestamptz not null default now(),
   expires_at timestamptz not null,
   consumed_at timestamptz
 );
+
+alter table public.daily_closing_previews
+  add column if not exists source_state_hash text not null default '';
 
 create index if not exists daily_closings_tenant_store_date_idx
   on public.daily_closings (tenant_id, store_id, closing_date desc);
@@ -208,6 +212,118 @@ begin
   return v_emp_name;
 end;
 $$;
+
+revoke all on function public.assert_daily_closing_actor(uuid, bigint, uuid, bigint) from public, anon, authenticated;
+grant execute on function public.assert_daily_closing_actor(uuid, bigint, uuid, bigint) to service_role;
+
+create or replace function public.compute_daily_closing_source_state_hash(
+  p_tenant_id uuid,
+  p_store_id bigint,
+  p_closing_date date
+)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_parts text[] := array[p_tenant_id::text, p_store_id::text, p_closing_date::text];
+  v_val text;
+begin
+  if to_regclass('public.sale_lifecycle_events') is not null then
+    select concat_ws(':', count(*), coalesce(max(id), 0), coalesce(sum(signed_amount_cents), 0))
+    into v_val
+    from public.sale_lifecycle_events
+    where tenant_id = p_tenant_id and store_id = p_store_id;
+    v_parts := array_append(v_parts, 'sle=' || v_val);
+  end if;
+
+  if to_regclass('public.pagamentos') is not null then
+    select concat_ws(':', count(*), coalesce(max(id), 0), coalesce(sum(round(coalesce(valor_pago, 0) * 100)::bigint), 0))
+    into v_val
+    from public.pagamentos
+    where tenant_id = p_tenant_id and store_id = p_store_id;
+    v_parts := array_append(v_parts, 'pag=' || v_val);
+  end if;
+
+  if to_regclass('public.installment_receipt_operations') is not null then
+    select concat_ws(':', count(*), coalesce(max(id), 0), count(*) filter (where reversed_at is not null), coalesce(sum(round(coalesce(received_amount, 0) * 100)::bigint), 0))
+    into v_val
+    from public.installment_receipt_operations
+    where tenant_id = p_tenant_id and store_id = p_store_id;
+    v_parts := array_append(v_parts, 'iro=' || v_val);
+  end if;
+
+  if to_regclass('public.pix_sale_charges') is not null then
+    select concat_ws(':', count(*), coalesce(max(id), 0), coalesce(string_agg(coalesce(status, '') || '/' || coalesce(settlement_status, ''), ',' order by id), ''))
+    into v_val
+    from public.pix_sale_charges
+    where tenant_id = p_tenant_id and store_id = p_store_id;
+    v_parts := array_append(v_parts, 'psc=' || md5(v_val));
+  end if;
+
+  if to_regclass('public.pix_installment_charges') is not null then
+    select concat_ws(':', count(*), coalesce(max(id), 0), coalesce(string_agg(coalesce(status, '') || '/' || coalesce(settlement_status, ''), ',' order by id), ''))
+    into v_val
+    from public.pix_installment_charges
+    where tenant_id = p_tenant_id and store_id = p_store_id;
+    v_parts := array_append(v_parts, 'pic=' || md5(v_val));
+  end if;
+
+  if to_regclass('public.sale_return_operations') is not null then
+    select concat_ws(':', count(*), coalesce(max(id), 0))
+    into v_val
+    from public.sale_return_operations
+    where tenant_id = p_tenant_id and store_id = p_store_id;
+    v_parts := array_append(v_parts, 'sro=' || v_val);
+  end if;
+
+  if to_regclass('public.direct_payment_removals') is not null then
+    select concat_ws(':', count(*), coalesce(max(id), 0))
+    into v_val
+    from public.direct_payment_removals
+    where tenant_id = p_tenant_id and store_id = p_store_id;
+    v_parts := array_append(v_parts, 'dpr=' || v_val);
+  end if;
+
+  if to_regclass('public.wallet_transactions') is not null then
+    select concat_ws(':', count(*), coalesce(max(id), 0))
+    into v_val
+    from public.wallet_transactions
+    where tenant_id = p_tenant_id and store_id = p_store_id;
+    v_parts := array_append(v_parts, 'wt=' || v_val);
+  end if;
+
+  if to_regclass('public.daily_closing_coverage_markers') is not null then
+    select md5(coalesce(string_agg(concat_ws(':', id, metric_key, source_key, is_active, coverage_started_at, suspended_from, suspended_until, contract_version), '|' order by id), ''))
+    into v_val
+    from public.daily_closing_coverage_markers
+    where tenant_id = p_tenant_id and store_id = p_store_id;
+    v_parts := array_append(v_parts, 'cov=' || v_val);
+  end if;
+
+  if to_regclass('public.caixa_diario') is not null then
+    select md5(coalesce(string_agg(concat_ws(':', id, status, saldo_final, closing_count_source, closing_counted_at, data_fechamento), '|' order by id), ''))
+    into v_val
+    from public.caixa_diario
+    where tenant_id = p_tenant_id and store_id = p_store_id;
+    v_parts := array_append(v_parts, 'cd=' || v_val);
+  end if;
+
+  if to_regclass('public.caixa_movimentacoes') is not null then
+    select md5(coalesce(string_agg(concat_ws(':', id, caixa_id, tipo, forma_pagamento, valor, descricao, categoria), '|' order by id), ''))
+    into v_val
+    from public.caixa_movimentacoes
+    where tenant_id = p_tenant_id and store_id = p_store_id;
+    v_parts := array_append(v_parts, 'cm=' || v_val);
+  end if;
+
+  return md5(array_to_string(v_parts, ';'));
+end;
+$$;
+
+revoke all on function public.compute_daily_closing_source_state_hash(uuid, bigint, date) from public, anon, authenticated;
+grant execute on function public.compute_daily_closing_source_state_hash(uuid, bigint, date) to service_role;
 
 create or replace function public.save_daily_closing_recipient(
   p_tenant_id uuid,
@@ -330,6 +446,7 @@ declare
   v_next_revision integer;
   v_revision public.daily_closing_revisions%rowtype;
   v_preview public.daily_closing_previews%rowtype;
+  v_live_source_hash text;
   v_now timestamptz := now();
 begin
   v_emp_name := public.assert_daily_closing_actor(p_tenant_id, p_store_id, p_user_id, p_employee_id);
@@ -354,6 +471,12 @@ begin
   if not found then
     raise exception 'PREVIEW_INVALID: Previa nao encontrada. Gere uma nova previa antes de salvar.';
   end if;
+  if v_preview.created_by_user_id is distinct from p_user_id then
+    raise exception 'PREVIEW_OWNER_MISMATCH: A previa pertence a outra sessao de usuario. Gere uma nova previa.';
+  end if;
+  if v_preview.base_revision_number is distinct from coalesce(p_base_revision_number, 0) then
+    raise exception 'CONFLICT_REVISION: A revisao-base da previa (%) diverge da revisao informada (%).', v_preview.base_revision_number, coalesce(p_base_revision_number, 0);
+  end if;
   if v_preview.consumed_at is not null then
     raise exception 'PREVIEW_CONSUMED: Esta previa ja foi utilizada. Gere uma nova previa.';
   end if;
@@ -362,6 +485,12 @@ begin
   end if;
   if v_preview.preview_hash is distinct from p_preview_hash then
     raise exception 'PREVIEW_MISMATCH: A previa confirmada diverge do conteudo atual.';
+  end if;
+  if coalesce(v_preview.source_state_hash, '') <> '' then
+    v_live_source_hash := public.compute_daily_closing_source_state_hash(p_tenant_id, p_store_id, p_closing_date);
+    if v_live_source_hash is distinct from v_preview.source_state_hash then
+      raise exception 'PREVIEW_BASE_CHANGED: A base financeira ou o Livro Caixa foi alterado apos gerar esta previa. Confira a nova previa antes de confirmar.';
+    end if;
   end if;
 
   select *

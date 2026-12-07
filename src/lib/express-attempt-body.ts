@@ -83,6 +83,16 @@ function normalizeIndication(indicatedBy: IndicatedByInput | null | undefined): 
   return { indicatedByStatus: null, indicatedByName: null }
 }
 
+export function formatExpressCpfNote(raw: string | null | undefined): string | null {
+  const trimmed = String(raw ?? '').trim()
+  if (!trimmed) return null
+  if (/^CPF\s*Nota:/i.test(trimmed)) {
+    const inner = trimmed.replace(/^CPF\s*Nota:\s*/i, '').trim()
+    return inner ? `CPF Nota: ${inner}` : null
+  }
+  return `CPF Nota: ${trimmed}`
+}
+
 export function normalizeExpressDirectBody(input: {
   employeeId: number
   items: ExpressAttemptItemInput[]
@@ -94,7 +104,7 @@ export function normalizeExpressDirectBody(input: {
   indicatedBy?: IndicatedByInput | null
 }): NormalizedExpressDirectBodyV2 {
   const ind = normalizeIndication(input.indicatedBy)
-  const cleanNote = String(input.note ?? '').trim() || null
+  const cleanNote = formatExpressCpfNote(input.note)
   return {
     v: 2,
     modality: 'direct',

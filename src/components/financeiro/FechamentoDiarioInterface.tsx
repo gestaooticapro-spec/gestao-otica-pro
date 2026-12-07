@@ -42,6 +42,7 @@ import type {
   DailyClosingRecipientDto,
   DailyClosingRecipientHistoryDto,
   DailyClosingRevisionDto,
+  DailyClosingSummary,
   LostSaleInput,
   ManualClosingFields,
   MetricValue,
@@ -178,6 +179,8 @@ export default function FechamentoDiarioInterface({
     Array<{ revisionNumber: number; diffs: RevisionDiffItem[] }>
   >([])
   const [emailAttempts, setEmailAttempts] = useState<DailyClosingEmailAttemptDto[]>([])
+  const [liveRecalculation, setLiveRecalculation] = useState<DailyClosingSummary | null>(null)
+  const [diffFromLive, setDiffFromLive] = useState<RevisionDiffItem[]>([])
   const [preview, setPreview] = useState<DailyClosingPreviewResult | null>(null)
   const [viewMode, setViewMode] = useState<'saved' | 'preview'>('preview')
 
@@ -242,6 +245,8 @@ export default function FechamentoDiarioInterface({
       setRevisionHistory(saved.data.revisions)
       setRevisionDiffs(saved.data.diffsWithPrevious)
       setEmailAttempts(saved.data.attempts)
+      setLiveRecalculation(saved.data.liveRecalculation || null)
+      setDiffFromLive(saved.data.diffFromLive || [])
       if (saved.data.currentRevision) {
         hydrateFromSaved(saved.data.currentRevision)
         setViewMode('saved')
@@ -290,7 +295,13 @@ export default function FechamentoDiarioInterface({
         })
         if (!res.success) {
           if (res.code === 'PREVIEW_BASE_CHANGED') {
-            setPreview(null)
+            if (res.freshPreview) {
+              setPreview(res.freshPreview)
+              setAvailableMovements(res.freshPreview.availableMovements)
+              setViewMode('preview')
+            } else {
+              setPreview(null)
+            }
             setFeedback({
               type: 'warn',
               text: res.message,
@@ -682,6 +693,35 @@ export default function FechamentoDiarioInterface({
             )}
           </div>
 
+          {viewMode === 'saved' && savedRevision && diffFromLive.length > 0 && (
+            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-amber-300 font-bold text-sm">
+                <span className="flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4" />
+                  A revisão salva (#{savedRevision.revision_number}) difere do recálculo ao vivo atual:
+                </span>
+                {liveRecalculation && (
+                  <button
+                    type="button"
+                    onClick={handlePreparePreview}
+                    className="rounded-lg border border-amber-400/40 bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-100 hover:bg-amber-500/30"
+                  >
+                    Abrir nova prévia ao vivo
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+                {diffFromLive.map((d, i) => (
+                  <div key={i} className="rounded-lg bg-slate-950/60 border border-amber-500/20 p-2">
+                    <span className="font-bold text-amber-200">{d.field}:</span>{' '}
+                    <span className="text-slate-400">{d.previousValue}</span> →{' '}
+                    <span className="text-white font-semibold">{d.currentValue}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {preview && preview.diffFromSaved.length > 0 && (
             <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-2">
               <div className="flex items-center gap-2 text-amber-300 font-bold text-sm">
@@ -844,6 +884,27 @@ export default function FechamentoDiarioInterface({
                     <div className="text-slate-400">
                       Principal: {formatCents(activeSummary.receiptsOfDay.installmentReceipts.principalCents)} | Juros destacados: {formatCents(activeSummary.receiptsOfDay.installmentReceipts.interestCents)}
                     </div>
+                    {activeSummary.receiptsOfDay.directByMethod && activeSummary.receiptsOfDay.installmentsByMethod && (
+                      <div className="text-slate-400 pt-1 border-t border-white/5">
+                        Direto: Dinheiro {formatCents(activeSummary.receiptsOfDay.directByMethod.cash.amountCents)} • Pix {formatCents(activeSummary.receiptsOfDay.directByMethod.pixVerified.amountCents)} • Déb {formatCents(activeSummary.receiptsOfDay.directByMethod.debit.amountCents)} • Créd {formatCents(activeSummary.receiptsOfDay.directByMethod.creditCard.amountCents)}
+                        <br />
+                        Parcelas: Dinheiro {formatCents(activeSummary.receiptsOfDay.installmentsByMethod.cash.amountCents)} • Pix {formatCents(activeSummary.receiptsOfDay.installmentsByMethod.pixVerified.amountCents)} • Déb {formatCents(activeSummary.receiptsOfDay.installmentsByMethod.debit.amountCents)} • Créd {formatCents(activeSummary.receiptsOfDay.installmentsByMethod.creditCard.amountCents)}
+                      </div>
+                    )}
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3 text-xs space-y-1">
+                    <div className="flex justify-between">
+                      <span className="text-slate-300 font-semibold">Estornos e devoluções ({activeSummary.receiptsOfDay.reversalsAndRefunds.count} ops)</span>
+                      <span className="font-bold text-rose-300">{formatCents(activeSummary.receiptsOfDay.reversalsAndRefunds.amountCents)}</span>
+                    </div>
+                    {activeSummary.receiptsOfDay.reversalsBreakdown && (
+                      <div className="text-slate-400">
+                        Remoções pagto: {activeSummary.receiptsOfDay.reversalsBreakdown.directPaymentRemovalsCount} ({formatCents(activeSummary.receiptsOfDay.reversalsBreakdown.directPaymentRemovalsCents)}) •
+                        Estornos parcela: {activeSummary.receiptsOfDay.reversalsBreakdown.installmentReversalsCount} ({formatCents(activeSummary.receiptsOfDay.reversalsBreakdown.installmentReversalsCents)}) •
+                        Devolução crédito: {activeSummary.receiptsOfDay.reversalsBreakdown.saleReturnsCreditCount} ({formatCents(activeSummary.receiptsOfDay.reversalsBreakdown.saleReturnsCreditCents)}) •
+                        Estorno carteira: {activeSummary.receiptsOfDay.reversalsBreakdown.walletReversalsCount} ({formatCents(activeSummary.receiptsOfDay.reversalsBreakdown.walletReversalsCents)})
+                      </div>
+                    )}
                   </div>
                   {activeSummary.receiptsOfDay.pixPendingReconciliation.count > 0 && (
                     <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
@@ -865,6 +926,53 @@ export default function FechamentoDiarioInterface({
               Nenhum fechamento salvo para {formatDateBr(selectedDate)}. Clique em{' '}
               <strong>Preparar prévia / Recalcular</strong> para carregar o cálculo ao vivo e preparar a confirmação.
             </div>
+          )}
+
+          {/* Per-sale details table */}
+          {activeSummary && (
+            <section className="rounded-2xl border border-white/10 bg-slate-900/60 p-5 space-y-3">
+              <h2 className="text-sm font-black uppercase tracking-wider text-white">
+                2.1 Detalhamento de Vendas Movimentadas no Dia ({(activeSummary.salesDetails || []).length})
+              </h2>
+              {(activeSummary.salesDetails || []).length === 0 ? (
+                <p className="text-xs text-slate-400">Nenhuma venda movimentada nesta data civil.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-white/10 text-slate-400 uppercase">
+                        <th className="py-2 pr-3">Venda</th>
+                        <th className="py-2 pr-3">Cliente</th>
+                        <th className="py-2 pr-3">Vendedor</th>
+                        <th className="py-2 pr-3">Status</th>
+                        <th className="py-2 pr-3">Indicado por</th>
+                        <th className="py-2 pr-3">Pagamentos</th>
+                        <th className="py-2 text-right">Valor líquido</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(activeSummary.salesDetails || []).map((row) => (
+                        <tr key={row.vendaId} className="border-b border-white/5 text-slate-200">
+                          <td className="py-2 pr-3 font-bold text-white">{row.saleNumber}</td>
+                          <td className="py-2 pr-3">{row.customerName || '—'}</td>
+                          <td className="py-2 pr-3">{row.sellerName || '—'}</td>
+                          <td className="py-2 pr-3">{row.status}</td>
+                          <td className="py-2 pr-3">
+                            {row.indicatedByStatus === 'informed' && row.indicatedByName
+                              ? row.indicatedByName
+                              : row.indicatedByStatus === 'none_explicit'
+                                ? 'Não houve indicação'
+                                : 'Ausente/Histórico'}
+                          </td>
+                          <td className="py-2 pr-3 text-slate-400">{row.paymentSummary}</td>
+                          <td className="py-2 text-right font-bold text-white">{formatCents(row.netAmountCents)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
           )}
 
           {/* Comparatives */}
@@ -1113,7 +1221,7 @@ export default function FechamentoDiarioInterface({
                         <div className="flex items-center justify-between gap-2">
                           <div>
                             <span className="font-bold text-white">{mov.descricao}</span>{' '}
-                            <span className="text-slate-400">({mov.forma_pagamento} • {formatCents(mov.valor_cents)})</span>
+                            <span className="text-slate-400">({mov.forma_pagamento || 'Não informado'} • {formatCents(mov.valor_cents)} • Cat: {mov.categoria || 'Livre'})</span>
                           </div>
                           <select
                             value={selected?.bucket || ''}
@@ -1143,6 +1251,38 @@ export default function FechamentoDiarioInterface({
                             <option value="check_deposit">Depósito em cheque</option>
                           </select>
                         </div>
+                        {selected && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                            <input
+                              type="text"
+                              placeholder="Finalidade declarada (obrigatória se sem categoria)"
+                              value={selected.declaredPurpose}
+                              onChange={(e) => {
+                                const v = e.target.value
+                                setPreview(null)
+                                setLinkSelections((prev) => ({
+                                  ...prev,
+                                  [mov.id]: { ...prev[mov.id], declaredPurpose: v },
+                                }))
+                              }}
+                              className="rounded border border-white/10 bg-slate-900 px-2 py-1 text-white outline-none focus:border-cyan-500"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Justificativa do operador (obrigatória se sem categoria)"
+                              value={selected.justification}
+                              onChange={(e) => {
+                                const v = e.target.value
+                                setPreview(null)
+                                setLinkSelections((prev) => ({
+                                  ...prev,
+                                  [mov.id]: { ...prev[mov.id], justification: v },
+                                }))
+                              }}
+                              className="rounded border border-white/10 bg-slate-900 px-2 py-1 text-white outline-none focus:border-cyan-500"
+                            />
+                          </div>
+                        )}
                       </div>
                     )
                   })}

@@ -112,6 +112,17 @@ begin
     hashtextextended(concat_ws(':', 'daily_closing_send', p_tenant_id::text, p_store_id::text, p_closing_date::text), 0)
   );
 
+  if not exists (
+    select 1
+    from public.daily_closing_recipients r
+    where r.store_id = p_store_id
+      and r.tenant_id = p_tenant_id
+      and r.recipient_email = v_email
+      and r.revision = p_recipient_revision
+  ) then
+    raise exception 'RECIPIENT_MISMATCH: O destinatario cadastrado foi alterado ou nao existe nesta empresa. Atualize a tela antes de enviar.';
+  end if;
+
   select *
   into v_rev
   from public.daily_closing_revisions
@@ -369,6 +380,7 @@ declare
   v_now timestamptz := now();
   v_exec_state text;
   v_blocks boolean;
+  v_proof_valid boolean := false;
 begin
   if p_outcome not in ('accepted', 'failed_confirmed', 'uncertain', 'not_sent') then
     raise exception 'Resultado SMTP invalido.';
@@ -391,7 +403,20 @@ begin
     return jsonb_build_object('updated', false, 'reason', 'identity_or_generation_mismatch');
   end if;
 
-  if p_executor_terminated then
+  v_proof_valid := p_executor_terminated = true
+    and p_termination_proof is not null
+    and coalesce(p_termination_proof->>'proof_kind', '') = 'supervisor_authenticated_terminal'
+    and coalesce((p_termination_proof->>'irreversible')::boolean, false) = true
+    and (p_termination_proof->>'remote_job_id') is not distinct from v_row.remote_job_id
+    and (p_termination_proof->>'remote_execution_id') is not distinct from v_row.remote_execution_id
+    and (
+      case
+        when (p_termination_proof->>'generation') ~ '^\d+$' then (p_termination_proof->>'generation')::integer
+        else null
+      end
+    ) = v_row.generation;
+
+  if v_proof_valid then
     v_exec_state := 'terminated_verified';
     v_blocks := false;
   else
@@ -410,9 +435,9 @@ begin
       blocks_new_send = v_blocks,
       smtp_response = coalesce(p_smtp_response, smtp_response),
       error_message = coalesce(p_error_message, error_message),
-      executor_termination_proof = coalesce(p_termination_proof, executor_termination_proof),
+      executor_termination_proof = case when v_proof_valid then p_termination_proof else executor_termination_proof end,
       finished_at = coalesce(finished_at, v_now),
-      executor_terminated_at = case when p_executor_terminated then coalesce(executor_terminated_at, v_now) else executor_terminated_at end,
+      executor_terminated_at = case when v_proof_valid then coalesce(executor_terminated_at, v_now) else executor_terminated_at end,
       updated_at = v_now
   where id = p_attempt_id
   returning * into v_row;
@@ -468,7 +493,21 @@ begin
     if v_row.remote_job_id is not null or v_row.transmission_started_at is not null then
       raise exception 'PROOF_INSUFFICIENT: Apos criar job ou iniciar transmissao, somente prova autenticada do supervisor comprova encerramento.';
     end if;
-  elsif v_proof_kind <> 'supervisor_authenticated_terminal' then
+    if v_row.executor_state = 'creating' and not coalesce((p_proof->>'supervisor_dedup_exhausted')::boolean, false) then
+      raise exception 'PROOF_INSUFFICIENT: Apos chamada remota com resposta incerta, libere somente apos esgotar e comprovar a janela de deduplicacao do supervisor.';
+    end if;
+  elsif v_proof_kind = 'supervisor_authenticated_terminal' then
+    if (p_proof->>'remote_job_id') is distinct from v_row.remote_job_id
+      or (p_proof->>'remote_execution_id') is distinct from v_row.remote_execution_id
+      or (
+        case
+          when (p_proof->>'generation') ~ '^\d+$' then (p_proof->>'generation')::integer
+          else null
+        end
+      ) is distinct from v_row.generation then
+      raise exception 'PROOF_INSUFFICIENT: A prova autenticada nao corresponde a geracao, job ou execucao desta tentativa.';
+    end if;
+  else
     raise exception 'PROOF_INSUFFICIENT: A prova fornecida nao comprova encerramento irreversivel do executor.';
   end if;
 

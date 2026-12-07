@@ -35,9 +35,13 @@ as $$
   select nullif(regexp_replace(btrim(coalesce(p_value, '')), '\s+', ' ', 'g'), '');
 $$;
 
+revoke all on function public.normalize_indicated_by_name(text) from public, anon, authenticated;
+grant execute on function public.normalize_indicated_by_name(text) to service_role;
+
 create or replace function public.guard_vendas_indicated_by_on_insert()
 returns trigger
 language plpgsql
+security definer
 set search_path = public
 as $$
 declare
@@ -96,6 +100,9 @@ create trigger trg_guard_vendas_indicated_by_on_insert
 before insert on public.vendas
 for each row
 execute function public.guard_vendas_indicated_by_on_insert();
+
+revoke all on function public.guard_vendas_indicated_by_on_insert() from public, anon, authenticated;
+grant execute on function public.guard_vendas_indicated_by_on_insert() to service_role;
 
 -- Sale lifecycle events
 create table if not exists public.sale_lifecycle_events (
@@ -215,6 +222,9 @@ begin
 end;
 $$;
 
+revoke all on function public.compute_sale_canonical_composition_cents(bigint) from public, anon, authenticated;
+grant execute on function public.compute_sale_canonical_composition_cents(bigint) to service_role;
+
 create or replace function public.record_sale_close_event_internal(
   p_venda_id bigint,
   p_origin text default 'sale_close',
@@ -306,9 +316,13 @@ begin
 end;
 $$;
 
+revoke all on function public.record_sale_close_event_internal(bigint, text, uuid, bigint, timestamptz) from public, anon, authenticated;
+grant execute on function public.record_sale_close_event_internal(bigint, text, uuid, bigint, timestamptz) to service_role;
+
 create or replace function public.capture_sale_lifecycle_on_insert()
 returns trigger
 language plpgsql
+security definer
 set search_path = public
 as $$
 declare
@@ -388,9 +402,13 @@ after insert on public.vendas
 for each row
 execute function public.capture_sale_lifecycle_on_insert();
 
+revoke all on function public.capture_sale_lifecycle_on_insert() from public, anon, authenticated;
+grant execute on function public.capture_sale_lifecycle_on_insert() to service_role;
+
 create or replace function public.capture_sale_lifecycle_on_status_update()
 returns trigger
 language plpgsql
+security definer
 set search_path = public
 as $$
 declare
@@ -547,6 +565,9 @@ create trigger trg_capture_sale_lifecycle_on_status_update
 after update of status on public.vendas
 for each row
 execute function public.capture_sale_lifecycle_on_status_update();
+
+revoke all on function public.capture_sale_lifecycle_on_status_update() from public, anon, authenticated;
+grant execute on function public.capture_sale_lifecycle_on_status_update() to service_role;
 
 -- Transition RPCs with validated origin context
 create or replace function public.reopen_sale_with_event(
@@ -712,15 +733,35 @@ begin
     raise exception 'Venda expressa provisoria nao encontrada.';
   end if;
 
-  if p_charge_id is not null and to_regclass('public.pix_sale_charges') is not null then
-    select status, venda_id
-    into v_charge_status, v_charge_venda_id
-    from public.pix_sale_charges
-    where id = p_charge_id and store_id = p_store_id;
+  if p_charge_id is null or to_regclass('public.pix_sale_charges') is null then
+    raise exception 'Identificador da cobranca Pix cancelada e obrigatorio para descartar a venda provisoria.';
+  end if;
 
-    if not found or v_charge_venda_id <> p_venda_id or v_charge_status <> 'CANCELLED' then
-      raise exception 'A cobranca Pix precisa estar cancelada antes de descartar a venda provisoria.';
-    end if;
+  select status, venda_id
+  into v_charge_status, v_charge_venda_id
+  from public.pix_sale_charges
+  where id = p_charge_id
+    and store_id = p_store_id
+    and tenant_id = p_tenant_id;
+
+  if not found or v_charge_venda_id <> p_venda_id or v_charge_status <> 'CANCELLED' then
+    raise exception 'A cobranca Pix precisa estar cancelada antes de descartar a venda provisoria.';
+  end if;
+
+  if not exists (
+    select 1
+    from public.sale_lifecycle_events e
+    where e.venda_id = p_venda_id
+      and e.event_type = 'opened'
+      and e.origin_context in ('express_pix', 'express_pix_provisional')
+  ) and not exists (
+    select 1
+    from public.pix_sale_charges c
+    where c.venda_id = p_venda_id
+      and c.store_id = p_store_id
+      and c.tenant_id = p_tenant_id
+  ) then
+    raise exception 'Apenas vendas expressas Pix provisorias podem ser descartadas por este fluxo.';
   end if;
 
   if to_regclass('public.pagamentos') is not null then

@@ -27,20 +27,22 @@ Confirme antes de iniciar que as migrations base abaixo já estão aplicadas no 
 Aplicar rigorosamente na ordem numérica abaixo (cada etapa depende das funções e tabelas da anterior):
 
 1. `supabase/migrations/20261207100000_tenant_feature_settings.sql`
-   - Cria `public.tenant_feature_settings`, `lock_tenant_feature_scope`, `get_tenant_feature_settings`, `update_tenant_feature_settings`.
-   - Ambas as preferências começam **desligadas por padrão (`false`)** quando não há registro.
+   - Cria `public.tenant_feature_settings`, `lock_tenant_feature_scope`, `get_tenant_feature_settings`, `update_tenant_feature_settings` e `merge_store_settings_atomic`.
+   - Ambas as preferências começam **desligadas por padrão (`false`)** quando não há registro, e `merge_store_settings_atomic` realiza merge JSON atômico em `stores.settings` sob lock `for update` restrito a `service_role`.
 2. `supabase/migrations/20261207110000_sales_indicated_by_and_events.sql`
    - Adiciona `vendas.indicado_por_status`, `vendas.indicado_por` e trigger `trg_guard_vendas_indicated_by_on_insert` (serializado pelo mesmo `lock_tenant_feature_scope`).
-   - Cria `public.sale_lifecycle_events` e triggers de captura (`opened`, `closed`, `reopened`, `reclosed`, `cancelled`, `provisional_pix_discarded`, `returned`), além das RPCs `reopen_sale_with_event`, `cancel_sale_with_event` e `discard_express_pix_sale_atomic`.
-   - Cria `public.daily_closing_coverage_markers`.
+   - Cria `public.sale_lifecycle_events` e triggers de captura (`opened`, `closed`, `reopened`, `reclosed`, `cancelled`, `provisional_pix_discarded`, `returned`), além das RPCs `reopen_sale_with_event`, `cancel_sale_with_event` e `discard_express_pix_sale_atomic` (exigindo `p_charge_id` cancelada e origem provisória comprovada).
+   - Cria `public.daily_closing_coverage_markers` (com `contract_version`).
    - Adiciona colunas condicionais de comprovação de liquidação Pix (`provider_settled_at`, `provider_end_to_end_id`, `provider_settlement_amount`, `settlement_date_origin`) e procedência da contagem do Livro Caixa (`closing_count_source`, `closing_counted_at`, `closing_counted_by_user_id`, `closing_counted_by_employee_id`).
+   - Revoga `EXECUTE` de `public`, `anon` e `authenticated` nas funções trigger e helpers internos (`service_role` apenas).
 3. `supabase/migrations/20261207120000_express_sale_recovery_and_rpc_v2.sql`
-   - Cria `public.express_sale_attempts`, bloqueio compartilhado `lock_express_sale_attempt` (por empresa, loja, conta e chave), RPCs `reserve_express_sale_attempt`, `get_express_sale_attempt`, `close_express_sale_attempt`, `discard_expired_express_attempt_bodies`, `create_paid_express_sale_v2`, `create_express_pix_sale_atomic`, `create_express_carne_sale_atomic`.
-   - Atualiza `create_paid_express_sale` (assinatura legada 11 argumentos) para preservar replay autorizado em `express_sale_requests` e bloquear novas vendas se `indicated_by_enabled = true`.
+   - Cria `public.express_sale_attempts`, bloqueio compartilhado `lock_express_sale_attempt` (por empresa, loja, conta e chave), RPCs `reserve_express_sale_attempt`, `get_express_sale_attempt`, `close_express_sale_attempt`, `discard_expired_express_attempt_bodies`, `create_paid_express_sale_v2` (14 argumentos, incluindo `p_authorized_by_employee_id` separado do vendedor, normalização canônica de `CPF Nota:` e retorno não lançador para expiração), `create_express_pix_sale_atomic` (10 argumentos com `p_authorized_by_employee_id`), `create_express_carne_sale_atomic`.
+   - Atualiza `create_paid_express_sale` (assinatura legada 11 argumentos) para preservar replay autorizado em `express_sale_requests`, respeitar o mesmo lock e recusar colisões de chave v2 ou novas vendas se `indicated_by_enabled = true`.
 4. `supabase/migrations/20261207130000_daily_closing_tables_and_revisions.sql`
-   - Cria `daily_closing_recipients`, `daily_closing_recipient_history`, `daily_closings`, `daily_closing_revisions`, `daily_closing_lost_sales`, `daily_closing_cashbox_links`, `daily_closing_previews` e RPCs `assert_daily_closing_actor`, `save_daily_closing_recipient`, `save_daily_closing_revision`.
+   - Cria `daily_closing_recipients`, `daily_closing_recipient_history`, `daily_closings`, `daily_closing_revisions`, `daily_closing_lost_sales`, `daily_closing_cashbox_links`, `daily_closing_previews` (incluindo `source_state_hash`) e RPCs `assert_daily_closing_actor`, `compute_daily_closing_source_state_hash`, `save_daily_closing_recipient`, `save_daily_closing_revision`.
+   - Valida autoria da prévia, `base_revision_number` e igualdade de `source_state_hash` sob advisory lock no momento do salvamento da revisão.
 5. `supabase/migrations/20261207140000_daily_closing_email_attempts.sql`
-   - Cria `daily_closing_email_attempts` (com `generation` monotônica e unicidade parcial em `blocks_new_send = true`) e RPCs `reserve_daily_closing_email_attempt`, `bind_daily_closing_email_job`, `begin_daily_closing_email_transmission`, `record_daily_closing_email_outcome`, `confirm_daily_closing_executor_terminated`, `expire_unstarted_daily_closing_attempt`.
+   - Cria `daily_closing_email_attempts` (com `generation` monotônica e unicidade parcial em `blocks_new_send = true`) e RPCs `reserve_daily_closing_email_attempt` (revalidando destinatário e revisão sob lock), `bind_daily_closing_email_job`, `begin_daily_closing_email_transmission`, `record_daily_closing_email_outcome`, `confirm_daily_closing_executor_terminated`, `expire_unstarted_daily_closing_attempt` com exigência de prova completa (`generation`, `remote_job_id`, `remote_execution_id`, `supervisor_dedup_exhausted`).
 
 ---
 
@@ -89,7 +91,24 @@ where table_schema = 'public'
   and table_name in ('tenant_feature_settings', 'daily_closing_revisions', 'daily_closing_email_attempts', 'express_sale_attempts')
   and grantee in ('PUBLIC', 'anon', 'authenticated');
 
--- 3. Confirmar preferências desligadas por padrão para todas as empresas
+-- 3. Conferir ausência de privilégio EXECUTE efetivo para PUBLIC/anon/authenticated em helpers e triggers internos
+select p.proname,
+       has_function_privilege('anon', p.oid, 'EXECUTE') as anon_exec,
+       has_function_privilege('authenticated', p.oid, 'EXECUTE') as auth_exec,
+       has_function_privilege('service_role', p.oid, 'EXECUTE') as svc_exec
+from pg_proc p
+where p.pronamespace = 'public'::regnamespace
+  and p.proname in (
+    'merge_store_settings_atomic',
+    'normalize_indicated_by_name',
+    'record_sale_close_event_internal',
+    'assert_express_store_user_access',
+    'assert_daily_closing_actor',
+    'compute_daily_closing_source_state_hash'
+  )
+order by p.proname;
+
+-- 4. Confirmar preferências desligadas por padrão para todas as empresas
 select t.id, coalesce(tfs.indicated_by_enabled, false) as indicated_by, coalesce(tfs.daily_closing_email_enabled, false) as daily_closing
 from public.tenants t
 left join public.tenant_feature_settings tfs on tfs.tenant_id = t.id;

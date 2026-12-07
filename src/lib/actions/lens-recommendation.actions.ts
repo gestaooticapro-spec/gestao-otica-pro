@@ -8,7 +8,8 @@ import {
   type RecommendationCaseInput,
   type RecommendationConversationState,
 } from '@/lib/server/lens-recommendation'
-import { getAiSuggestionConfig } from '@/lib/actions/store.actions'
+import { loadStoreAiSuggestionConfigInternal } from '@/lib/server/store-ai-config.internal'
+import { createAdminClient, getProfileByAdmin } from '@/lib/supabase/admin'
 import { getAllLensGeometries } from '@/lib/actions/lens-geometry.actions'
 import { getCompletedTowerHeatmapResult } from '@/lib/actions/tower-heatmap.actions'
 import { authorizeTowerStoreAccess } from '@/lib/server/tower-device-web-session'
@@ -59,7 +60,23 @@ async function ensureAuthenticated(storeId?: number) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (user) return
+  if (user) {
+    if (storeId) {
+      const profile = await getProfileByAdmin(user.id) as { tenant_id?: string | null; store_id?: number | null; role?: string | null } | null
+      if (!profile?.tenant_id || (profile.role !== 'admin' && Number(profile.store_id) !== Number(storeId))) {
+        throw new Error('Acesso negado à loja.')
+      }
+      const { data: store } = await createAdminClient()
+        .from('stores')
+        .select('id, tenant_id')
+        .eq('id', storeId)
+        .maybeSingle() as { data: { id: number; tenant_id: string | null } | null }
+      if (!store || store.tenant_id !== profile.tenant_id) {
+        throw new Error('Loja não encontrada nesta empresa.')
+      }
+    }
+    return
+  }
   if (storeId) {
     const towerAccess = await authorizeTowerStoreAccess(storeId)
     if (towerAccess.ok) return
@@ -100,7 +117,7 @@ export async function generateLensRecommendationsAction(
     await ensureAuthenticated(parsed.storeId)
 
     const aiConfig = parsed.storeId
-      ? await getAiSuggestionConfig(parsed.storeId)
+      ? await loadStoreAiSuggestionConfigInternal(parsed.storeId)
       : undefined
     let heatmap: { samples: Array<{ x: number; y: number; targetX: number; targetY: number }>; geometries: Awaited<ReturnType<typeof getAllLensGeometries>> } | undefined
 

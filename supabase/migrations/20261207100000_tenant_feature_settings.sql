@@ -212,3 +212,70 @@ $$;
 
 revoke all on function public.update_tenant_feature_settings(uuid, uuid, boolean, boolean) from public, anon, authenticated;
 grant execute on function public.update_tenant_feature_settings(uuid, uuid, boolean, boolean) to service_role;
+
+create or replace function public.merge_store_settings_atomic(
+  p_tenant_id uuid,
+  p_store_id bigint,
+  p_user_id uuid,
+  p_patch jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_role text;
+  v_profile_tenant uuid;
+  v_profile_store bigint;
+  v_store_tenant uuid;
+  v_updated_settings jsonb;
+begin
+  if p_tenant_id is null or p_store_id is null or p_user_id is null then
+    raise exception 'Parametros obrigatorios ausentes para atualizar configuracoes da loja.';
+  end if;
+
+  if p_patch is null or jsonb_typeof(p_patch) <> 'object' then
+    raise exception 'Patch de configuracoes invalido.';
+  end if;
+
+  select p.role, p.tenant_id, p.store_id
+  into v_role, v_profile_tenant, v_profile_store
+  from public.profiles p
+  where p.id = p_user_id;
+
+  if not found or v_profile_tenant is distinct from p_tenant_id then
+    raise exception 'Usuario sem acesso a esta empresa.';
+  end if;
+
+  if v_role not in ('admin', 'manager') then
+    raise exception 'Apenas gerentes ou administradores podem alterar configuracoes da loja.';
+  end if;
+
+  if v_role <> 'admin' and v_profile_store is distinct from p_store_id then
+    raise exception 'Acesso negado para esta loja.';
+  end if;
+
+  select s.tenant_id
+  into v_store_tenant
+  from public.stores s
+  where s.id = p_store_id
+    and s.tenant_id = p_tenant_id
+  for update;
+
+  if not found then
+    raise exception 'Loja nao encontrada nesta empresa.';
+  end if;
+
+  update public.stores
+  set settings = coalesce(settings, '{}'::jsonb) || p_patch
+  where id = p_store_id
+    and tenant_id = p_tenant_id
+  returning settings into v_updated_settings;
+
+  return coalesce(v_updated_settings, '{}'::jsonb);
+end;
+$$;
+
+revoke all on function public.merge_store_settings_atomic(uuid, bigint, uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.merge_store_settings_atomic(uuid, bigint, uuid, jsonb) to service_role;

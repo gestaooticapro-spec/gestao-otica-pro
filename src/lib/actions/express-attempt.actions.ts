@@ -149,11 +149,17 @@ export async function reserveExpressSaleAttempt(
       replayed?: boolean
       attempt: ExpressAttemptStatusView
     }
-  | { success: false; message: string }
+  | { success: false; expired?: boolean; message: string }
 > {
   try {
     const parsed = ReserveSchema.parse(input)
     const { userId, tenantId, storeId, admin } = await getAuthorizedExpressContext(parsed.storeId)
+
+    try {
+      await (admin as any).rpc('discard_expired_express_attempt_bodies', {})
+    } catch {
+      // Opportunistic purge must not block reservation
+    }
 
     let normalizedBody: NormalizedExpressBodyV2
     if (parsed.modality === 'direct') {
@@ -201,6 +207,14 @@ export async function reserveExpressSaleAttempt(
       }
     }
 
+    if (data.outcome === 'expired' || data.expired === true) {
+      return {
+        success: false,
+        expired: true,
+        message: data.message || 'A reserva desta tentativa expirou. Inicie uma nova tentativa.',
+      }
+    }
+
     const outcome = data.outcome === 'committed' ? 'committed' : 'reserved'
     return {
       success: true,
@@ -226,6 +240,11 @@ export async function getExpressSaleAttemptStatus(
   try {
     const validKey = UUID_SCHEMA.parse(attemptKey)
     const { userId, tenantId, admin } = await getAuthorizedExpressContext(storeId)
+    try {
+      await (admin as any).rpc('discard_expired_express_attempt_bodies', {})
+    } catch {
+      // Opportunistic purge must not block recovery check
+    }
     const { data, error } = await (admin as any).rpc('get_express_sale_attempt', {
       p_tenant_id: tenantId,
       p_store_id: storeId,

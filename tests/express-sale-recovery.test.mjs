@@ -320,6 +320,57 @@ test('Expressa recovery protocol: Direct, Pix, Carne, missing-row closure, respo
     assert.equal(carneRow.status, 'Em Aberto')
     assert.equal(carneRow.indicado_por_status, 'none_explicit')
     assert.equal(carneRow.indicado_por, null)
+
+    // 6. Seller vs PIN authorizer separation + CPF note canonicalization + non-throwing expired status + ACL hardening
+    const KEY_EXPIRED = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa6'
+    const KEY_AUTH = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa7'
+    const authBody = normalizeExpressDirectBody({
+      employeeId: 1,
+      items,
+      amount: 250,
+      method: 'Dinheiro',
+      installments: 1,
+      paidOn: '2026-12-07',
+      note: '12345678900',
+      indicatedBy: { status: 'none_explicit', name: null },
+    })
+    assert.equal(authBody.note, 'CPF Nota: 12345678900')
+    await db.query(`insert into employees (id, store_id, tenant_id, full_name, is_active) values (2, 1, $1, 'Gerente Autorizador', true) on conflict (id) do nothing`, [TENANT_A])
+    await db.query(
+      `select reserve_express_sale_attempt($1, 1, $2, $3, 'direct', 2, $4::jsonb, 600)`,
+      [TENANT_A, USER_1, KEY_AUTH, JSON.stringify(authBody)]
+    )
+    const diffAuthSale = (await db.query(
+      `select create_paid_express_sale_v2(1, $1, $2, 1, $3::jsonb, 250, 'Dinheiro', 1, '2026-12-07', '12345678900', $4, 'none_explicit', null, 2) r`,
+      [TENANT_A, USER_1, JSON.stringify(items), KEY_AUTH]
+    )).rows[0].r
+    assert.ok(diffAuthSale.sale_id > 0)
+    const saleEmp = (await db.query(`select employee_id from vendas where id = $1`, [diffAuthSale.sale_id])).rows[0]
+    const payEmp = (await db.query(`select employee_id, obs from pagamentos where id = $1`, [diffAuthSale.payment_id])).rows[0]
+    assert.equal(Number(saleEmp.employee_id), 1)
+    assert.equal(Number(payEmp.employee_id), 2)
+    assert.equal(payEmp.obs, 'CPF Nota: 12345678900')
+
+    await db.query(
+      `select reserve_express_sale_attempt($1, 1, $2, $3, 'direct', 2, $4::jsonb, 600)`,
+      [TENANT_A, USER_1, KEY_EXPIRED, JSON.stringify(authBody)]
+    )
+    await db.query(`update express_sale_attempts set expires_at = now() - interval '1 minute' where attempt_key = $1`, [KEY_EXPIRED])
+    const expCommit = (await db.query(
+      `select create_paid_express_sale_v2(1, $1, $2, 1, $3::jsonb, 250, 'Dinheiro', 1, '2026-12-07', '12345678900', $4, 'none_explicit', null, 2) r`,
+      [TENANT_A, USER_1, JSON.stringify(items), KEY_EXPIRED]
+    )).rows[0].r
+    assert.equal(expCommit.outcome, 'expired')
+    const expStatus = (await db.query(`select status from express_sale_attempts where attempt_key = $1`, [KEY_EXPIRED])).rows[0]
+    assert.equal(expStatus.status, 'expired')
+
+    const acl = (await db.query(`
+      select
+        has_function_privilege('anon', 'assert_express_store_user_access(uuid, bigint, uuid)', 'EXECUTE') as anon_acc,
+        has_function_privilege('authenticated', 'lock_express_sale_attempt(uuid, bigint, uuid, uuid)', 'EXECUTE') as auth_lock
+    `)).rows[0]
+    assert.equal(acl.anon_acc, false)
+    assert.equal(acl.auth_lock, false)
   } finally {
     await db.close()
   }

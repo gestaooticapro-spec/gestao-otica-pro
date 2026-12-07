@@ -243,7 +243,7 @@ async function expireLocalChargeIfNeeded(admin: any, row: any) {
 async function reconcileChargeWithSicredi(admin: any, row: any) {
   const remote = await getSicrediImmediateCharge(row.txid)
   const status = mapSicrediStatus(remote.status, row.expires_at || null, true)
-  const verifiedSettlement = status === 'PAID' ? extractVerifiedSicrediSettlement(remote.raw, row.amount) : null
+  const verifiedSettlement = status === 'PAID' ? extractVerifiedSicrediSettlement(remote.raw, row.amount, row.txid) : null
   const { data: updated, error } = await pixChargesTable(admin)
     .update({
       status,
@@ -286,7 +286,7 @@ async function settleConfirmedPixCharge(admin: any, row: any) {
     p_received_amount: receivedAmount,
     p_interest_amount: interestAmount,
     p_received_on: (() => {
-      const verified = extractVerifiedSicrediSettlement(row.provider_response, receivedAmount)
+      const verified = extractVerifiedSicrediSettlement(row.provider_response, receivedAmount, row.txid)
       if (verified) return verified.businessDateSaoPaulo
       return formatSaoPauloDateKey(row.paid_at || new Date())
     })(),

@@ -9,7 +9,7 @@ import {
   getConfiguredDailyClosingSupervisor,
   InMemoryEmailSupervisorSimulator,
   reconcileDailyClosingEmailAttempt,
-} from '../src/lib/daily-closing/email-supervisor.ts'
+} from '../src/lib/daily-closing/email-supervisor'
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 
@@ -234,11 +234,12 @@ test('Daily closing revisions, conflict control, recipient history, fail-closed 
     )
 
     // Save Preview -> Save Revision #1 -> Conflict on stale base revision 0 -> Re-preview -> Save Revision #2
+    const srcHash = (await db.query(`select compute_daily_closing_source_state_hash($1, 1, '2026-12-07'::date) h`, [TENANT_A])).rows[0].h
     await db.query(
-      `insert into daily_closing_previews (preview_id, tenant_id, store_id, closing_date, base_revision_number, preview_hash, payload, created_by_user_id, expires_at)
-       values ($1, $2, 1, '2026-12-07', 0, 'hash-1', '{}'::jsonb, $3, now() + interval '15 minutes'),
-              ($4, $2, 1, '2026-12-07', 1, 'hash-2', '{}'::jsonb, $3, now() + interval '15 minutes')`,
-      [PREVIEW_1, TENANT_A, USER_1, PREVIEW_2]
+      `insert into daily_closing_previews (preview_id, tenant_id, store_id, closing_date, base_revision_number, preview_hash, source_state_hash, payload, created_by_user_id, expires_at)
+       values ($1, $2, 1, '2026-12-07', 0, 'hash-1', $5, '{}'::jsonb, $3, now() + interval '15 minutes'),
+              ($4, $2, 1, '2026-12-07', 1, 'hash-2', $5, '{}'::jsonb, $3, now() + interval '15 minutes')`,
+      [PREVIEW_1, TENANT_A, USER_1, PREVIEW_2, srcHash]
     )
 
     const cashboxSnap = {
@@ -368,6 +369,9 @@ test('Daily closing revisions, conflict control, recipient history, fail-closed 
       executorProofOnFinish: async () => ({
         proof_kind: 'supervisor_authenticated_terminal',
         irreversible: true,
+        generation: 1,
+        remote_job_id: attempt1.remote_job_id,
+        remote_execution_id: attempt1.remote_execution_id,
       }),
     })
     assert.equal(exec1.outcome, 'accepted', `Unexpected outcome (${exec1.outcome}): ${exec1.error || ''}`)
@@ -471,7 +475,13 @@ test('Daily closing revisions, conflict control, recipient history, fail-closed 
       remoteExecutionId: disp3.attempt.remote_execution_id,
       outcome: 'accepted',
       executorTerminated: true,
-      terminationProof: { proof_kind: 'supervisor_authenticated_terminal', irreversible: true },
+      terminationProof: {
+        proof_kind: 'supervisor_authenticated_terminal',
+        irreversible: true,
+        generation: 3,
+        remote_job_id: disp3.attempt.remote_job_id,
+        remote_execution_id: disp3.attempt.remote_execution_id,
+      },
     })
 
     sim.onAutoExecute = async () => {}
@@ -526,6 +536,17 @@ test('Daily closing revisions, conflict control, recipient history, fail-closed 
       remoteExecutionId: recovered.attempt.remote_execution_id,
     })
     assert.equal(lateStart.allowed, false)
+
+    // ACL hardening (Achado #15): anon / authenticated / public cannot execute privileged helper functions
+    const acl = (await db.query(`
+      select
+        has_function_privilege('anon', 'assert_daily_closing_actor(uuid, bigint, uuid, bigint)', 'EXECUTE') as anon_actor,
+        has_function_privilege('authenticated', 'compute_daily_closing_source_state_hash(uuid, bigint, date)', 'EXECUTE') as auth_hash,
+        has_function_privilege('service_role', 'compute_daily_closing_source_state_hash(uuid, bigint, date)', 'EXECUTE') as svc_hash
+    `)).rows[0]
+    assert.equal(acl.anon_actor, false)
+    assert.equal(acl.auth_hash, false)
+    assert.equal(acl.svc_hash, true)
   } finally {
     mockSmtp.server.close()
     await db.close()

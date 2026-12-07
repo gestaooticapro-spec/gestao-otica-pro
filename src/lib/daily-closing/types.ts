@@ -24,6 +24,7 @@ export type CoverageEntry = {
   reason: string | null
   markerStart?: string | null
   markerEnd?: string | null
+  contractVersion?: number | null
 }
 
 export type CashboxLinkBucket =
@@ -64,7 +65,7 @@ export type CashboxMovementLinkInput = {
   caixa_id: number
   movement_date: string
   movement_type: string
-  payment_method: string
+  payment_method: string | null
   amount_cents: number
   description_snapshot: string
   category_snapshot: string | null
@@ -78,7 +79,7 @@ export type CashboxMovementCandidate = {
   caixa_id: number
   movement_date: string
   tipo: string
-  forma_pagamento: string
+  forma_pagamento: string | null
   valor_cents: number
   descricao: string
   categoria: string | null
@@ -153,18 +154,51 @@ export type DailyClosingSalesSummary = {
   }
 }
 
+export type ReceiptsMethodBreakdown = {
+  cash: MetricValue
+  pixVerified: MetricValue
+  pixUnverifiedSettlement: MetricValue
+  debit: MetricValue
+  creditCard: MetricValue
+  other: MetricValue
+}
+
+export type ReversalsBreakdown = {
+  directPaymentRemovalsCents: number
+  directPaymentRemovalsCount: number
+  installmentReversalsCents: number
+  installmentReversalsCount: number
+  saleReturnsCreditCents: number
+  saleReturnsCreditCount: number
+  walletReversalsCents: number
+  walletReversalsCount: number
+  monetaryOutflowsCents: number
+  monetaryOutflowsCount: number
+}
+
+export type DailyClosingSaleDetailRow = {
+  vendaId: number
+  saleNumber: string
+  customerName: string | null
+  sellerName: string | null
+  status: string
+  eventTypes: string[]
+  grossAmountCents: number
+  netAmountCents: number | null
+  cashComponentCents: number | null
+  financingComponentCents: number | null
+  indicatedByStatus: 'informed' | 'none_explicit' | null
+  indicatedByName: string | null
+  paymentSummary: string
+}
+
 export type DailyClosingReceiptsSummary = {
   appliedPaymentsTotal: MetricValue
   monetaryCashInTotal: MetricValue
   storeCreditApplied: MetricValue
-  byMethod: {
-    cash: MetricValue
-    pixVerified: MetricValue
-    pixUnverifiedSettlement: MetricValue
-    debit: MetricValue
-    creditCard: MetricValue
-    other: MetricValue
-  }
+  byMethod: ReceiptsMethodBreakdown
+  directByMethod: ReceiptsMethodBreakdown
+  installmentsByMethod: ReceiptsMethodBreakdown
   installmentReceipts: {
     totalReceived: MetricValue
     principalCents: number | null
@@ -178,10 +212,17 @@ export type DailyClosingReceiptsSummary = {
     note: string | null
   }
   reversalsAndRefunds: MetricValue
+  reversalsBreakdown: ReversalsBreakdown
 }
 
 export type ComparativeMetric = {
-  key: 'mtd_vs_prev_month' | 'mtd_vs_prev_year' | 'day_vs_prev_day' | 'day_vs_last_week_weekday'
+  key:
+    | 'mtd_vs_prev_month'
+    | 'mtd_vs_prev_year'
+    | 'day_vs_prev_day'
+    | 'day_vs_last_week_weekday'
+    | 'cash_mtd_vs_prev_month'
+    | 'cash_mtd_vs_prev_year'
   label: string
   currentLabel: string
   previousLabel: string
@@ -199,6 +240,7 @@ export type DailyClosingSummary = {
   calculatedAt: string
   salesOfDay: DailyClosingSalesSummary
   receiptsOfDay: DailyClosingReceiptsSummary
+  salesDetails: DailyClosingSaleDetailRow[]
   comparatives: ComparativeMetric[]
   coverage: CoverageEntry[]
   overallCoverageStatus: CoverageStatus
@@ -280,6 +322,7 @@ export type RevisionDiffItem = {
 export type DailyClosingPreviewResult = {
   previewId: string
   previewHash: string
+  sourceStateHash?: string
   expiresAt: string
   closingDate: string
   baseRevisionNumber: number

@@ -1,6 +1,6 @@
 import { createHash } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
-import { getAiSuggestionConfig } from '@/lib/actions/store.actions'
+import { loadStoreAiSuggestionConfigInternal } from '@/lib/server/store-ai-config.internal'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { authenticateTowerDevice } from '@/lib/server/tower-device-auth'
 import { readTowerRemoteConfig } from '@/lib/server/tower-remote-config'
@@ -89,7 +89,7 @@ export async function GET(request: NextRequest) {
       .eq('status', 'published')
       .order('published_at', { ascending: false }),
     readTowerRemoteConfig(storeId),
-    getAiSuggestionConfig(storeId),
+    loadStoreAiSuggestionConfigInternal(storeId),
   ])
 
   if (versionError || !remoteConfig) {

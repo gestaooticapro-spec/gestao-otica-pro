@@ -4,16 +4,17 @@ import {
   getComparativePeriodRanges,
   getSaoPauloDayBoundsUtc,
   toSaoPauloIsoDate,
-} from '../src/lib/daily-closing/dates.ts'
+} from '../src/lib/daily-closing/dates'
 import {
   calculateDailyClosing,
   type CalculatorInput,
   type CoverageMarkerRecord,
   type PeriodSourceData,
-} from '../src/lib/daily-closing/calculator.ts'
-import { renderDailyClosingEmailHtml } from '../src/lib/daily-closing/html-renderer.ts'
-import { normalizeSingleRecipientEmail } from '../src/lib/daily-closing/email-validation.ts'
-import type { DailyClosingRevisionDto, ManualClosingFields } from '../src/lib/daily-closing/types.ts'
+} from '../src/lib/daily-closing/calculator'
+import { renderDailyClosingEmailHtml } from '../src/lib/daily-closing/html-renderer'
+import { normalizeSingleRecipientEmail } from '../src/lib/daily-closing/email-validation'
+import { VERIFIED_PIX_SETTLEMENT_ORIGIN } from '../src/lib/pix/sicredi-settlement'
+import type { DailyClosingRevisionDto, ManualClosingFields } from '../src/lib/daily-closing/types'
 
 function emptyPeriod(startDate: string, endDate: string): PeriodSourceData {
   return {
@@ -97,7 +98,7 @@ test('UX financial scenarios: carne entry + installment interest, Crédito em Lo
 
   day.payments = [
     { id: 101, venda_id: 10, parcela_id: null, receipt_operation_id: null, valor_pago: 200, forma_pagamento: 'Dinheiro', data_pagamento: closingDate, created_at: '2026-12-07T12:10:00Z' },
-    { id: 102, venda_id: 11, parcela_id: null, receipt_operation_id: null, valor_pago: 150, forma_pagamento: 'Pix Sicredi', data_pagamento: closingDate, created_at: '2026-12-07T14:00:00Z', is_pix_integrated: true, pix_settlement_origin: 'provider_verified', pix_provider_settled_at: '2026-12-07T13:59:00Z' },
+    { id: 102, venda_id: 11, parcela_id: null, receipt_operation_id: null, valor_pago: 150, forma_pagamento: 'Pix Sicredi', data_pagamento: closingDate, created_at: '2026-12-07T14:00:00Z', is_pix_integrated: true, pix_settlement_origin: VERIFIED_PIX_SETTLEMENT_ORIGIN, pix_provider_settled_at: '2026-12-07T13:59:00Z', pix_end_to_end_id: 'E1234567890', pix_settlement_amount_cents: 15000 },
     { id: 103, venda_id: 11, parcela_id: null, receipt_operation_id: null, valor_pago: 50, forma_pagamento: 'Crédito em Loja', data_pagamento: closingDate, created_at: '2026-12-07T14:00:00Z' },
     // Pix settled without verified provider instant -> excluded from daily total!
     { id: 104, venda_id: 13, parcela_id: null, receipt_operation_id: null, valor_pago: 90, forma_pagamento: 'Pix Sicredi', data_pagamento: closingDate, created_at: '2026-12-07T16:00:00Z', is_pix_integrated: true, pix_settlement_origin: 'baixa_fallback', pix_provider_settled_at: null },
@@ -267,4 +268,48 @@ test('UX financial scenarios: carne entry + installment interest, Crédito em Lo
   assert.equal(normalizeSingleRecipientEmail('Gerente@Otica.com.br ').ok, true)
   assert.equal(normalizeSingleRecipientEmail('a@b.com, c@d.com').ok, false)
   assert.equal(normalizeSingleRecipientEmail("a@b.com\r\nBcc: x@y.com").ok, false)
+
+  // Cash comparatives, separated direct vs installments, reversals breakdown & Achados #3/#4/#12
+  assert.equal(summary.receiptsOfDay.directByMethod.cash.amountCents, 20000)
+  assert.equal(summary.receiptsOfDay.installmentsByMethod.cash.amountCents, 11000)
+  assert.ok(summary.comparatives.some((c) => c.key === 'cash_mtd_vs_prev_month'))
+  assert.ok(summary.comparatives.some((c) => c.key === 'cash_mtd_vs_prev_year'))
+
+  // Coverage starting at 12:00 SP is partial (never complete), and partial with 0 ops -> unavailable
+  const noonSpMarkers: CoverageMarkerRecord[] = fullMarkers.map((m) =>
+    m.source_key === 'sale_lifecycle_events'
+      ? { ...m, coverage_started_at: '2026-12-07T15:00:00Z', contract_version: 1 }
+      : m
+  )
+  const noonZero = calculateDailyClosing({
+    ...input,
+    coverageMarkers: noonSpMarkers,
+    day: emptyPeriod(closingDate, closingDate),
+  })
+  assert.equal(noonZero.summary.salesOfDay.closedNetAmount.coverage, 'partial')
+  assert.equal(noonZero.summary.salesOfDay.closedNetAmount.state, 'unavailable')
+  assert.equal(noonZero.summary.salesOfDay.closedNetAmount.amountCents, null)
+
+  // Missing markers still report proven operations as partial_subtotal instead of hiding them
+  const noMarkerRes = calculateDailyClosing({ ...input, coverageMarkers: [] })
+  assert.equal(noMarkerRes.summary.salesOfDay.closedNetAmount.state, 'partial_subtotal')
+  assert.equal(noMarkerRes.summary.salesOfDay.closedNetAmount.amountCents, 140000)
+
+  // Reversed installment stays on original received_on date; reversal appears on reversalsBreakdown; cross-day count rejected
+  const revDay = emptyPeriod(closingDate, closingDate)
+  revDay.installmentOps = [
+    { id: 500, received_on: closingDate, received_amount: 210, interest_amount: 10, payment_methods: 'Dinheiro', reversed_at: '2026-12-08T12:00:00Z' },
+  ]
+  revDay.reversals = [
+    { id: 700, kind: 'sale_return_credit', amount_cents: 15000, business_date: closingDate, is_monetary_refund: false },
+  ]
+  const revRes = calculateDailyClosing({
+    ...input,
+    day: revDay,
+    closedCashboxSession: { ...input.closedCashboxSession!, closing_counted_at: '2026-12-08T13:00:00Z' },
+  })
+  assert.equal(revRes.summary.receiptsOfDay.installmentReceipts.totalReceived.amountCents, 21000)
+  assert.equal(revRes.summary.receiptsOfDay.reversalsBreakdown.saleReturnsCreditCents, 15000)
+  assert.equal(revRes.summary.receiptsOfDay.reversalsBreakdown.monetaryOutflowsCents, 0)
+  assert.equal(revRes.cashboxComparison.drawerCashComparison.comparable, false)
 })

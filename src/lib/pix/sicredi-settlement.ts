@@ -1,9 +1,11 @@
+export const VERIFIED_PIX_SETTLEMENT_ORIGIN = 'sicredi_pix_horario' as const
+
 export type VerifiedPixSettlement = {
   settledAtIso: string
   businessDateSaoPaulo: string
-  endToEndId: string | null
-  settlementAmount: number | null
-  dateOrigin: 'sicredi_pix_horario'
+  endToEndId: string
+  settlementAmount: number
+  dateOrigin: typeof VERIFIED_PIX_SETTLEMENT_ORIGIN
 }
 
 const SAO_PAULO_TIMEZONE = 'America/Sao_Paulo'
@@ -31,7 +33,8 @@ export function formatSaoPauloDateKey(dateInput: Date | string): string {
 
 export function extractVerifiedSicrediSettlement(
   rawResponse: Record<string, unknown> | null | undefined,
-  expectedAmount?: number | null
+  expectedAmount?: number | null,
+  expectedTxid?: string | null
 ): VerifiedPixSettlement | null {
   if (!rawResponse || typeof rawResponse !== 'object') return null
   const pixList = (rawResponse as { pix?: unknown }).pix
@@ -41,10 +44,17 @@ export function extractVerifiedSicrediSettlement(
     expectedAmount != null && Number.isFinite(Number(expectedAmount))
       ? Math.round(Number(expectedAmount) * 100)
       : null
+  const normalizedExpectedTxid =
+    typeof expectedTxid === 'string' && expectedTxid.trim() ? expectedTxid.trim() : null
 
   for (const entry of pixList) {
     if (!entry || typeof entry !== 'object') continue
     const record = entry as Record<string, unknown>
+    if (normalizedExpectedTxid) {
+      const entryTxid = typeof record.txid === 'string' ? record.txid.trim() : ''
+      if (entryTxid && entryTxid !== normalizedExpectedTxid) continue
+    }
+
     const horario = typeof record.horario === 'string' ? record.horario.trim() : ''
     if (!horario || !EXPLICIT_TZ_RE.test(horario)) continue
 
@@ -52,19 +62,18 @@ export function extractVerifiedSicrediSettlement(
     if (!Number.isFinite(parsedDate.getTime())) continue
 
     const endToEndId =
-      typeof record.endToEndId === 'string' && record.endToEndId.trim()
-        ? record.endToEndId.trim()
-        : null
+      typeof record.endToEndId === 'string' ? record.endToEndId.trim() : ''
+    if (!endToEndId) continue
 
     const rawValor = record.valor
-    const parsedValor = rawValor != null ? Number(rawValor) : null
-    if (parsedValor != null && !Number.isFinite(parsedValor)) continue
+    const parsedValor =
+      rawValor == null ? Number.NaN : Number(String(rawValor).replace(',', '.'))
+    if (!Number.isFinite(parsedValor) || parsedValor <= 0) continue
+
     if (
-      expectedCents != null
-      && parsedValor != null
-      && Math.round(parsedValor * 100) !== expectedCents
+      expectedCents != null &&
+      Math.round(parsedValor * 100) !== expectedCents
     ) {
-      // Allow matching when multiple pix entries exist only if exact value matches
       continue
     }
 
@@ -72,8 +81,8 @@ export function extractVerifiedSicrediSettlement(
       settledAtIso: parsedDate.toISOString(),
       businessDateSaoPaulo: formatSaoPauloDateKey(parsedDate),
       endToEndId,
-      settlementAmount: parsedValor,
-      dateOrigin: 'sicredi_pix_horario',
+      settlementAmount: Math.round(parsedValor * 100) / 100,
+      dateOrigin: VERIFIED_PIX_SETTLEMENT_ORIGIN,
     }
   }
 

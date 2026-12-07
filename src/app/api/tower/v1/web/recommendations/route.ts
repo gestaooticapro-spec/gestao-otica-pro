@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { authenticateTowerDeviceWebSessionToken } from '@/lib/server/tower-device-web-session'
-import { getAiSuggestionConfig } from '@/lib/actions/store.actions'
+import { loadStoreAiSuggestionConfigInternal } from '@/lib/server/store-ai-config.internal'
 import {
   continueRecommendationConversation,
   startRecommendationConversation,
@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
     if (!versionIds.includes(parsed.data.versionId)) versionIds.unshift(parsed.data.versionId)
     await assertActiveVersions(admin, auth.tenantId, parsed.data.storeId, versionIds)
     const [aiConfig, heatmap] = await Promise.all([
-      getAiSuggestionConfig(parsed.data.storeId),
+      loadStoreAiSuggestionConfigInternal(parsed.data.storeId),
       parsed.data.heatmapSessionId
         ? loadHeatmapContext(admin, auth.tenantId, parsed.data.storeId, parsed.data.heatmapSessionId)
         : Promise.resolve(undefined),

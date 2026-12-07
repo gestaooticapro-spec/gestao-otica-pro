@@ -35,6 +35,7 @@ export type SupervisorCreationLookupResult = {
   state?: 'pending' | 'running' | 'terminated_verified' | 'unknown'
   irreversible?: boolean
   dedupExpiresAt?: string
+  dedupExhausted?: boolean
   proof?: Record<string, unknown>
 }
 
@@ -224,13 +225,15 @@ export async function executeBoundDailyClosingEmailJob(params: {
   }
 
   let savedData: { storeName: string; revision: DailyClosingRevisionDto } | null = null
+  const targetRevisionId = begin.attempt?.revision_id ?? params.revisionId
+  const targetRecipientEmail = begin.attempt?.recipient_email ?? params.recipientEmail
   try {
-    savedData = await params.rpc.loadSavedRevision(params.revisionId)
+    savedData = await params.rpc.loadSavedRevision(targetRevisionId)
     if (!savedData) {
       throw new Error('Revisão salva do fechamento não encontrada para renderizar o e-mail.')
     }
 
-    const emailCheck = normalizeSingleRecipientEmail(params.recipientEmail)
+    const emailCheck = normalizeSingleRecipientEmail(targetRecipientEmail)
     if (!emailCheck.ok) {
       throw new Error(emailCheck.message)
     }
@@ -264,7 +267,12 @@ export async function executeBoundDailyClosingEmailJob(params: {
 
     const proof = params.executorProofOnFinish ? await params.executorProofOnFinish() : null
     const terminated = Boolean(
-      proof && proof.proof_kind === 'supervisor_authenticated_terminal' && proof.irreversible === true
+      proof
+      && proof.proof_kind === 'supervisor_authenticated_terminal'
+      && proof.irreversible === true
+      && String(proof.remote_job_id || '') === params.remoteJobId
+      && String(proof.remote_execution_id || '') === params.remoteExecutionId
+      && Number(proof.generation) === params.generation
     )
 
     const outcomeRes = await params.rpc.recordOutcome({
@@ -290,7 +298,12 @@ export async function executeBoundDailyClosingEmailJob(params: {
     const message = err instanceof Error ? err.message : 'Falha durante a transmissão SMTP do Fechamento Diário.'
     const proof = params.executorProofOnFinish ? await params.executorProofOnFinish() : null
     const terminated = Boolean(
-      proof && proof.proof_kind === 'supervisor_authenticated_terminal' && proof.irreversible === true
+      proof
+      && proof.proof_kind === 'supervisor_authenticated_terminal'
+      && proof.irreversible === true
+      && String(proof.remote_job_id || '') === params.remoteJobId
+      && String(proof.remote_execution_id || '') === params.remoteExecutionId
+      && Number(proof.generation) === params.generation
     )
 
     const outcomeRes = await params.rpc.recordOutcome({
@@ -507,7 +520,7 @@ export async function reconcileDailyClosingEmailAttempt(params: {
       }
     }
 
-    if (new Date(attempt.reservation_expires_at).getTime() <= now.getTime()) {
+    if (new Date(attempt.reservation_expires_at).getTime() <= now.getTime() && lookup.dedupExhausted === true) {
       const term = await params.rpc.confirmExecutorTerminated({
         attemptId: attempt.id,
         creationIdentity: attempt.creation_identity,
@@ -516,6 +529,7 @@ export async function reconcileDailyClosingEmailAttempt(params: {
         remoteExecutionId: null,
         proof: {
           proof_kind: 'unstarted_local_abort',
+          supervisor_dedup_exhausted: true,
           irreversible: true,
           checked_at: now.toISOString(),
         },
@@ -524,6 +538,14 @@ export async function reconcileDailyClosingEmailAttempt(params: {
         success: true,
         message: 'Reserva expirada sem job remoto criado; novo envio manual liberado.',
         attempt: term.attempt || attempt,
+      }
+    }
+
+    if (new Date(attempt.reservation_expires_at).getTime() <= now.getTime()) {
+      return {
+        success: true,
+        message: 'Janela de deduplicação remota não confirmada como encerrada pelo supervisor; mantendo bloqueio preventivo.',
+        attempt,
       }
     }
 
@@ -659,9 +681,9 @@ export class InMemoryEmailSupervisorSimulator implements DailyClosingEmailSuperv
 
   async lookupByCreationIdentity(creationIdentity: string): Promise<SupervisorCreationLookupResult> {
     const rec = this.jobsByIdentity.get(creationIdentity)
-    if (!rec) return { found: false }
+    if (!rec) return { found: false, dedupExhausted: true }
     if (new Date(rec.dedupExpiresAt).getTime() <= Date.now() && rec.state === 'pending') {
-      return { found: false }
+      return { found: false, dedupExhausted: true }
     }
     return {
       found: true,
@@ -670,6 +692,7 @@ export class InMemoryEmailSupervisorSimulator implements DailyClosingEmailSuperv
       state: rec.state,
       irreversible: rec.irreversible,
       dedupExpiresAt: rec.dedupExpiresAt,
+      dedupExhausted: false,
       proof: rec.proof,
     }
   }
@@ -703,6 +726,7 @@ export class InMemoryEmailSupervisorSimulator implements DailyClosingEmailSuperv
       rec.proof = {
         proof_kind: options?.proofKind || 'supervisor_authenticated_terminal',
         irreversible: rec.irreversible,
+        generation: rec.generation,
         remote_job_id: rec.remoteJobId,
         remote_execution_id: rec.remoteExecutionId,
         verified_at: new Date().toISOString(),

@@ -161,6 +161,32 @@ export function renderDailyClosingEmailHtml(params: {
       </div>`
     : ''
 
+  const directRec = rec.directByMethod || rec.byMethod
+  const instRec = rec.installmentsByMethod || rec.byMethod
+  const revBreak = rec.reversalsBreakdown
+  const salesDetails = summary.salesDetails || []
+  const salesDetailsRows = salesDetails.length
+    ? salesDetails
+        .map(
+          (row) => `
+          <tr>
+            <td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;">${escapeClosingHtml(row.saleNumber)}</td>
+            <td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;">${escapeClosingHtml(row.customerName || '—')}</td>
+            <td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;">${escapeClosingHtml(row.sellerName || '—')}</td>
+            <td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;">${escapeClosingHtml(row.status)}</td>
+            <td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;">
+              ${row.indicatedByStatus === 'informed' && row.indicatedByName
+                ? escapeClosingHtml(row.indicatedByName)
+                : row.indicatedByStatus === 'none_explicit'
+                  ? 'Não houve indicação'
+                  : 'Ausente/Histórico'}
+            </td>
+            <td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">${escapeClosingHtml(formatCentsBr(row.netAmountCents))}</td>
+          </tr>`
+        )
+        .join('')
+    : '<tr><td colspan="6" style="padding:8px 10px;color:#64748b;">Nenhuma venda movimentada nesta data civil.</td></tr>'
+
   return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -199,18 +225,45 @@ export function renderDailyClosingEmailHtml(params: {
       ${renderMetricRow('Pagamentos aplicados totais (inclui Crédito em Loja)', rec.appliedPaymentsTotal)}
       ${renderMetricRow('Caixa monetário efetivo recebido (exclui Crédito em Loja)', rec.monetaryCashInTotal)}
       ${renderMetricRow('Crédito em Loja utilizado (não compõe caixa monetário)', rec.storeCreditApplied)}
-      ${renderMetricRow('Dinheiro', rec.byMethod.cash)}
-      ${renderMetricRow('Pix com liquidação verificada', rec.byMethod.pixVerified)}
-      ${renderMetricRow('Pix baixado sem instante autenticado do provedor (exibido separadamente)', rec.byMethod.pixUnverifiedSettlement)}
-      ${renderMetricRow('Cartão de Débito', rec.byMethod.debit)}
-      ${renderMetricRow('Cartão de Crédito (à vista e parcelado)', rec.byMethod.creditCard)}
-      ${renderMetricRow('Outros meios', rec.byMethod.other)}
+      ${renderMetricRow('Total Dinheiro (direto + parcelas)', rec.byMethod.cash)}
+      ${renderMetricRow('Total Pix com liquidação verificada', rec.byMethod.pixVerified)}
+      ${renderMetricRow('Pix baixado sem prova completa do provedor (exibido separadamente)', rec.byMethod.pixUnverifiedSettlement)}
+      ${renderMetricRow('Total Cartão de Débito', rec.byMethod.debit)}
+      ${renderMetricRow('Total Cartão de Crédito', rec.byMethod.creditCard)}
+      ${renderMetricRow('Total Outros meios', rec.byMethod.other)}
+      <tr><td colspan="2" style="padding:8px 10px;background:#f8fafc;font-weight:700;color:#334155;">A) Pagamentos diretos / entradas na venda</td></tr>
+      ${renderMetricRow('Dinheiro (direto)', directRec.cash)}
+      ${renderMetricRow('Pix verificado (direto)', directRec.pixVerified)}
+      ${renderMetricRow('Cartão de Débito (direto)', directRec.debit)}
+      ${renderMetricRow('Cartão de Crédito (direto)', directRec.creditCard)}
+      ${renderMetricRow('Outros meios (direto)', directRec.other)}
+      <tr><td colspan="2" style="padding:8px 10px;background:#f8fafc;font-weight:700;color:#334155;">B) Recebimentos de parcelas / carnê</td></tr>
       ${renderMetricRow('Recebimentos de parcelas (deduplicados)', rec.installmentReceipts.totalReceived, `Principal: ${formatCentsBr(rec.installmentReceipts.principalCents)} | Juros destacados: ${formatCentsBr(rec.installmentReceipts.interestCents)}`)}
-      ${renderMetricRow('Estornos e devoluções financeiras do dia', rec.reversalsAndRefunds)}
+      ${renderMetricRow('Dinheiro (parcelas)', instRec.cash)}
+      ${renderMetricRow('Pix verificado (parcelas)', instRec.pixVerified)}
+      ${renderMetricRow('Cartão de Débito (parcelas)', instRec.debit)}
+      ${renderMetricRow('Cartão de Crédito (parcelas)', instRec.creditCard)}
+      ${renderMetricRow('Outros meios (parcelas)', instRec.other)}
+      ${renderMetricRow('Estornos, exclusões e devoluções do dia', rec.reversalsAndRefunds, revBreak ? `Remoções pagto: ${revBreak.directPaymentRemovalsCount} (${formatCentsBr(revBreak.directPaymentRemovalsCents)}) | Estornos parcela: ${revBreak.installmentReversalsCount} (${formatCentsBr(revBreak.installmentReversalsCents)}) | Devoluções crédito: ${revBreak.saleReturnsCreditCount} (${formatCentsBr(revBreak.saleReturnsCreditCents)}) | Estorno carteira: ${revBreak.walletReversalsCount} (${formatCentsBr(revBreak.walletReversalsCents)}) | Saídas monetárias: ${revBreak.monetaryOutflowsCount} (${formatCentsBr(revBreak.monetaryOutflowsCents)})` : undefined)}
       <tr>
         <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;">Pix confirmado no provedor em conciliação pendente (sem baixa)</td>
         <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">${rec.pixPendingReconciliation.count} (${escapeClosingHtml(formatCentsBr(rec.pixPendingReconciliation.amountCents))})</td>
       </tr>
+    </table>
+
+    <h2 style="font-size:15px;margin:18px 0 8px;color:#0f172a;">2.1 Detalhamento de vendas movimentadas no dia</h2>
+    <table style="width:100%;border-collapse:collapse;font-size:12px;">
+      <thead>
+        <tr style="background:#f1f5f9;">
+          <th style="padding:6px 10px;text-align:left;">Venda</th>
+          <th style="padding:6px 10px;text-align:left;">Cliente</th>
+          <th style="padding:6px 10px;text-align:left;">Vendedor</th>
+          <th style="padding:6px 10px;text-align:left;">Status</th>
+          <th style="padding:6px 10px;text-align:left;">Indicado por</th>
+          <th style="padding:6px 10px;text-align:right;">Valor líquido</th>
+        </tr>
+      </thead>
+      <tbody>${salesDetailsRows}</tbody>
     </table>
 
     <h2 style="font-size:15px;margin:18px 0 8px;color:#0f172a;">3. Indicado por</h2>

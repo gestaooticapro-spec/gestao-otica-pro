@@ -416,8 +416,14 @@ export async function fecharCaixa(prevState: any, formData: FormData) {
     if (!user) return { success: false, message: 'Sessão expirada.' }
 
     const caixaId = Number(formData.get('caixa_id'))
-    const saldoFinal = Number(formData.get('saldo_final'))
-    if (!caixaId || Number.isNaN(saldoFinal)) return { success: false, message: 'Dados inválidos.' }
+    const saldoRaw = formData.get('saldo_final')
+    if (saldoRaw === null || String(saldoRaw).trim() === '') {
+        return { success: false, message: 'Informe o saldo contado para fechar o caixa.' }
+    }
+    const saldoFinal = Number(saldoRaw)
+    if (!caixaId || !Number.isFinite(saldoFinal) || saldoFinal < 0) {
+        return { success: false, message: 'Dados inválidos.' }
+    }
 
     const supabaseAdmin = createAdminClient()
 
@@ -440,7 +446,7 @@ export async function fecharCaixa(prevState: any, formData: FormData) {
     const diff = saldoFinal - saldoEsperadoAtual
     const nowIso = new Date().toISOString()
 
-    await (supabaseAdmin.from('caixa_diario') as any).update({
+    const { error: closeError } = await (supabaseAdmin.from('caixa_diario') as any).update({
         saldo_final: saldoFinal,
         quebra_caixa: diff,
         data_fechamento: nowIso,
@@ -450,6 +456,10 @@ export async function fecharCaixa(prevState: any, formData: FormData) {
         closing_counted_at: nowIso,
         closing_counted_by_user_id: user.id,
     }).eq('id', caixaId)
+
+    if (closeError) {
+        return { success: false, message: closeError.message || 'Erro ao fechar o caixa.' }
+    }
 
     revalidatePath(`/dashboard/loja/${caixa.store_id}/financeiro/caixa`)
     return { success: true, message: 'Fechado.' }

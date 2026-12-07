@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getAiConfigCatalogData, getAiSuggestionConfig } from '@/lib/actions/store.actions'
+import { loadStoreAiConfigCatalogDataInternal, loadStoreAiSuggestionConfigInternal } from '@/lib/server/store-ai-config.internal'
 import { sanitizeAiSuggestionConfig } from '@/lib/ai-suggestion-config'
 import type { AiSuggestionConfig } from '@/lib/types/ai-config.types'
 import type { Json } from '@/lib/database.types'
@@ -40,8 +40,8 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ pu
 
   try {
     const [config, catalogData] = await Promise.all([
-      getAiSuggestionConfig(authorization.session.storeId),
-      getAiConfigCatalogData(authorization.session.storeId),
+      loadStoreAiSuggestionConfigInternal(authorization.session.storeId),
+      loadStoreAiConfigCatalogDataInternal(authorization.session.storeId),
     ])
     return json({ config, ...catalogData })
   } catch {

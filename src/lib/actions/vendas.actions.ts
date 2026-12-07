@@ -22,6 +22,7 @@ import { shouldStampGroupedReceipt } from '@/lib/receipt-reprint'
 import { isSicrediPilotStoreCnpj } from '@/lib/pix/sicredi-availability'
 import { documentDigits } from '@/lib/customer-document'
 import { getExpressPaymentError } from '@/lib/express-payment'
+import { formatExpressCpfNote } from '@/lib/express-attempt-body'
 import { validateIndicatedByInput, type IndicatedByInput } from '@/lib/tenant-features'
 import { getTenantFeatureSettingsForStore } from '@/lib/actions/tenant-features.actions'
 import { randomUUID, createHash } from 'node:crypto'
@@ -4040,6 +4041,7 @@ export async function criarVendaExpressPixPendente(input: {
   amount: number
   items: Array<{ originalId: number; type: 'produtos_gerais' | 'armacoes'; description: string; price: number; quantity: number }>
   authorizationToken: string
+  sellerEmployeeId?: number
   attemptKey?: string
   indicatedBy?: IndicatedByInput | null
 }) {
@@ -4083,78 +4085,43 @@ export async function criarVendaExpressPixPendente(input: {
     indicatedByName = indValidation.name
   }
 
-  if (typeof input.attemptKey === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.attemptKey)) {
-    const { data: atomicPix, error: atomicPixError } = await (supabaseAdmin as any).rpc('create_express_pix_sale_atomic', {
-      p_store_id: storeId,
-      p_tenant_id: profile.tenant_id,
-      p_user_id: user.id,
-      p_employee_id: authorization.employeeId,
-      p_items: input.items,
-      p_amount: amount,
-      p_attempt_key: input.attemptKey,
-      p_indicated_by_status: indicatedByStatus,
-      p_indicated_by: indicatedByName,
-    })
-    if (atomicPixError || !atomicPix?.sale_id) {
-      return { success: false, message: atomicPixError?.message || 'Nao foi possivel registrar a venda expressa Pix.' }
-    }
-    revalidatePath(`/dashboard/loja/${storeId}/vendas`)
-    return { success: true, vendaId: Number(atomicPix.sale_id), replayed: Boolean(atomicPix.replayed) }
+  if (typeof input.attemptKey !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.attemptKey)) {
+    return { success: false, message: 'Reserve a tentativa Pix antes de gerar a cobrança.' }
   }
 
-  const tokenHash = createHash('sha256').update(input.authorizationToken, 'utf8').digest('hex')
-  const { data: previousRequest } = await (supabaseAdmin.from('pix_express_creation_requests') as any)
-    .select('venda_id')
-    .eq('token_hash', tokenHash)
-    .maybeSingle()
-  if (previousRequest?.venda_id) return { success: true, vendaId: Number(previousRequest.venda_id) }
+  const sellerEmployeeId =
+    Number.isSafeInteger(Number(input.sellerEmployeeId)) && Number(input.sellerEmployeeId) > 0
+      ? Number(input.sellerEmployeeId)
+      : authorization.employeeId
 
-  const { data: customers } = await (supabaseAdmin.from('customers') as any).select('id').eq('store_id', storeId).ilike('full_name', 'Consumidor Final').limit(1)
-  let customerId = customers?.[0]?.id as number | undefined
-  if (!customerId) {
-    const { data: customer, error: customerError } = await (supabaseAdmin.from('customers') as any).insert({ store_id: storeId, tenant_id: profile.tenant_id, full_name: 'Consumidor Final' }).select('id').single()
-    if (customerError || !customer) return { success: false, message: 'Nao foi possivel preparar o cliente da venda.' }
-    customerId = Number(customer.id)
-  }
-
-  const { data: venda, error: vendaError } = await (supabaseAdmin.from('vendas') as any).insert({
-    store_id: storeId,
-    tenant_id: profile.tenant_id,
-    customer_id: customerId,
-    employee_id: authorization.employeeId,
-    created_by_user_id: user.id,
-    status: 'Em Aberto',
-    valor_total: total,
-    valor_final: total,
-    valor_restante: total,
-    ...(indicatedByStatus !== null ? { indicado_por_status: indicatedByStatus, indicado_por: indicatedByName } : {}),
-  }).select('id').single()
-  if (vendaError || !venda) return { success: false, message: 'Nao foi possivel criar a venda expressa.' }
-
-  const items = input.items.map((item) => ({ tenant_id: profile.tenant_id, store_id: storeId, venda_id: venda.id, item_tipo: item.type === 'armacoes' ? 'Armacao' : 'Outro', descricao: item.description, quantidade: item.quantity, valor_unitario: item.price, valor_total_item: item.price * item.quantity, product_id: item.originalId, variant_id: null }))
-  const { error: itemsError } = await (supabaseAdmin.from('venda_itens') as any).insert(items)
-  if (itemsError) {
-    await (supabaseAdmin.from('vendas') as any).update({ status: 'Cancelada', data_fechamento: new Date().toISOString(), valor_restante: 0 }).eq('id', venda.id).eq('status', 'Em Aberto')
-    return { success: false, message: 'Nao foi possivel registrar os itens da venda expressa.' }
-  }
-
-  const { error: requestError } = await (supabaseAdmin.from('pix_express_creation_requests') as any).insert({
-    token_hash: tokenHash,
-    tenant_id: profile.tenant_id,
-    store_id: storeId,
-    venda_id: venda.id,
-    employee_id: authorization.employeeId,
-    created_by_user_id: user.id,
+  const { data: atomicPix, error: atomicPixError } = await (supabaseAdmin as any).rpc('create_express_pix_sale_atomic', {
+    p_store_id: storeId,
+    p_tenant_id: profile.tenant_id,
+    p_user_id: user.id,
+    p_employee_id: sellerEmployeeId,
+    p_items: input.items,
+    p_amount: amount,
+    p_attempt_key: input.attemptKey,
+    p_indicated_by_status: indicatedByStatus,
+    p_indicated_by: indicatedByName,
+    p_authorized_by_employee_id: authorization.employeeId,
   })
-  if (requestError) {
-    await (supabaseAdmin.from('vendas') as any).update({ status: 'Cancelada', data_fechamento: new Date().toISOString(), valor_restante: 0 }).eq('id', venda.id).eq('status', 'Em Aberto')
-    const { data: concurrentRequest } = await (supabaseAdmin.from('pix_express_creation_requests') as any).select('venda_id').eq('token_hash', tokenHash).maybeSingle()
-    if (concurrentRequest?.venda_id) return { success: true, vendaId: Number(concurrentRequest.venda_id) }
-    return { success: false, message: 'Nao foi possivel registrar a tentativa Pix expressa.' }
+  if (atomicPix?.outcome === 'expired' || atomicPix?.expired === true) {
+    return {
+      success: false,
+      expired: true,
+      message: String(atomicPix.message || 'A reserva Pix expirou. Inicie uma nova tentativa.'),
+    }
   }
-
+  if (atomicPixError || !atomicPix?.sale_id) {
+    const errMsg = String(atomicPixError?.message || '')
+    if (/INDICATED_BY_REQUIRED|Informe quem indicou/i.test(errMsg)) {
+      return { success: false, indicatedByRequired: true, message: 'Informe quem indicou ou marque “Não houve indicação” para salvar a venda.' }
+    }
+    return { success: false, message: errMsg || 'Nao foi possivel registrar a venda expressa Pix.' }
+  }
   revalidatePath(`/dashboard/loja/${storeId}/vendas`)
-  return { success: true, vendaId: Number(venda.id) }
+  return { success: true, vendaId: Number(atomicPix.sale_id), replayed: Boolean(atomicPix.replayed) }
 }
 
 // A venda expressa e criada provisoriamente antes da emissao do Pix. Depois do
@@ -4173,7 +4140,7 @@ export async function descartarVendaExpressPixCancelado(input: {
   const storeId = Number(input.storeId)
   const vendaId = Number(input.vendaId)
   const chargeId = Number(input.chargeId)
-  if (!profile?.tenant_id || !Number.isSafeInteger(storeId) || !Number.isSafeInteger(vendaId) || !Number.isSafeInteger(chargeId)) {
+  if (!profile?.tenant_id || !Number.isSafeInteger(storeId) || !Number.isSafeInteger(vendaId) || !Number.isSafeInteger(chargeId) || chargeId <= 0) {
     return { success: false, message: 'Dados da venda expressa invalidos.' }
   }
   if (profile.role !== 'admin' && Number(profile.store_id) !== storeId) {
@@ -4204,18 +4171,7 @@ export async function descartarVendaExpressPixCancelado(input: {
     p_charge_id: chargeId,
   })
   if (atomicDiscard.error) {
-    if (!/Could not find the function|does not exist/i.test(String(atomicDiscard.error.message || ''))) {
-      return { success: false, message: atomicDiscard.error.message || 'Nao foi possivel descartar a venda provisoria.' }
-    }
-    const { data: releasedSale, error: saleError } = await (supabaseAdmin.from('vendas') as any)
-      .update({ status: 'Cancelada', data_fechamento: new Date().toISOString(), valor_restante: 0 })
-      .eq('id', vendaId)
-      .eq('store_id', storeId)
-      .eq('tenant_id', profile.tenant_id)
-      .eq('status', 'Em Aberto')
-      .select('id')
-      .maybeSingle()
-    if (saleError || !releasedSale) return { success: false, message: 'O Pix foi cancelado, mas nao foi possivel liberar o carrinho.' }
+    return { success: false, message: atomicDiscard.error.message || 'Nao foi possivel descartar a venda provisoria.' }
   }
 
   revalidatePath(`/dashboard/loja/${storeId}/pdv-express`)
@@ -4270,6 +4226,14 @@ export async function finalizarVendaExpress(formData: FormData) {
   })
   if (!authorization) return { success: false, message: 'Autorização inválida ou expirada. Informe o PIN.' }
   const cpfNota = formData.get('cpf_nota')
+  const rawSellerEmployeeId = Number(formData.get('seller_employee_id'))
+  const sellerEmployeeId =
+    Number.isSafeInteger(rawSellerEmployeeId) && rawSellerEmployeeId > 0
+      ? rawSellerEmployeeId
+      : authorization.employeeId
+  const formattedNote = typeof formatExpressCpfNote === 'function'
+    ? formatExpressCpfNote(typeof cpfNota === 'string' ? cpfNota : null)
+    : (typeof cpfNota === 'string' && cpfNota.trim() ? 'CPF Nota: ' + cpfNota.trim() : null)
   const attemptReserved = formData.get('attempt_reserved') === '1'
   const rawIndStatus = formData.get('indicated_by_status')
   const rawIndName = formData.get('indicated_by_name')
@@ -4305,11 +4269,12 @@ export async function finalizarVendaExpress(formData: FormData) {
   const rpcName = attemptReserved || hasIndicatedFields ? 'create_paid_express_sale_v2' : 'create_paid_express_sale'
   const rpcPayload = rpcName === 'create_paid_express_sale_v2'
     ? {
-        p_store_id: storeId, p_tenant_id: tenantId, p_user_id: user.id, p_employee_id: authorization.employeeId,
+        p_store_id: storeId, p_tenant_id: tenantId, p_user_id: user.id, p_employee_id: sellerEmployeeId,
+        p_authorized_by_employee_id: authorization.employeeId,
         p_request_id: requestId,
         p_items: rawItens, p_amount: rawPagamento.valor, p_method: rawPagamento.forma,
         p_installments: rawPagamento.parcelas, p_paid_on: rawPagamento.data,
-        p_note: cpfNota ? 'CPF Nota: ' + cpfNota : null,
+        p_note: formattedNote,
         p_indicated_by_status: indicatedByStatus,
         p_indicated_by: indicatedByName,
       }
@@ -4322,6 +4287,13 @@ export async function finalizarVendaExpress(formData: FormData) {
       }
 
   const { data: result, error } = await (supabaseAdmin as any).rpc(rpcName, rpcPayload)
+  if (result?.outcome === 'expired' || result?.expired === true) {
+    return {
+      success: false,
+      expired: true,
+      message: String(result.message || 'A reserva desta tentativa expirou. Inicie uma nova tentativa.'),
+    }
+  }
   if (error || !result?.sale_id || !result?.payment_id) {
     const errMsg = String(error?.message || '')
     if (/INDICATED_BY_REQUIRED|Informe quem indicou/i.test(errMsg)) {
@@ -4408,65 +4380,37 @@ export async function criarVendaParcialCarnê(formData: FormData) {
   }
 
   const attemptKey = formData.get('attempt_key')
-  let novaVendaId: number | null = null
-  let isReplayed = false
-
-  if (typeof attemptKey === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(attemptKey)) {
-    const { data: atomicCarne, error: atomicCarneError } = await (supabaseAdmin as any).rpc('create_express_carne_sale_atomic', {
-      p_store_id: storeId,
-      p_tenant_id: profile.tenant_id,
-      p_user_id: user.id,
-      p_employee_id: employeeId,
-      p_customer_id: customerId,
-      p_items: rawItens,
-      p_attempt_key: attemptKey,
-      p_indicated_by_status: indicatedByStatus,
-      p_indicated_by: indicatedByName,
-    })
-    if (atomicCarneError || !atomicCarne?.sale_id) {
-      return { success: false, message: atomicCarneError?.message || 'Não foi possível criar a venda do carnê.' }
-    }
-    novaVendaId = Number(atomicCarne.sale_id)
-    isReplayed = Boolean(atomicCarne.replayed)
-  } else {
-    const { data: storeRow } = await (supabaseAdmin.from('stores') as any).select('id').eq('id', storeId).eq('tenant_id', profile.tenant_id).maybeSingle()
-    if (!storeRow) return { success: false, message: 'Loja não encontrada nesta empresa.' }
-    const { data: custRow } = await (supabaseAdmin.from('customers') as any).select('id').eq('id', customerId).eq('store_id', storeId).eq('tenant_id', profile.tenant_id).maybeSingle()
-    if (!custRow) return { success: false, message: 'Cliente não encontrado nesta loja.' }
-    const { data: empRow } = await (supabaseAdmin.from('employees') as any).select('id').eq('id', employeeId).eq('store_id', storeId).eq('tenant_id', profile.tenant_id).eq('is_active', true).maybeSingle()
-    if (!empRow) return { success: false, message: 'Vendedor inválido ou inativo nesta loja.' }
-
-    const totalVenda = rawItens.reduce((acc: number, item: any) => acc + (item.price * item.quantity), 0)
-    const { data: novaVenda, error } = await (supabaseAdmin.from('vendas') as any).insert({
-      store_id: storeId,
-      tenant_id: profile.tenant_id,
-      customer_id: customerId,
-      employee_id: employeeId,
-      created_by_user_id: user.id,
-      status: 'Em Aberto',
-      valor_total: totalVenda,
-      valor_final: totalVenda,
-      valor_restante: totalVenda,
-      ...(indicatedByStatus !== null ? { indicado_por_status: indicatedByStatus, indicado_por: indicatedByName } : {}),
-    }).select().single()
-
-    if (error || !novaVenda) return { success: false, message: error?.message || 'Erro ao criar venda.' }
-    novaVendaId = Number(novaVenda.id)
-
-    const itensToInsert = rawItens.map((item: any) => ({
-      tenant_id: profile.tenant_id,
-      store_id: storeId,
-      venda_id: novaVenda.id,
-      item_tipo: item.type === 'armacoes' ? 'Armacao' : 'Outro',
-      descricao: item.description,
-      quantidade: item.quantity,
-      valor_unitario: item.price,
-      valor_total_item: item.price * item.quantity,
-      product_id: item.originalId,
-      variant_id: null
-    }))
-    await (supabaseAdmin.from('venda_itens') as any).insert(itensToInsert)
+  if (typeof attemptKey !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(attemptKey)) {
+    return { success: false, message: 'Reserve a tentativa do carnê antes de criar a venda.' }
   }
+
+  const { data: atomicCarne, error: atomicCarneError } = await (supabaseAdmin as any).rpc('create_express_carne_sale_atomic', {
+    p_store_id: storeId,
+    p_tenant_id: profile.tenant_id,
+    p_user_id: user.id,
+    p_employee_id: employeeId,
+    p_customer_id: customerId,
+    p_items: rawItens,
+    p_attempt_key: attemptKey,
+    p_indicated_by_status: indicatedByStatus,
+    p_indicated_by: indicatedByName,
+  })
+  if (atomicCarne?.outcome === 'expired' || atomicCarne?.expired === true) {
+    return {
+      success: false,
+      expired: true,
+      message: String(atomicCarne.message || 'A reserva desta tentativa expirou. Inicie uma nova tentativa.'),
+    }
+  }
+  if (atomicCarneError || !atomicCarne?.sale_id) {
+    const errMsg = String(atomicCarneError?.message || '')
+    if (/INDICATED_BY_REQUIRED|Informe quem indicou/i.test(errMsg)) {
+      return { success: false, indicatedByRequired: true, message: 'Informe quem indicou ou marque “Não houve indicação” para salvar a venda.' }
+    }
+    return { success: false, message: errMsg || 'Não foi possível criar a venda do carnê.' }
+  }
+  const novaVendaId = Number(atomicCarne.sale_id)
+  const isReplayed = Boolean(atomicCarne.replayed)
 
   if (!isReplayed && novaVendaId) {
     // Registra saídas de estoque (itens saem da loja mesmo com pagamento pendente)

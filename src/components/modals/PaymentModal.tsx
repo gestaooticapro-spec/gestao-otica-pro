@@ -26,6 +26,7 @@ import PixSaleChargeModal from '@/components/modals/PixSaleChargeModal'
 import { getExpressPaymentError } from '@/lib/express-payment'
 import { printReceiptInPlace } from '@/lib/print-receipt-in-place'
 import { type IndicatedByInput } from '@/lib/tenant-features'
+import { type NormalizedExpressBodyV2 } from '@/lib/express-attempt-body'
 import {
     clearStoredExpressAttemptRef,
     writeStoredExpressAttemptRef,
@@ -48,6 +49,7 @@ interface PaymentModalProps {
     cartItems: CartItem[]
     indicatedBy?: IndicatedByInput | null
     initialAttemptKey?: string | null
+    initialAttemptBody?: NormalizedExpressBodyV2 | null
     onIndicatedByRequired?: () => void
 }
 
@@ -61,23 +63,42 @@ export default function PaymentModal({
     cartItems,
     indicatedBy = null,
     initialAttemptKey = null,
+    initialAttemptBody = null,
     onIndicatedByRequired,
 }: PaymentModalProps) {
 
     const modules = useStoreModules()
     const currentUserId = typeof useCurrentUserId === 'function' ? useCurrentUserId() : null
-    const [activeTab, setActiveTab] = useState<'pagamento' | 'carne'>('pagamento')
+    const [activeTab, setActiveTab] = useState<'pagamento' | 'carne'>(
+        initialAttemptBody?.modality === 'carne' ? 'carne' : 'pagamento'
+    )
     const [isCompleted, setIsCompleted] = useState(false)
     const [vendaIdGerada, setVendaIdGerada] = useState<number | null>(null)
     const [pagamentoIdGerado, setPagamentoIdGerado] = useState<number | null>(null)
     const [isPrinting, setIsPrinting] = useState(false)
 
     // Estados do Pagamento
-    const [valorPago, setValorPago] = useState(formatCurrency(valorTotal))
-    const [formaPagamento, setFormaPagamento] = useState('PIX Remoto')
+    const [valorPago, setValorPago] = useState(
+        initialAttemptBody && 'amountCents' in initialAttemptBody
+            ? formatCurrency(initialAttemptBody.amountCents / 100)
+            : formatCurrency(valorTotal)
+    )
+    const [formaPagamento, setFormaPagamento] = useState(
+        initialAttemptBody?.modality === 'pix'
+            ? 'Pix Sicredi'
+            : initialAttemptBody?.modality === 'direct'
+                ? initialAttemptBody.method
+                : 'PIX Remoto'
+    )
     const [pixProvider, setPixProvider] = useState<'manual' | 'sicredi'>('manual')
-    const [parcelas, setParcelas] = useState(1)
-    const [cpfNota, setCpfNota] = useState('')
+    const [parcelas, setParcelas] = useState(
+        initialAttemptBody?.modality === 'direct' ? initialAttemptBody.installments : 1
+    )
+    const [cpfNota, setCpfNota] = useState(
+        initialAttemptBody?.modality === 'direct' && initialAttemptBody.note
+            ? initialAttemptBody.note.replace(/^CPF\s*Nota:\s*/i, '')
+            : ''
+    )
 
     const [isProcessing, startProcess] = useTransition()
     const [isAuthOpen, setIsAuthOpen] = useState(false) // <--- 2. Estado do Modal de Auth
@@ -89,10 +110,18 @@ export default function PaymentModal({
     const [selectedCustomer, setSelectedCustomer] = useState<CustomerSearchResult | null>(null)
     const [vendaParcialId, setVendaParcialId] = useState<number | null>(null)
     const creatingCarneSale = useRef(false)
-    const directAttempt = useRef<{ id: string; paymentDate: string; submitted: boolean } | null>(null)
-    const pixAttemptKey = useRef<string | null>(initialAttemptKey)
-    const carneAttemptKey = useRef<string | null>(initialAttemptKey)
-    const reservedAttempt = useRef(false)
+    const directAttempt = useRef<{ id: string; paymentDate: string; submitted: boolean } | null>(
+        initialAttemptKey && initialAttemptBody?.modality === 'direct'
+            ? { id: initialAttemptKey, paymentDate: initialAttemptBody.paidOn || getToday(), submitted: false }
+            : null
+    )
+    const pixAttemptKey = useRef<string | null>(
+        initialAttemptKey && initialAttemptBody?.modality === 'pix' ? initialAttemptKey : null
+    )
+    const carneAttemptKey = useRef<string | null>(
+        initialAttemptKey && initialAttemptBody?.modality === 'carne' ? initialAttemptKey : null
+    )
+    const reservedAttempt = useRef(Boolean(initialAttemptKey && initialAttemptBody))
     const postingDirectPayment = useRef(false)
 
     // Estados da NFC-e
@@ -143,6 +172,16 @@ export default function PaymentModal({
             alert('Confira o recebimento anterior antes de trocar a forma de pagamento.')
             return
         }
+        if (reservedAttempt.current) {
+            if (formaPagamento === 'Pix Sicredi' && !pixAttemptKey.current) {
+                alert('A tentativa ativa pertence a outra forma de pagamento.')
+                return
+            }
+            if (formaPagamento !== 'Pix Sicredi' && !directAttempt.current) {
+                alert('A tentativa ativa pertence ao Pix Sicredi.')
+                return
+            }
+        }
         if (formaPagamento !== 'Pix Sicredi' && !directAttempt.current) {
             directAttempt.current = { id: initialAttemptKey || crypto.randomUUID(), paymentDate: getToday(), submitted: false }
         }
@@ -152,13 +191,19 @@ export default function PaymentModal({
 
         const targetKey = formaPagamento === 'Pix Sicredi' ? pixAttemptKey.current! : directAttempt.current!.id
         if (typeof writeStoredExpressAttemptRef === 'function') {
-            writeStoredExpressAttemptRef({
+            const persisted = writeStoredExpressAttemptRef({
                 attemptKey: targetKey,
                 storeId,
                 userId: currentUserId,
                 modality: formaPagamento === 'Pix Sicredi' ? 'pix' : 'direct',
                 createdAt: new Date().toISOString(),
             })
+            if (!persisted) {
+                if (formaPagamento === 'Pix Sicredi') pixAttemptKey.current = null
+                else directAttempt.current = null
+                alert('Não foi possível salvar a chave da tentativa no navegador. Libere o armazenamento local e tente novamente.')
+                return
+            }
         }
 
         if (typeof reserveExpressSaleAttempt === 'function') {
@@ -189,6 +234,14 @@ export default function PaymentModal({
                         })
 
                     if (!reserveResult.success) {
+                        if ((reserveResult as { expired?: boolean }).expired) {
+                            if (typeof clearStoredExpressAttemptRef === 'function') {
+                                clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
+                            }
+                            directAttempt.current = null
+                            pixAttemptKey.current = null
+                            reservedAttempt.current = false
+                        }
                         alert(reserveResult.message)
                         return
                     }
@@ -240,10 +293,24 @@ export default function PaymentModal({
                     amount: valorNumerico,
                     items: cartItems,
                     authorizationToken: token,
+                    sellerEmployeeId: employeeId,
                     ...(pixAttemptKey.current ? { attemptKey: pixAttemptKey.current } : {}),
                     ...(indicatedBy ? { indicatedBy } : {}),
                 })
-                if (!pendingSale.success) { alert(pendingSale.message); return }
+                if (!pendingSale.success) {
+                    if ((pendingSale as { expired?: boolean }).expired) {
+                        if (typeof clearStoredExpressAttemptRef === 'function') {
+                            clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
+                        }
+                        pixAttemptKey.current = null
+                        reservedAttempt.current = false
+                    }
+                    if ((pendingSale as { indicatedByRequired?: boolean }).indicatedByRequired) {
+                        onIndicatedByRequired?.()
+                    }
+                    alert(pendingSale.message)
+                    return
+                }
                 const pendingVendaId = pendingSale.vendaId
                 if (!pendingVendaId) { alert('Nao foi possivel identificar a venda expressa.'); return }
                 const charge = await createPixSaleChargeWithExpressAuthorization({ storeId, vendaId: pendingVendaId, amount: valorNumerico, authorizationToken: token })
@@ -270,8 +337,9 @@ export default function PaymentModal({
             }
         }
 
-        // AQUI ESTÁ A LIGAÇÃO: Usamos o ID de quem digitou a senha [cite: 1502]
+        // AQUI ESTÁ A LIGAÇÃO: Usamos o ID de quem digitou a senha [cite: 1502] e preservamos o vendedor selecionado
         formData.append('employee_id', authedEmployee.id.toString())
+        formData.append('seller_employee_id', employeeId.toString())
 
         formData.append('itens', JSON.stringify(cartItems))
 
@@ -303,7 +371,14 @@ export default function PaymentModal({
                         triggerPrint(res.pagamentoId).finally(() => setIsPrinting(false))
                     }
                 } else {
-                    if ((res as { indicatedByRequired?: boolean }).indicatedByRequired) {
+                    if ((res as { expired?: boolean }).expired) {
+                        attempt.submitted = false
+                        directAttempt.current = null
+                        reservedAttempt.current = false
+                        if (typeof clearStoredExpressAttemptRef === 'function') {
+                            clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
+                        }
+                    } else if ((res as { indicatedByRequired?: boolean }).indicatedByRequired) {
                         attempt.submitted = false
                         onIndicatedByRequired?.()
                     }
@@ -336,13 +411,19 @@ export default function PaymentModal({
                     carneAttemptKey.current = attemptKeyForCarne
                 }
                 if (typeof writeStoredExpressAttemptRef === 'function') {
-                    writeStoredExpressAttemptRef({
+                    const persisted = writeStoredExpressAttemptRef({
                         attemptKey: attemptKeyForCarne,
                         storeId,
                         userId: currentUserId,
                         modality: 'carne',
                         createdAt: new Date().toISOString(),
                     })
+                    if (!persisted) {
+                        carneAttemptKey.current = null
+                        alert('Não foi possível salvar a chave da tentativa no navegador. Libere o armazenamento local e tente novamente.')
+                        setSelectedCustomer(null)
+                        return
+                    }
                 }
                 const reserveRes = await reserveExpressSaleAttempt({
                     storeId,
@@ -354,10 +435,18 @@ export default function PaymentModal({
                     indicatedBy,
                 })
                 if (!reserveRes.success) {
+                    if ((reserveRes as { expired?: boolean }).expired) {
+                        if (typeof clearStoredExpressAttemptRef === 'function') {
+                            clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
+                        }
+                        carneAttemptKey.current = null
+                        reservedAttempt.current = false
+                    }
                     alert(reserveRes.message)
                     setSelectedCustomer(null)
                     return
                 }
+                reservedAttempt.current = true
                 if (reserveRes.outcome === 'committed' && reserveRes.attempt.saleId) {
                     setVendaParcialId(reserveRes.attempt.saleId)
                     return
@@ -382,10 +471,17 @@ export default function PaymentModal({
             const res = await criarVendaParcialCarnê(formData)
             if (res.success) {
                 setVendaParcialId(res.vendaId!)
-                if (typeof clearStoredExpressAttemptRef === 'function') {
-                    clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
-                }
             } else {
+                if ((res as { expired?: boolean }).expired) {
+                    if (typeof clearStoredExpressAttemptRef === 'function') {
+                        clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
+                    }
+                    carneAttemptKey.current = null
+                    reservedAttempt.current = false
+                }
+                if ((res as { indicatedByRequired?: boolean }).indicatedByRequired) {
+                    onIndicatedByRequired?.()
+                }
                 alert("Erro: " + res.message)
                 setSelectedCustomer(null)
             }
@@ -402,7 +498,10 @@ export default function PaymentModal({
         if (isCompleted) { onReset(); return }
         if (directAttempt.current?.submitted && !window.confirm('Confira esta venda na Busca antes de voltar e tentar um novo pagamento. Fechar mesmo assim?')) return
         if (vendaParcialId) {
-            // A venda ja existe: consumir a cesta e continuar pelo mesmo registro.
+            // A venda ja existe: consumir a cesta, limpar chave local apos sair para formalizacao na venda existente.
+            if (typeof clearStoredExpressAttemptRef === 'function') {
+                clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
+            }
             onReset()
             window.location.assign(`/dashboard/loja/${storeId}/vendas/${vendaParcialId}/experimental`)
             return
@@ -497,10 +596,10 @@ export default function PaymentModal({
 
                                 {!vendaParcialId && (
                                     <div className="flex p-1 bg-white/5 border border-white/10 rounded-2xl mx-auto w-full max-w-md backdrop-blur-md">
-                                        <button onClick={() => { if (!creatingCarneSale.current) setActiveTab('pagamento') }} className={`flex-1 py-3 text-xs font-black uppercase tracking-widest rounded-xl flex items-center justify-center gap-2 transition-all ${activeTab === 'pagamento' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 shadow-lg' : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'}`}>
+                                        <button onClick={() => { if (!creatingCarneSale.current && !reservedAttempt.current && !carneAttemptKey.current) setActiveTab('pagamento') }} className={`flex-1 py-3 text-xs font-black uppercase tracking-widest rounded-xl flex items-center justify-center gap-2 transition-all ${activeTab === 'pagamento' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 shadow-lg' : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'}`}>
                                             <CreditCard className="h-4 w-4" /> Pagamento
                                         </button>
-                                        {modules.installments && <button onClick={() => { if (!directAttempt.current?.submitted) setActiveTab('carne') }} className={`flex-1 py-3 text-xs font-black uppercase tracking-widest rounded-xl flex items-center justify-center gap-2 transition-all ${activeTab === 'carne' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/20 shadow-lg' : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'}`}>
+                                        {modules.installments && <button onClick={() => { if (!directAttempt.current?.submitted && !reservedAttempt.current && !pixAttemptKey.current && !directAttempt.current) setActiveTab('carne') }} className={`flex-1 py-3 text-xs font-black uppercase tracking-widest rounded-xl flex items-center justify-center gap-2 transition-all ${activeTab === 'carne' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/20 shadow-lg' : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'}`}>
                                             <FileText className="h-4 w-4" /> Carnê
                                         </button>}
                                     </div>
@@ -522,7 +621,12 @@ export default function PaymentModal({
                                                     </div>
                                                     <div>
                                                         <label className={labelStyle}>Forma</label>
-                                                        <select value={formaPagamento} onChange={e => setFormaPagamento(e.target.value)} className={`${inputStyle} cursor-pointer appearance-none`}>
+                                                        <select
+                                                            value={formaPagamento}
+                                                            disabled={Boolean(reservedAttempt.current || directAttempt.current?.submitted || pixAttemptKey.current)}
+                                                            onChange={e => setFormaPagamento(e.target.value)}
+                                                            className={`${inputStyle} cursor-pointer appearance-none disabled:opacity-60`}
+                                                        >
                                                             <option className="bg-slate-900 text-white">PIX Remoto</option>{pixProvider === 'sicredi' && <option className="bg-slate-900 text-white">Pix Sicredi</option>}<option className="bg-slate-900 text-white">PIX na maquininha</option><option className="bg-slate-900 text-white">Dinheiro</option><option className="bg-slate-900 text-white">Cartão Débito</option><option className="bg-slate-900 text-white">Cartão Crédito</option>
                                                         </select>
                                                     </div>
@@ -573,6 +677,24 @@ export default function PaymentModal({
                                                     <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/10 blur-[80px] rounded-full pointer-events-none" />
 
                                                     <div className="relative z-10">
+                                                        {initialAttemptBody?.modality === 'carne' && initialAttemptBody.customerId && (
+                                                            <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-100">
+                                                                <p className="font-bold">Reserva de carnê localizada para o cliente #{initialAttemptBody.customerId}.</p>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleSelectCustomer({
+                                                                        id: initialAttemptBody.customerId,
+                                                                        full_name: `Cliente #${initialAttemptBody.customerId}`,
+                                                                        cpf: null,
+                                                                        fone_movel: null,
+                                                                        obs_debito: null,
+                                                                    })}
+                                                                    className="mt-2 rounded-lg bg-amber-500 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-slate-950 hover:bg-amber-400"
+                                                                >
+                                                                    Retomar carnê com cliente #{initialAttemptBody.customerId}
+                                                                </button>
+                                                            </div>
+                                                        )}
                                                         <p className="font-black text-slate-300 text-sm uppercase tracking-widest mb-4">Identifique o cliente para o carnê</p>
                                                         <div className="flex gap-3">
                                                             <input type="text" value={customerQuery} onChange={e => setCustomerQuery(e.target.value)} placeholder="Digite o nome..." className={`${inputStyle} flex-1`} />
@@ -608,7 +730,13 @@ export default function PaymentModal({
                                                     storeId={storeId}
                                                     employeeId={employeeId}
                                                     valorRestante={valorTotal}
-                                                    onFinanceAdded={async () => { setIsCompleted(true); setVendaIdGerada(vendaParcialId) }}
+                                                    onFinanceAdded={async () => {
+                                                        if (typeof clearStoredExpressAttemptRef === 'function') {
+                                                            clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
+                                                        }
+                                                        setIsCompleted(true)
+                                                        setVendaIdGerada(vendaParcialId)
+                                                    }}
                                                     disabled={false}
                                                     isModal={true}
                                                 />
@@ -651,9 +779,17 @@ export default function PaymentModal({
                             alert(result.message)
                             return false
                         }
+                        if (typeof clearStoredExpressAttemptRef === 'function') {
+                            clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
+                        }
+                        pixAttemptKey.current = null
+                        reservedAttempt.current = false
                         return true
                     }}
                     onPaymentAdded={async (confirmedCharge) => {
+                        if (typeof clearStoredExpressAttemptRef === 'function') {
+                            clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
+                        }
                         setIsPixSaleModalOpen(false)
                         setPagamentoIdGerado(confirmedCharge?.settlementPagamentoId || null)
                         setIsCompleted(true)

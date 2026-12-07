@@ -87,6 +87,9 @@ begin
 end;
 $$;
 
+revoke all on function public.assert_express_store_user_access(uuid, bigint, uuid) from public, anon, authenticated;
+grant execute on function public.assert_express_store_user_access(uuid, bigint, uuid) to service_role;
+
 create or replace function public.reserve_express_sale_attempt(
   p_tenant_id uuid,
   p_store_id bigint,
@@ -104,8 +107,9 @@ set search_path = public
 as $$
 declare
   v_existing public.express_sale_attempts%rowtype;
+  v_legacy public.express_sale_requests%rowtype;
   v_body_hash text;
-  v_now timestamptz := now();
+  v_now timestamptz;
   v_ttl integer := greatest(60, least(coalesce(p_ttl_seconds, 1800), 86400));
   v_retain_interval interval := interval '30 days';
 begin
@@ -119,6 +123,10 @@ begin
   end if;
 
   perform public.lock_express_sale_attempt(p_tenant_id, p_store_id, p_user_id, p_attempt_key);
+  perform pg_advisory_xact_lock(
+    hashtextextended(concat_ws(':', p_tenant_id, p_store_id, p_user_id, p_attempt_key), 0)
+  );
+  v_now := clock_timestamp();
 
   v_body_hash := md5(p_normalized_body::text);
 
@@ -130,7 +138,32 @@ begin
     and user_id = p_user_id
     and attempt_key = p_attempt_key;
 
-  if found then
+  if not found then
+    select *
+    into v_legacy
+    from public.express_sale_requests
+    where tenant_id = p_tenant_id
+      and store_id = p_store_id
+      and user_id = p_user_id
+      and request_id = p_attempt_key;
+
+    if found then
+      return jsonb_build_object(
+        'outcome', 'committed',
+        'replayed', true,
+        'legacy', true,
+        'status', 'committed',
+        'modality', 'direct',
+        'payload_version', 1,
+        'normalized_body', v_legacy.request_body,
+        'sale_id', v_legacy.sale_id,
+        'payment_id', v_legacy.payment_id,
+        'result_summary', jsonb_build_object('sale_id', v_legacy.sale_id, 'payment_id', v_legacy.payment_id, 'legacy', true)
+      );
+    end if;
+  end if;
+
+  if v_existing.attempt_key is not null then
     -- Expire stale active reservation deterministically under the lock
     if v_existing.status = 'reserved' and v_existing.expires_at is not null and v_existing.expires_at <= v_now then
       update public.express_sale_attempts
@@ -258,10 +291,11 @@ as $$
 declare
   v_existing public.express_sale_attempts%rowtype;
   v_legacy public.express_sale_requests%rowtype;
-  v_now timestamptz := now();
+  v_now timestamptz;
 begin
   perform public.assert_express_store_user_access(p_tenant_id, p_store_id, p_user_id);
   perform public.lock_express_sale_attempt(p_tenant_id, p_store_id, p_user_id, p_attempt_key);
+  v_now := clock_timestamp();
 
   select *
   into v_existing
@@ -350,10 +384,14 @@ as $$
 declare
   v_existing public.express_sale_attempts%rowtype;
   v_legacy public.express_sale_requests%rowtype;
-  v_now timestamptz := now();
+  v_now timestamptz;
 begin
   perform public.assert_express_store_user_access(p_tenant_id, p_store_id, p_user_id);
   perform public.lock_express_sale_attempt(p_tenant_id, p_store_id, p_user_id, p_attempt_key);
+  perform pg_advisory_xact_lock(
+    hashtextextended(concat_ws(':', p_tenant_id, p_store_id, p_user_id, p_attempt_key), 0)
+  );
+  v_now := clock_timestamp();
 
   select *
   into v_existing
@@ -538,6 +576,7 @@ revoke all on function public.discard_expired_express_attempt_bodies(timestamptz
 grant execute on function public.discard_expired_express_attempt_bodies(timestamptz) to service_role;
 
 -- V2 atomic direct Express sale (reservation-enforced + indicated_by + lifecycle events)
+drop function if exists public.create_paid_express_sale_v2(bigint, uuid, uuid, bigint, jsonb, numeric, text, integer, date, text, uuid, text, text);
 create or replace function public.create_paid_express_sale_v2(
   p_store_id bigint,
   p_tenant_id uuid,
@@ -551,7 +590,8 @@ create or replace function public.create_paid_express_sale_v2(
   p_note text,
   p_request_id uuid,
   p_indicated_by_status text default null,
-  p_indicated_by text default null
+  p_indicated_by text default null,
+  p_authorized_by_employee_id bigint default null
 )
 returns jsonb
 language plpgsql
@@ -560,7 +600,7 @@ set search_path = public
 as $$
 declare
   v_attempt public.express_sale_attempts%rowtype;
-  v_now timestamptz := now();
+  v_now timestamptz;
   v_customer_id bigint;
   v_sale_id bigint;
   v_payment_id bigint;
@@ -568,6 +608,8 @@ declare
   v_legacy_body jsonb;
   v_existing_legacy public.express_sale_requests%rowtype;
   v_norm_indicated text;
+  v_norm_note text;
+  v_auth_employee_id bigint;
   v_expected_body jsonb;
   v_expected_hash text;
 begin
@@ -584,11 +626,20 @@ begin
   perform pg_advisory_xact_lock(
     hashtextextended(concat_ws(':', p_tenant_id, p_store_id, p_user_id, p_request_id), 0)
   );
+  v_now := clock_timestamp();
+  v_auth_employee_id := coalesce(p_authorized_by_employee_id, p_employee_id);
 
   v_norm_indicated := case
     when p_indicated_by_status = 'informed' then public.normalize_indicated_by_name(p_indicated_by)
     else null
   end;
+  v_norm_note := nullif(btrim(coalesce(p_note, '')), '');
+  if v_norm_note is not null then
+    v_norm_note := nullif(btrim(regexp_replace(v_norm_note, '^CPF\s*Nota:\s*', '', 'i')), '');
+    if v_norm_note is not null then
+      v_norm_note := 'CPF Nota: ' || v_norm_note;
+    end if;
+  end if;
 
   v_expected_body := jsonb_build_object(
     'v', 2,
@@ -608,7 +659,7 @@ begin
     'method', p_method,
     'installments', coalesce(p_installments, 1),
     'paidOn', p_paid_on::text,
-    'note', nullif(btrim(coalesce(p_note, '')), ''),
+    'note', v_norm_note,
     'indicatedByStatus', p_indicated_by_status,
     'indicatedByName', v_norm_indicated
   );
@@ -627,12 +678,18 @@ begin
       update public.express_sale_attempts
       set status = 'expired',
           terminated_at = coalesce(terminated_at, v_now),
+          body_retain_until = coalesce(body_retain_until, v_now + interval '30 days'),
           updated_at = v_now
       where tenant_id = p_tenant_id
         and store_id = p_store_id
         and user_id = p_user_id
         and attempt_key = p_request_id;
-      raise exception 'ATTEMPT_EXPIRED: A reserva desta tentativa expirou. Inicie uma nova tentativa.';
+      return jsonb_build_object(
+        'outcome', 'expired',
+        'expired', true,
+        'error_code', 'ATTEMPT_EXPIRED',
+        'message', 'A reserva desta tentativa expirou. Inicie uma nova tentativa.'
+      );
     end if;
 
     if v_attempt.status = 'committed' then
@@ -689,6 +746,13 @@ begin
     select 1 from public.employees
     where id = p_employee_id and store_id = p_store_id and tenant_id = p_tenant_id and is_active
   ) then
+    raise exception 'Vendedor invalido ou inativo.';
+  end if;
+
+  if not exists (
+    select 1 from public.employees
+    where id = v_auth_employee_id and store_id = p_store_id and tenant_id = p_tenant_id and is_active
+  ) then
     raise exception 'Funcionario autorizador invalido ou inativo.';
   end if;
 
@@ -739,7 +803,7 @@ begin
 
   perform set_config('app.sale_event_origin', 'express_direct', true);
   perform set_config('app.sale_actor_user_id', p_user_id::text, true);
-  perform set_config('app.sale_actor_employee_id', p_employee_id::text, true);
+  perform set_config('app.sale_actor_employee_id', v_auth_employee_id::text, true);
   perform set_config('app.defer_express_close_event', '1', true);
 
   insert into public.vendas (
@@ -769,27 +833,14 @@ begin
     valor_pago, forma_pagamento, parcelas, data_pagamento, obs
   )
   values (
-    p_tenant_id, p_store_id, v_sale_id, v_customer_id, p_employee_id, p_user_id,
-    v_total, p_method, p_installments, p_paid_on, p_note
+    p_tenant_id, p_store_id, v_sale_id, v_customer_id, v_auth_employee_id, p_user_id,
+    v_total, p_method, p_installments, p_paid_on, v_norm_note
   )
   returning id into v_payment_id;
 
   -- Record close lifecycle event after items and payment exist so composition is proven
   perform set_config('app.defer_express_close_event', '0', true);
-  perform public.record_sale_close_event_internal(v_sale_id, 'express_direct', p_user_id, p_employee_id, v_now);
-
-  v_legacy_body := jsonb_build_array(
-    p_employee_id, p_items, p_amount, p_method, p_installments, p_paid_on, p_note,
-    p_indicated_by_status, v_norm_indicated
-  );
-
-  insert into public.express_sale_requests (
-    tenant_id, store_id, user_id, request_id, request_body, sale_id, payment_id
-  )
-  values (
-    p_tenant_id, p_store_id, p_user_id, p_request_id, v_legacy_body, v_sale_id, v_payment_id
-  )
-  on conflict (tenant_id, store_id, user_id, request_id) do nothing;
+  perform public.record_sale_close_event_internal(v_sale_id, 'express_direct', p_user_id, v_auth_employee_id, v_now);
 
   update public.express_sale_attempts
   set status = 'committed',
@@ -798,6 +849,8 @@ begin
       result_summary = jsonb_build_object(
         'sale_id', v_sale_id,
         'payment_id', v_payment_id,
+        'seller_employee_id', p_employee_id,
+        'authorized_by_employee_id', v_auth_employee_id,
         'indicated_by_status', p_indicated_by_status,
         'indicated_by', v_norm_indicated
       ),
@@ -816,8 +869,8 @@ begin
 end;
 $$;
 
-revoke all on function public.create_paid_express_sale_v2(bigint, uuid, uuid, bigint, jsonb, numeric, text, integer, date, text, uuid, text, text) from public, anon, authenticated;
-grant execute on function public.create_paid_express_sale_v2(bigint, uuid, uuid, bigint, jsonb, numeric, text, integer, date, text, uuid, text, text) to service_role;
+revoke all on function public.create_paid_express_sale_v2(bigint, uuid, uuid, bigint, jsonb, numeric, text, integer, date, text, uuid, text, text, bigint) from public, anon, authenticated;
+grant execute on function public.create_paid_express_sale_v2(bigint, uuid, uuid, bigint, jsonb, numeric, text, integer, date, text, uuid, text, text, bigint) to service_role;
 
 -- Update legacy 11-parameter overload:
 --   * preserves authorized replay of prior express_sale_requests (even if indicated_by_enabled was turned on later)
@@ -860,8 +913,21 @@ begin
 
   select * into v_attempt from public.express_sale_attempts
   where tenant_id = p_tenant_id and store_id = p_store_id and user_id = p_user_id and attempt_key = p_request_id;
-  if found and v_attempt.status in ('closed_no_sale', 'expired', 'failed_before_sale') then
-    raise exception 'ATTEMPT_TERMINAL: Esta tentativa ja foi encerrada.';
+  if found then
+    if v_attempt.status = 'committed' then
+      return jsonb_build_object(
+        'sale_id', v_attempt.sale_id,
+        'payment_id', v_attempt.payment_id,
+        'replayed', true,
+        'body_discarded', v_attempt.body_discarded_at is not null
+      );
+    end if;
+    if v_attempt.status = 'reserved' then
+      raise exception 'ATTEMPT_V2_RESERVED: Esta chave pertence a uma reserva v2. Conclua ou encerre pela tela atual.';
+    end if;
+    if v_attempt.status in ('closed_no_sale', 'expired', 'failed_before_sale') then
+      raise exception 'ATTEMPT_TERMINAL: Esta tentativa ja foi encerrada.';
+    end if;
   end if;
 
   perform public.lock_tenant_feature_scope(p_tenant_id);
@@ -944,6 +1010,7 @@ revoke all on function public.create_paid_express_sale(bigint, uuid, uuid, bigin
 grant execute on function public.create_paid_express_sale(bigint, uuid, uuid, bigint, jsonb, numeric, text, integer, date, text, uuid) to service_role;
 
 -- Atomic Express Pix provisional sale creation (coupled with attempt reservation)
+drop function if exists public.create_express_pix_sale_atomic(bigint, uuid, uuid, bigint, jsonb, numeric, uuid, text, text);
 create or replace function public.create_express_pix_sale_atomic(
   p_store_id bigint,
   p_tenant_id uuid,
@@ -953,7 +1020,8 @@ create or replace function public.create_express_pix_sale_atomic(
   p_amount numeric,
   p_attempt_key uuid,
   p_indicated_by_status text default null,
-  p_indicated_by text default null
+  p_indicated_by text default null,
+  p_authorized_by_employee_id bigint default null
 )
 returns jsonb
 language plpgsql
@@ -962,11 +1030,12 @@ set search_path = public
 as $$
 declare
   v_attempt public.express_sale_attempts%rowtype;
-  v_now timestamptz := now();
+  v_now timestamptz;
   v_customer_id bigint;
   v_sale_id bigint;
   v_total numeric;
   v_norm_indicated text;
+  v_auth_employee_id bigint;
   v_expected_body jsonb;
   v_expected_hash text;
 begin
@@ -977,6 +1046,8 @@ begin
   end if;
 
   perform public.lock_express_sale_attempt(p_tenant_id, p_store_id, p_user_id, p_attempt_key);
+  v_now := clock_timestamp();
+  v_auth_employee_id := coalesce(p_authorized_by_employee_id, p_employee_id);
 
   v_norm_indicated := case
     when p_indicated_by_status = 'informed' then public.normalize_indicated_by_name(p_indicated_by)
@@ -1019,9 +1090,15 @@ begin
     update public.express_sale_attempts
     set status = 'expired',
         terminated_at = coalesce(terminated_at, v_now),
+        body_retain_until = coalesce(body_retain_until, v_now + interval '30 days'),
         updated_at = v_now
     where tenant_id = p_tenant_id and store_id = p_store_id and user_id = p_user_id and attempt_key = p_attempt_key;
-    raise exception 'ATTEMPT_EXPIRED: A reserva Pix expirou. Inicie uma nova tentativa.';
+    return jsonb_build_object(
+      'outcome', 'expired',
+      'expired', true,
+      'error_code', 'ATTEMPT_EXPIRED',
+      'message', 'A reserva Pix expirou. Inicie uma nova tentativa.'
+    );
   end if;
 
   if v_attempt.status = 'committed' then
@@ -1048,6 +1125,13 @@ begin
   if not exists (
     select 1 from public.employees
     where id = p_employee_id and store_id = p_store_id and tenant_id = p_tenant_id and is_active
+  ) then
+    raise exception 'Vendedor invalido ou inativo.';
+  end if;
+
+  if not exists (
+    select 1 from public.employees
+    where id = v_auth_employee_id and store_id = p_store_id and tenant_id = p_tenant_id and is_active
   ) then
     raise exception 'Funcionario autorizador invalido ou inativo.';
   end if;
@@ -1098,7 +1182,7 @@ begin
 
   perform set_config('app.sale_event_origin', 'express_pix', true);
   perform set_config('app.sale_actor_user_id', p_user_id::text, true);
-  perform set_config('app.sale_actor_employee_id', p_employee_id::text, true);
+  perform set_config('app.sale_actor_employee_id', v_auth_employee_id::text, true);
 
   insert into public.vendas (
     store_id, tenant_id, customer_id, employee_id, created_by_user_id,
@@ -1127,6 +1211,8 @@ begin
       sale_id = v_sale_id,
       result_summary = jsonb_build_object(
         'sale_id', v_sale_id,
+        'seller_employee_id', p_employee_id,
+        'authorized_by_employee_id', v_auth_employee_id,
         'indicated_by_status', p_indicated_by_status,
         'indicated_by', v_norm_indicated
       ),
@@ -1141,8 +1227,8 @@ begin
 end;
 $$;
 
-revoke all on function public.create_express_pix_sale_atomic(bigint, uuid, uuid, bigint, jsonb, numeric, uuid, text, text) from public, anon, authenticated;
-grant execute on function public.create_express_pix_sale_atomic(bigint, uuid, uuid, bigint, jsonb, numeric, uuid, text, text) to service_role;
+revoke all on function public.create_express_pix_sale_atomic(bigint, uuid, uuid, bigint, jsonb, numeric, uuid, text, text, bigint) from public, anon, authenticated;
+grant execute on function public.create_express_pix_sale_atomic(bigint, uuid, uuid, bigint, jsonb, numeric, uuid, text, text, bigint) to service_role;
 
 -- Atomic Express Carne sale creation (isolates store/tenant/customer/employee/products + attempt recovery)
 create or replace function public.create_express_carne_sale_atomic(
@@ -1163,7 +1249,7 @@ set search_path = public
 as $$
 declare
   v_attempt public.express_sale_attempts%rowtype;
-  v_now timestamptz := now();
+  v_now timestamptz;
   v_sale_id bigint;
   v_total numeric;
   v_norm_indicated text;
@@ -1177,6 +1263,7 @@ begin
   end if;
 
   perform public.lock_express_sale_attempt(p_tenant_id, p_store_id, p_user_id, p_attempt_key);
+  v_now := clock_timestamp();
 
   v_norm_indicated := case
     when p_indicated_by_status = 'informed' then public.normalize_indicated_by_name(p_indicated_by)
@@ -1219,9 +1306,15 @@ begin
     update public.express_sale_attempts
     set status = 'expired',
         terminated_at = coalesce(terminated_at, v_now),
+        body_retain_until = coalesce(body_retain_until, v_now + interval '30 days'),
         updated_at = v_now
     where tenant_id = p_tenant_id and store_id = p_store_id and user_id = p_user_id and attempt_key = p_attempt_key;
-    raise exception 'ATTEMPT_EXPIRED: A reserva expirou. Inicie uma nova tentativa.';
+    return jsonb_build_object(
+      'outcome', 'expired',
+      'expired', true,
+      'error_code', 'ATTEMPT_EXPIRED',
+      'message', 'A reserva expirou. Inicie uma nova tentativa.'
+    );
   end if;
 
   if v_attempt.status = 'committed' then
