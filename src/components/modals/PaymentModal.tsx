@@ -129,6 +129,7 @@ export default function PaymentModal({
     )
     const reservedAttempt = useRef(Boolean(initialAttemptKey && initialAttemptBody))
     const [isAttemptLocked, setIsAttemptLocked] = useState(Boolean(initialAttemptKey && initialAttemptBody))
+    const [isReservingAttempt, setIsReservingAttempt] = useState(false)
     const postingDirectPayment = useRef(false)
     const removeAttemptRef = (attemptKey: string | null | undefined) => {
         if (!attemptKey) return
@@ -226,6 +227,7 @@ export default function PaymentModal({
         }
 
         if (typeof reserveExpressSaleAttempt === 'function') {
+            setIsReservingAttempt(true)
             startProcess(async () => {
                 try {
                     const reserveResult = formaPagamento === 'Pix Sicredi'
@@ -265,6 +267,7 @@ export default function PaymentModal({
                     }
 
                     if (reserveResult.outcome === 'committed' && reserveResult.attempt.saleId) {
+                        setIsAttemptLocked(true)
                         if (formaPagamento === 'Pix Sicredi') {
                             setVendaIdGerada(reserveResult.attempt.saleId)
                             setIsPixSaleModalOpen(true)
@@ -282,6 +285,8 @@ export default function PaymentModal({
                     setIsAuthOpen(true)
                 } catch {
                     alert('Não foi possível confirmar a reserva da tentativa. Consulte novamente antes de tentar outra venda.')
+                } finally {
+                    setIsReservingAttempt(false)
                 }
             })
             return
@@ -627,14 +632,14 @@ export default function PaymentModal({
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                                     <div>
                                                         <label className={labelStyle}>Valor Pago (R$)</label>
-                                                        <input type="text" value={valorPago} disabled={isAttemptLocked} onChange={e => setValorPago(e.target.value)} className={`${inputStyle} text-right text-lg text-emerald-400 focus:ring-emerald-500/50 focus:border-emerald-500/50 disabled:opacity-60 disabled:cursor-not-allowed`} />
+                                                        <input type="text" value={valorPago} disabled={Boolean(isAttemptLocked || isReservingAttempt || isProcessing)} onChange={e => setValorPago(e.target.value)} className={`${inputStyle} text-right text-lg text-emerald-400 focus:ring-emerald-500/50 focus:border-emerald-500/50 disabled:opacity-60 disabled:cursor-not-allowed`} />
                                                         <p className="mt-1 text-[10px] text-slate-400">Informe o total da cesta, sem o troco devolvido.</p>
                                                     </div>
                                                     <div>
                                                         <label className={labelStyle}>Forma</label>
                                                         <select
                                                             value={formaPagamento}
-                                                            disabled={Boolean(isAttemptLocked || reservedAttempt.current || directAttempt.current?.submitted || pixAttemptKey.current)}
+                                                            disabled={Boolean(isAttemptLocked || isReservingAttempt || isProcessing || reservedAttempt.current || directAttempt.current?.submitted || pixAttemptKey.current)}
                                                             onChange={e => setFormaPagamento(e.target.value)}
                                                             className={`${inputStyle} cursor-pointer appearance-none disabled:opacity-60 disabled:cursor-not-allowed`}
                                                         >
@@ -646,7 +651,7 @@ export default function PaymentModal({
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                                     <div>
                                                         <label className={labelStyle}>Parcelas</label>
-                                                        <select value={parcelas} disabled={isAttemptLocked} onChange={e => setParcelas(parseInt(e.target.value))} className={`${inputStyle} cursor-pointer appearance-none disabled:opacity-60 disabled:cursor-not-allowed`}>
+                                                        <select value={parcelas} disabled={Boolean(isAttemptLocked || isReservingAttempt || isProcessing)} onChange={e => setParcelas(parseInt(e.target.value))} className={`${inputStyle} cursor-pointer appearance-none disabled:opacity-60 disabled:cursor-not-allowed`}>
                                                             {[...Array(12)].map((_, i) => <option key={i + 1} value={i + 1} className="bg-slate-900 text-white">{i + 1}x</option>)}
                                                         </select>
                                                     </div>
@@ -660,7 +665,7 @@ export default function PaymentModal({
 
                                                 <div>
                                                     <label className={labelStyle}>Observação / CPF</label>
-                                                    <input type="text" value={cpfNota} disabled={isAttemptLocked} onChange={(e) => setCpfNota(e.target.value)} placeholder="Ex: CPF na nota..." className={`${inputStyle} disabled:opacity-60 disabled:cursor-not-allowed`} />
+                                                    <input type="text" value={cpfNota} disabled={Boolean(isAttemptLocked || isReservingAttempt || isProcessing)} onChange={(e) => setCpfNota(e.target.value)} placeholder="Ex: CPF na nota..." className={`${inputStyle} disabled:opacity-60 disabled:cursor-not-allowed`} />
                                                 </div>
                                                 </>}
 

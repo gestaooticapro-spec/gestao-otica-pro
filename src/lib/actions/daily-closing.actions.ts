@@ -381,7 +381,7 @@ async function fetchPeriodSources(
     fetchAllPages<any>((from, to) =>
       admin
         .from('sale_lifecycle_events')
-        .select('id, venda_id, event_type, business_date, occurred_at, origin_context, signed_amount_cents, net_amount_cents, cash_component_cents, financing_component_cents, composition_proven, reverses_event_id')
+        .select('id, venda_id, event_type, business_date, occurred_at, origin_context, signed_amount_cents, net_amount_cents, cash_component_cents, financing_component_cents, composition_proven, reverses_event_id, metadata')
         .eq('tenant_id', tenantId)
         .eq('store_id', storeId)
         .gte('business_date', startDate)
@@ -945,9 +945,9 @@ async function fetchPeriodSources(
           const vItems = itemsByVenda.get(vid) || []
           const fin = financingByVenda.get(vid)
           const closedEv =
-            vEvents.find((e) => e.event_type === 'reclosed') ||
-            vEvents.find((e) => e.event_type === 'closed') ||
-            null
+            [...vEvents]
+              .reverse()
+              .find((e) => e.event_type === 'reclosed' || e.event_type === 'closed') || null
           const fallbackEv = vEvents[vEvents.length - 1] || null
           const grossCents = vEvents
             .filter((e) => e.event_type === 'closed')
@@ -958,15 +958,31 @@ async function fetchPeriodSources(
               : closedEv?.signed_amount_cents != null
                 ? Number(closedEv.signed_amount_cents)
                 : null
-          const itemsSummary = vItems.length
-            ? vItems
-                .slice(0, 3)
-                .map((it: any) => `${Number(it.quantidade || 1)}x ${String(it.descricao || it.item_tipo || 'Item').trim()}`)
-                .join(', ') + (vItems.length > 3 ? ` (+${vItems.length - 3})` : '')
-            : null
-          const installmentsSummary = fin
-            ? `${Number(fin.quantidade_parcelas || 0)}x — R$ ${(toCents(fin.valor_total_financiado) / 100).toFixed(2)}`
-            : null
+          const meta =
+            closedEv?.metadata && typeof closedEv.metadata === 'object'
+              ? (closedEv.metadata as Record<string, unknown>)
+              : null
+          const frozenItemsSummary =
+            typeof meta?.items_summary === 'string' && meta.items_summary.trim()
+              ? meta.items_summary.trim()
+              : null
+          const frozenInstallmentsSummary =
+            typeof meta?.installments_summary === 'string' && meta.installments_summary.trim()
+              ? meta.installments_summary.trim()
+              : null
+          const itemsSummary =
+            frozenItemsSummary ??
+            (vItems.length
+              ? vItems
+                  .slice(0, 3)
+                  .map((it: any) => `${Number(it.quantidade || 1)}x ${String(it.descricao || it.item_tipo || 'Item').trim()}`)
+                  .join(', ') + (vItems.length > 3 ? ` (+${vItems.length - 3})` : '')
+              : null)
+          const installmentsSummary =
+            frozenInstallmentsSummary ??
+            (fin
+              ? `${Number(fin.quantidade_parcelas || 0)}x — R$ ${(toCents(fin.valor_total_financiado) / 100).toFixed(2)}`
+              : null)
           const paymentSummary = vPays.length
             ? vPays.map((p) => `${p.forma_pagamento || 'Não informado'}: R$ ${(toCents(p.valor_pago) / 100).toFixed(2)}`).join(', ')
             : 'Sem pagamento direto no dia'
@@ -1348,18 +1364,61 @@ function buildRevisionDiffs(
     for (const prevBucket of previous.cashboxComparison.buckets) {
       const currBucket = current.cashboxComparison.buckets.find((b) => b.bucket === prevBucket.bucket)
       if (!currBucket) continue
+      const formatLinksSig = (links: typeof prevBucket.links) =>
+        links
+          .map((l) => `#${l.caixa_movimentacao_id}:${fmtCents(l.amount_cents)}`)
+          .sort()
+          .join(', ') || 'sem vínculos'
       compareField(
         `Livro Caixa vinculado (${prevBucket.label})`,
-        `${fmtCents(prevBucket.linkedCashboxCents)} (${prevBucket.linkedMovementsCount} lanç.)`,
-        `${fmtCents(currBucket.linkedCashboxCents)} (${currBucket.linkedMovementsCount} lanç.)`
+        `${fmtCents(prevBucket.linkedCashboxCents)} (${prevBucket.linkedMovementsCount} lanç.: ${formatLinksSig(prevBucket.links)})`,
+        `${fmtCents(currBucket.linkedCashboxCents)} (${currBucket.linkedMovementsCount} lanç.: ${formatLinksSig(currBucket.links)})`
       )
     }
     compareField(
       'Contagem física no Livro Caixa (gaveta)',
-      fmtCents(previous.cashboxComparison.drawerCashComparison.cashboxClosedCountCents),
-      fmtCents(current.cashboxComparison.drawerCashComparison.cashboxClosedCountCents)
+      `${fmtCents(previous.cashboxComparison.drawerCashComparison.cashboxClosedCountCents)} [${previous.cashboxComparison.drawerCashComparison.cashboxCountSource} | comparable=${previous.cashboxComparison.drawerCashComparison.comparable} | ${previous.cashboxComparison.drawerCashComparison.countedByEmployeeName || 'sem autor'}]`,
+      `${fmtCents(current.cashboxComparison.drawerCashComparison.cashboxClosedCountCents)} [${current.cashboxComparison.drawerCashComparison.cashboxCountSource} | comparable=${current.cashboxComparison.drawerCashComparison.comparable} | ${current.cashboxComparison.drawerCashComparison.countedByEmployeeName || 'sem autor'}]`
     )
   }
+  const methodPairs: Array<[string, keyof DailyClosingSummary['receiptsOfDay']['byMethod']]> = [
+    ['Dinheiro recebido (total)', 'cash'],
+    ['Pix verificado (total)', 'pixVerified'],
+    ['Pix sem prova do provedor', 'pixUnverifiedSettlement'],
+    ['Cartão de Débito (total)', 'debit'],
+    ['Cartão de Crédito (total)', 'creditCard'],
+    ['Outros meios (total)', 'other'],
+  ]
+  for (const [label, key] of methodPairs) {
+    compareField(
+      label,
+      `${fmtCents(previous.systemSummary.receiptsOfDay.byMethod[key].amountCents)} (${previous.systemSummary.receiptsOfDay.byMethod[key].count})`,
+      `${fmtCents(current.summary.receiptsOfDay.byMethod[key].amountCents)} (${current.summary.receiptsOfDay.byMethod[key].count})`
+    )
+  }
+  compareField(
+    'Crédito em Loja utilizado',
+    fmtCents(previous.systemSummary.receiptsOfDay.storeCreditApplied.amountCents),
+    fmtCents(current.summary.receiptsOfDay.storeCreditApplied.amountCents)
+  )
+  compareField(
+    'Estornos e devoluções',
+    `${fmtCents(previous.systemSummary.receiptsOfDay.reversalsAndRefunds.amountCents)} (${previous.systemSummary.receiptsOfDay.reversalsAndRefunds.count})`,
+    `${fmtCents(current.summary.receiptsOfDay.reversalsAndRefunds.amountCents)} (${current.summary.receiptsOfDay.reversalsAndRefunds.count})`
+  )
+  const formatSalesSig = (rows: DailyClosingSummary['salesDetails']) =>
+    (rows || [])
+      .map(
+        (r) =>
+          `#${r.vendaId}:${r.status}:${r.netAmountCents ?? 'null'}:${r.indicatedByStatus || ''}:${r.indicatedByName || ''}:${r.itemsSummary || ''}:${r.installmentsSummary || ''}:${r.paymentSummary || ''}`
+      )
+      .sort()
+      .join(' | ') || 'nenhuma'
+  compareField(
+    'Detalhamento por venda',
+    formatSalesSig(previous.systemSummary.salesDetails || []),
+    formatSalesSig(current.summary.salesDetails || [])
+  )
   compareField(
     'Compras perdidas (qtd)',
     String(previous.manualFields.lostSales.length),

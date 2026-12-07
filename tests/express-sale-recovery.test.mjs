@@ -420,6 +420,22 @@ test('Expressa recovery protocol: Direct, Pix, Carne, missing-row closure, respo
     assert.equal(abandonedAfter.normalized_body, null)
     assert.ok(abandonedAfter.body_discarded_at)
 
+    // #8 (re-audit): legacy 11-arg create_paid_express_sale cannot hijack a committed v2 Pix or modified v2 direct key
+    await assert.rejects(
+      db.query(
+        `select create_paid_express_sale(1, $1, $2, 1, $3::jsonb, 250, 'Dinheiro', 1, '2026-12-07', null, $4)`,
+        [TENANT_A, USER_1, JSON.stringify(items), KEY_3]
+      ),
+      /ATTEMPT_MODALITY_MISMATCH/
+    )
+    await assert.rejects(
+      db.query(
+        `select create_paid_express_sale(1, $1, $2, 1, $3::jsonb, 999, 'Dinheiro', 1, '2026-12-07', '12345678900', $4)`,
+        [TENANT_A, USER_1, JSON.stringify(items), KEY_AUTH]
+      ),
+      /ATTEMPT_BODY_CONFLICT/
+    )
+
     const acl = (await db.query(`
       select
         has_function_privilege('anon', 'assert_express_store_user_access(uuid, bigint, uuid)', 'EXECUTE') as anon_acc,
@@ -473,4 +489,35 @@ test('Browser minimal storage scopes by (storeId, userId) and stores zero PIN/to
 
   clearStoredExpressAttemptRef(1, storage, USER_1)
   assert.equal(readStoredExpressAttemptRef(1, storage, USER_1), null)
+
+  // #7 (re-audit): standard enumerable Storage (per-item keys) preserves interleaved cross-tab writes on remove
+  const enumMap = new Map()
+  let interleavedDone = false
+  const enumStorage = {
+    get length() {
+      return enumMap.size
+    },
+    key: (idx) => Array.from(enumMap.keys())[idx] ?? null,
+    getItem: (k) => (enumMap.has(k) ? enumMap.get(k) : null),
+    setItem: (k, v) => enumMap.set(k, v),
+    removeItem: (k) => {
+      enumMap.delete(k)
+      if (!interleavedDone && k.includes(KEY_1)) {
+        interleavedDone = true
+        writeStoredExpressAttemptRef(
+          { attemptKey: KEY_2, storeId: 1, userId: USER_1, modality: 'pix', createdAt: '2026-12-07T10:06:00Z' },
+          enumStorage
+        )
+      }
+    },
+  }
+  writeStoredExpressAttemptRef(
+    { attemptKey: KEY_1, storeId: 1, userId: USER_1, modality: 'direct', createdAt: '2026-12-07T10:00:00Z' },
+    enumStorage
+  )
+  removeStoredExpressAttemptRef(1, KEY_1, enumStorage, USER_1)
+  assert.deepEqual(
+    readAllStoredExpressAttemptRefs(1, enumStorage, USER_1).map((x) => x.attemptKey),
+    [KEY_2]
+  )
 })

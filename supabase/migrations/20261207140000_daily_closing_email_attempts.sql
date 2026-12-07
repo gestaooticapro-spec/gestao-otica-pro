@@ -256,8 +256,25 @@ begin
     raise exception 'BIND_IDENTITY_MISMATCH: Identidade ou geracao divergente ao vincular executor.';
   end if;
 
-  if v_row.dispatch_state in ('finished', 'expired_unstarted') then
-    -- Late binding NEVER reactivates a closed reservation
+  if v_row.dispatch_state = 'finished' then
+    -- Late binding NEVER reactivates a finished attempt
+    return jsonb_build_object('bound', false, 'reason', 'already_closed', 'attempt', to_jsonb(v_row));
+  end if;
+
+  if v_row.dispatch_state = 'expired_unstarted' then
+    if v_row.remote_job_id is null and v_row.executor_state = 'termination_unverified' then
+      update public.daily_closing_email_attempts
+      set remote_job_id = p_remote_job_id,
+          remote_execution_id = p_remote_execution_id,
+          remote_dedup_expires_at = coalesce(p_remote_dedup_expires_at, remote_dedup_expires_at),
+          bound_at = coalesce(bound_at, v_now),
+          updated_at = v_now
+      where id = p_attempt_id
+      returning * into v_row;
+
+      return jsonb_build_object('bound', true, 'late_reconciliation', true, 'attempt', to_jsonb(v_row));
+    end if;
+
     return jsonb_build_object('bound', false, 'reason', 'already_closed', 'attempt', to_jsonb(v_row));
   end if;
 
@@ -493,7 +510,7 @@ begin
     if v_row.remote_job_id is not null or v_row.transmission_started_at is not null then
       raise exception 'PROOF_INSUFFICIENT: Apos criar job ou iniciar transmissao, somente prova autenticada do supervisor comprova encerramento.';
     end if;
-    if v_row.executor_state = 'creating' and not coalesce((p_proof->>'supervisor_dedup_exhausted')::boolean, false) then
+    if v_row.executor_state in ('creating', 'termination_unverified') and not coalesce((p_proof->>'supervisor_dedup_exhausted')::boolean, false) then
       raise exception 'PROOF_INSUFFICIENT: Apos chamada remota com resposta incerta, libere somente apos esgotar e comprovar a janela de deduplicacao do supervisor.';
     end if;
   elsif v_proof_kind = 'supervisor_authenticated_terminal' then
@@ -526,7 +543,7 @@ begin
   end;
 
   v_next_dispatch := case
-    when v_row.transmission_started_at is null and v_row.dispatch_state = 'reserved' then 'expired_unstarted'
+    when v_row.transmission_started_at is null and v_row.dispatch_state in ('reserved', 'expired_unstarted') then 'expired_unstarted'
     else 'finished'
   end;
 

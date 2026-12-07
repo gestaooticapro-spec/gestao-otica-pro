@@ -229,9 +229,10 @@ as $$
 declare
   v_parts text[] := array[p_tenant_id::text, p_store_id::text, p_closing_date::text];
   v_val text;
+  v_fin_has_qty boolean := false;
 begin
   if to_regclass('public.sale_lifecycle_events') is not null then
-    select md5(coalesce(string_agg(concat_ws(':', id, venda_id, event_type, business_date, signed_amount_cents, net_amount_cents, cash_component_cents, financing_component_cents, composition_proven), '|' order by id), ''))
+    select md5(coalesce(string_agg(concat_ws(':', id, venda_id, event_type, business_date, signed_amount_cents, net_amount_cents, cash_component_cents, financing_component_cents, composition_proven, coalesce(metadata::text, '')), '|' order by id), ''))
     into v_val
     from public.sale_lifecycle_events
     where tenant_id = p_tenant_id and store_id = p_store_id;
@@ -311,7 +312,7 @@ begin
   end if;
 
   if to_regclass('public.caixa_diario') is not null then
-    select md5(coalesce(string_agg(concat_ws(':', id, status, saldo_final, closing_count_source, closing_counted_at, data_fechamento), '|' order by id), ''))
+    select md5(coalesce(string_agg(concat_ws(':', id, status, saldo_final, closing_count_source, closing_counted_at, closing_counted_by_user_id, closing_counted_by_employee_id, data_fechamento), '|' order by id), ''))
     into v_val
     from public.caixa_diario
     where tenant_id = p_tenant_id and store_id = p_store_id;
@@ -319,11 +320,41 @@ begin
   end if;
 
   if to_regclass('public.caixa_movimentacoes') is not null then
-    select md5(coalesce(string_agg(concat_ws(':', id, caixa_id, tipo, forma_pagamento, valor, descricao, categoria), '|' order by id), ''))
+    select md5(coalesce(string_agg(concat_ws(':', id, caixa_id, tipo, forma_pagamento, valor, descricao, categoria, created_at), '|' order by id), ''))
     into v_val
     from public.caixa_movimentacoes
     where tenant_id = p_tenant_id and store_id = p_store_id;
     v_parts := array_append(v_parts, 'cm=' || v_val);
+  end if;
+
+  if to_regclass('public.venda_itens') is not null then
+    execute $q$
+      select md5(coalesce(string_agg(concat_ws(':', id, venda_id, item_tipo, descricao, quantidade, round(coalesce(valor_unitario, 0) * 100)::bigint, round(coalesce(valor_total_item, 0) * 100)::bigint), '|' order by id), ''))
+      from public.venda_itens
+      where tenant_id = $1 and store_id = $2
+    $q$ into v_val using p_tenant_id, p_store_id;
+    v_parts := array_append(v_parts, 'vi=' || coalesce(v_val, ''));
+  end if;
+
+  if to_regclass('public.financiamento_loja') is not null then
+    select exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'financiamento_loja' and column_name = 'quantidade_parcelas'
+    ) into v_fin_has_qty;
+    if v_fin_has_qty then
+      execute $q$
+        select md5(coalesce(string_agg(concat_ws(':', id, venda_id, quantidade_parcelas, round(coalesce(valor_total_financiado, 0) * 100)::bigint), '|' order by id), ''))
+        from public.financiamento_loja
+        where tenant_id = $1 and store_id = $2
+      $q$ into v_val using p_tenant_id, p_store_id;
+    else
+      execute $q$
+        select md5(coalesce(string_agg(concat_ws(':', id, venda_id, round(coalesce(valor_total_financiado, 0) * 100)::bigint), '|' order by id), ''))
+        from public.financiamento_loja
+        where tenant_id = $1 and store_id = $2
+      $q$ into v_val using p_tenant_id, p_store_id;
+    end if;
+    v_parts := array_append(v_parts, 'fl=' || coalesce(v_val, ''));
   end if;
 
   return md5(array_to_string(v_parts, ';'));

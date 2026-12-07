@@ -446,3 +446,39 @@ test('Achado #9: merge_store_settings_service_atomic preserves concurrent settin
     await db.close()
   }
 })
+
+test('Achado #11 (re-auditoria): record_sale_close_event_internal congela items_summary em closed e reclosed distintos', async () => {
+  const db = await setupDb()
+  try {
+    await db.query('select update_tenant_feature_settings($1, $2, true, false)', [TENANT_A, MANAGER_A_STORE2])
+    const sale = (await db.query(`
+      insert into vendas (tenant_id, store_id, customer_id, employee_id, created_by_user_id, status, indicado_por_status, valor_total, valor_final)
+      values ('${TENANT_A}', 1, 1, 1, '${OPERATOR_A_STORE1}', 'Em Aberto', 'none_explicit', 300, 300)
+      returning id
+    `)).rows[0]
+    await db.query(`
+      insert into venda_itens (tenant_id, store_id, venda_id, item_tipo, descricao, quantidade, valor_unitario, valor_total_item)
+      values ('${TENANT_A}', 1, $1, 'Lente', 'Lente Antiga', 1, 300, 300)
+    `, [sale.id])
+
+    await db.query(`update vendas set status = 'Fechada' where id = $1`, [sale.id])
+    await db.query('select reopen_sale_with_event($1, 1, $2, $3, $4, 1)', [sale.id, TENANT_A, OPERATOR_A_STORE1, 'manual_reopen'])
+    await db.query(`update venda_itens set descricao = 'Lente Nova' where venda_id = $1`, [sale.id])
+    await db.query(`update vendas set status = 'Fechada', valor_final = 350 where id = $1`, [sale.id])
+
+    const closeEvs = (await db.query(`
+      select event_type, metadata
+      from sale_lifecycle_events
+      where venda_id = $1 and event_type in ('closed', 'reclosed')
+      order by id asc
+    `, [sale.id])).rows
+
+    assert.equal(closeEvs.length, 2)
+    assert.equal(closeEvs[0].event_type, 'closed')
+    assert.equal(closeEvs[0].metadata.items_summary, '1x Lente Antiga')
+    assert.equal(closeEvs[1].event_type, 'reclosed')
+    assert.equal(closeEvs[1].metadata.items_summary, '1x Lente Nova')
+  } finally {
+    await db.close()
+  }
+})

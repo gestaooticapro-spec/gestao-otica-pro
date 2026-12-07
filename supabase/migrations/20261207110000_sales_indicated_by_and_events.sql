@@ -245,6 +245,12 @@ declare
   v_comp record;
   v_seq integer;
   v_event_id bigint;
+  v_items_count integer := 0;
+  v_items_summary text;
+  v_fin_has_qty boolean := false;
+  v_fin_qty integer;
+  v_fin_amt numeric;
+  v_installments_summary text;
 begin
   select id, tenant_id, store_id, employee_id, created_by_user_id, data_fechamento
   into v_sale
@@ -267,6 +273,52 @@ begin
   v_bdate := (v_occ at time zone 'America/Sao_Paulo')::date;
 
   select * into v_comp from public.compute_sale_canonical_composition_cents(p_venda_id);
+
+  if to_regclass('public.venda_itens') is not null then
+    execute $q$
+      select count(*)::integer,
+             string_agg(label, ', ') filter (where rn <= 3)
+      from (
+        select row_number() over (order by id) as rn,
+               format('%sx %s', coalesce(quantidade, 1), coalesce(nullif(btrim(descricao), ''), item_tipo, 'Item')) as label
+        from public.venda_itens
+        where venda_id = $1
+      ) s
+    $q$ into v_items_count, v_items_summary using p_venda_id;
+    if coalesce(v_items_count, 0) > 3 and v_items_summary is not null then
+      v_items_summary := v_items_summary || format(' (+%s)', v_items_count - 3);
+    end if;
+  end if;
+
+  if to_regclass('public.financiamento_loja') is not null then
+    select exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'financiamento_loja' and column_name = 'quantidade_parcelas'
+    ) into v_fin_has_qty;
+    if v_fin_has_qty then
+      execute $q$
+        select quantidade_parcelas, valor_total_financiado
+        from public.financiamento_loja
+        where venda_id = $1
+        order by id desc
+        limit 1
+      $q$ into v_fin_qty, v_fin_amt using p_venda_id;
+    else
+      execute $q$
+        select null::integer, valor_total_financiado
+        from public.financiamento_loja
+        where venda_id = $1
+        order by id desc
+        limit 1
+      $q$ into v_fin_qty, v_fin_amt using p_venda_id;
+    end if;
+    if v_fin_amt is not null then
+      v_installments_summary := case
+        when coalesce(v_fin_qty, 0) > 0 then format('%sx — R$ %s', v_fin_qty, to_char(round(v_fin_amt, 2), 'FM999999990.00'))
+        else format('Financiado R$ %s', to_char(round(v_fin_amt, 2), 'FM999999990.00'))
+      end;
+    end if;
+  end if;
 
   select count(*) + 1 into v_seq
   from public.sale_lifecycle_events
@@ -307,7 +359,11 @@ begin
     coalesce(v_comp.composition_proven, false),
     coalesce(p_actor_user_id, v_sale.created_by_user_id),
     coalesce(p_actor_employee_id, v_sale.employee_id),
-    jsonb_build_object('sequence', v_seq)
+    jsonb_build_object(
+      'sequence', v_seq,
+      'items_summary', v_items_summary,
+      'installments_summary', v_installments_summary
+    )
   )
   on conflict (tenant_id, store_id, transition_key) do nothing
   returning id into v_event_id;

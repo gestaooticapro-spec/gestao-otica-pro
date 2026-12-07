@@ -172,7 +172,28 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
 
     useEffect(() => {
         refreshStoredAttempts()
-    }, [refreshStoredAttempts])
+        const onStorage = (e: StorageEvent) => {
+            if (!e.key || e.key.startsWith(`mb_optical_express_attempt_v1:${storeId}`)) {
+                refreshStoredAttempts()
+            }
+        }
+        const onFocus = () => {
+            refreshStoredAttempts()
+        }
+        const onVisibilityChange = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+                refreshStoredAttempts()
+            }
+        }
+        window.addEventListener('storage', onStorage)
+        window.addEventListener('focus', onFocus)
+        document.addEventListener('visibilitychange', onVisibilityChange)
+        return () => {
+            window.removeEventListener('storage', onStorage)
+            window.removeEventListener('focus', onFocus)
+            document.removeEventListener('visibilitychange', onVisibilityChange)
+        }
+    }, [storeId, refreshStoredAttempts])
 
     const handleClosePendingAttempt = async (closeExistingReservation = false) => {
         if (!pendingAttemptRef) return
@@ -298,7 +319,11 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
     }
 
     const handleFinalizar = useCallback(() => {
-        if (pendingAttemptRef) {
+        const liveRefs = readAllStoredExpressAttemptRefs(storeId, undefined, currentUserId)
+        if (pendingAttemptRef || liveRefs.length > 0) {
+            if (!pendingAttemptRef && liveRefs.length > 0) {
+                refreshStoredAttempts()
+            }
             alert('Existe uma tentativa anterior da Venda Expressa pendente. Retome ou encerre a tentativa no banner acima antes de iniciar outra venda.')
             return
         }
@@ -319,7 +344,7 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
         setActiveAttemptKey(null)
         setResumedAttemptBody(null)
         setIsPaymentModalOpen(true)
-    }, [pendingAttemptRef, cartItems.length, selectedEmployeeId, isIndicatedByActive, indicatedBy])
+    }, [storeId, currentUserId, pendingAttemptRef, refreshStoredAttempts, cartItems.length, selectedEmployeeId, isIndicatedByActive, indicatedBy])
 
     const handleReset = () => {
         const keyToRemove = activeAttemptKey || pendingAttemptRef?.attemptKey || null

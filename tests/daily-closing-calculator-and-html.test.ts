@@ -504,4 +504,35 @@ test('Hardening regressions for Achados #2, #3, #4 (v1 default), #11, and #12', 
   })
   assert.equal(nullSaldoRes.cashboxComparison.drawerCashComparison.comparable, false)
   assert.equal(nullSaldoRes.cashboxComparison.drawerCashComparison.cashboxClosedCountCents, null)
+
+  // #2 (re-audit): 'Pix   Sicredi' (collapsed whitespace) without settlement proof stays out of cash totals,
+  // and missing pix_charges coverage marker never yields zero_no_ops/complete on receipts
+  const multiSpacePixDay = emptyPeriod(closingDate, closingDate)
+  multiSpacePixDay.payments = [
+    {
+      id: 920,
+      venda_id: 60,
+      parcela_id: null,
+      receipt_operation_id: null,
+      valor_pago: 150,
+      forma_pagamento: 'Pix   Sicredi',
+      data_pagamento: closingDate,
+      created_at: '2026-12-07T14:00:00Z',
+    },
+  ]
+  const multiSpaceRes = calculateDailyClosing({ ...baseInput, day: multiSpacePixDay })
+  assert.equal(multiSpaceRes.summary.receiptsOfDay.monetaryCashInTotal.amountCents, 0)
+  assert.equal(multiSpaceRes.summary.receiptsOfDay.byMethod.pixVerified.amountCents, 0)
+  assert.equal(multiSpaceRes.summary.receiptsOfDay.byMethod.pixUnverifiedSettlement.amountCents, 15000)
+
+  const noPixMarker = baseMarkers.filter((m) => m.source_key !== 'pix_charges')
+  const noPixRes = calculateDailyClosing({
+    ...baseInput,
+    coverageMarkers: noPixMarker,
+    day: emptyPeriod(closingDate, closingDate),
+  })
+  assert.equal(noPixRes.summary.receiptsOfDay.monetaryCashInTotal.state, 'unavailable')
+  assert.notEqual(noPixRes.summary.receiptsOfDay.monetaryCashInTotal.coverage, 'complete')
+  assert.equal(noPixRes.summary.receiptsOfDay.appliedPaymentsTotal.state, 'unavailable')
+  assert.notEqual(noPixRes.summary.receiptsOfDay.appliedPaymentsTotal.coverage, 'complete')
 })

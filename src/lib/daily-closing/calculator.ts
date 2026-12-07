@@ -186,6 +186,7 @@ function normalizePaymentMethod(method: string | null | undefined): string {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
+    .replace(/\s+/g, ' ')
     .trim()
 }
 
@@ -196,7 +197,7 @@ export function isStoreCreditMethod(method: string | null | undefined): boolean 
 
 export function isIntegratedPixPaymentMethod(method: string | null | undefined): boolean {
   const norm = normalizePaymentMethod(method)
-  return norm.includes('pix sicredi') || norm.includes('pix_sicredi')
+  return /\bpix[\s_-]*sicredi\b/.test(norm)
 }
 
 export function classifyPaymentMethodBucket(method: string | null | undefined): 'cash' | 'pix' | 'debit' | 'creditCard' | 'storeCredit' | 'other' {
@@ -760,13 +761,14 @@ function aggregateReceiptsForPeriod(
   const receiptCombinedCoverage = combineCoverage([
     paymentsCov.status,
     installmentsCov.status,
+    pixCov.status,
     ...(pixQueryFailed ? ['partial' as CoverageStatus] : []),
     ...(reversalsFailed ? ['unavailable' as CoverageStatus] : []),
   ])
   const receiptReason = period.queryErrors.reversals
     ? reversalsCov.reason
-    : period.queryErrors.pixPending
-      ? pixCov.reason
+    : pixQueryFailed || pixCov.status !== 'complete'
+      ? pixCov.reason || paymentsCov.reason || installmentsCov.reason
       : paymentsCov.reason || installmentsCov.reason
 
   // Deduplicate direct payments (and reconstruct removed payments by original payment ID without duplicating)
@@ -973,10 +975,17 @@ function aggregateReceiptsForPeriod(
     ? 'unavailable'
     : combineCoverage([
         paymentsCov.status,
+        pixCov.status,
         ...(pixQueryFailed ? ['partial' as CoverageStatus] : []),
         ...(reversalsFailed ? ['unavailable' as CoverageStatus] : []),
       ])
-  const instEffectiveCov: CoverageStatus = installmentsFailed ? 'unavailable' : combineCoverage([installmentsCov.status, ...(pixQueryFailed ? ['partial' as CoverageStatus] : [])])
+  const instEffectiveCov: CoverageStatus = installmentsFailed
+    ? 'unavailable'
+    : combineCoverage([
+        installmentsCov.status,
+        pixCov.status,
+        ...(pixQueryFailed ? ['partial' as CoverageStatus] : []),
+      ])
   const storeCreditCov: CoverageStatus = paymentsFailed
     ? 'unavailable'
     : reversalsFailed

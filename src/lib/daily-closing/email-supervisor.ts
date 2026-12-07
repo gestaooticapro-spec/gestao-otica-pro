@@ -494,6 +494,17 @@ export async function reconcileDailyClosingEmailAttempt(params: {
         remoteDedupExpiresAt: lookup.dedupExpiresAt || null,
       })
 
+      if (!boundRes.bound) {
+        return {
+          success: false,
+          message:
+            boundRes.reason === 'already_closed'
+              ? 'Não foi possível vincular o job remoto recuperado: a tentativa já foi encerrada.'
+              : `Não foi possível vincular o job remoto recuperado (${boundRes.reason || 'recusado'}).`,
+          attempt: boundRes.attempt || attempt,
+        }
+      }
+
       if (lookup.state === 'terminated_verified' && lookup.irreversible && lookup.proof) {
         const term = await params.rpc.confirmExecutorTerminated({
           attemptId: attempt.id,
@@ -503,10 +514,14 @@ export async function reconcileDailyClosingEmailAttempt(params: {
           remoteExecutionId: lookup.remoteExecutionId,
           proof: lookup.proof,
         })
+        const releasedAttempt = term.attempt || boundRes.attempt
+        const releasedOk = term.released !== false && releasedAttempt?.blocks_new_send === false
         return {
-          success: true,
-          message: 'Job localizado pela identidade de criação e encerramento irreversível verificado.',
-          attempt: term.attempt || boundRes.attempt,
+          success: releasedOk,
+          message: releasedOk
+            ? 'Job localizado pela identidade de criação e encerramento irreversível verificado.'
+            : `Job vinculado, mas a liberação para novo envio foi recusada (${term.reason || 'bloqueio mantido'}).`,
+          attempt: releasedAttempt,
         }
       }
 
@@ -544,10 +559,14 @@ export async function reconcileDailyClosingEmailAttempt(params: {
           checked_at: now.toISOString(),
         },
       })
+      const releasedAttempt = term.attempt || attempt
+      const releasedOk = term.released !== false && releasedAttempt.blocks_new_send === false
       return {
-        success: true,
-        message: 'Reserva expirada sem job remoto criado; novo envio manual liberado.',
-        attempt: term.attempt || attempt,
+        success: releasedOk,
+        message: releasedOk
+          ? 'Reserva expirada sem job remoto criado; novo envio manual liberado.'
+          : `Não foi possível liberar novo envio (${term.reason || 'bloqueio mantido'}).`,
+        attempt: releasedAttempt,
       }
     }
 

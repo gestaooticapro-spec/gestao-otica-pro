@@ -671,6 +671,109 @@ test('Achados #5 e #10: hash detecta mudanca de forma/data com mesmo valor e sup
     })
     assert.equal(blockedReplay.success, false)
     assert.equal(createJobCalled, false)
+
+    // #5 (re-audit): source hash detects changes to venda_itens.descricao, financiamento_loja.quantidade_parcelas, and caixa_diario author
+    await db.exec(`
+      create table venda_itens (
+        id bigint primary key,
+        tenant_id uuid not null,
+        store_id bigint not null,
+        venda_id bigint not null,
+        item_tipo text,
+        descricao text,
+        quantidade integer,
+        valor_unitario numeric(14,2),
+        valor_total_item numeric(14,2)
+      );
+      create table financiamento_loja (
+        id bigint primary key,
+        tenant_id uuid not null,
+        store_id bigint not null,
+        venda_id bigint not null,
+        quantidade_parcelas integer,
+        valor_total_financiado numeric(14,2)
+      );
+      create table caixa_diario (
+        id bigint primary key,
+        tenant_id uuid not null,
+        store_id bigint not null,
+        status text,
+        saldo_final numeric(14,2),
+        closing_count_source text,
+        closing_counted_at timestamptz,
+        closing_counted_by_user_id uuid,
+        closing_counted_by_employee_id bigint,
+        data_fechamento timestamptz
+      );
+      insert into venda_itens values (1, '${TENANT_A}', 1, 10, 'armacao', 'Armacao A', 1, 250, 250);
+      insert into financiamento_loja values (1, '${TENANT_A}', 1, 10, 4, 200);
+      insert into caixa_diario values (1, '${TENANT_A}', 1, 'Fechado', 300, 'manual_count', '2026-12-07T21:00:00Z', '${USER_1}', 1, '2026-12-07T21:00:00Z');
+    `)
+    const hItems1 = (await db.query(`select compute_daily_closing_source_state_hash($1, 1, '2026-12-07'::date) h`, [TENANT_A])).rows[0].h
+    await db.query(`update venda_itens set descricao = 'Armacao B' where id = 1`)
+    const hItems2 = (await db.query(`select compute_daily_closing_source_state_hash($1, 1, '2026-12-07'::date) h`, [TENANT_A])).rows[0].h
+    assert.notEqual(hItems1, hItems2)
+
+    await db.query(`update financiamento_loja set quantidade_parcelas = 6 where id = 1`)
+    const hFin = (await db.query(`select compute_daily_closing_source_state_hash($1, 1, '2026-12-07'::date) h`, [TENANT_A])).rows[0].h
+    assert.notEqual(hItems2, hFin)
+
+    await db.query(`update caixa_diario set closing_counted_by_employee_id = 2 where id = 1`)
+    const hCaixa = (await db.query(`select compute_daily_closing_source_state_hash($1, 1, '2026-12-07'::date) h`, [TENANT_A])).rows[0].h
+    assert.notEqual(hFin, hCaixa)
+
+    // #10 (re-audit): late reconciliation succeeds cleanly for expired_unstarted + termination_unverified and blocks stale beginTransmission
+    const lateSup = {
+      isRealProductionSupervisor: true,
+      mode: 'http_isolated_supervisor',
+      async lookupByCreationIdentity() {
+        return {
+          found: true,
+          remoteJobId: 'job-late-10',
+          remoteExecutionId: 'exec-late-10',
+          state: 'terminated_verified',
+          irreversible: true,
+          proof: {
+            proof_kind: 'supervisor_authenticated_terminal',
+            irreversible: true,
+            generation: 1,
+            remote_job_id: 'job-late-10',
+            remote_execution_id: 'exec-late-10',
+          },
+        }
+      },
+    }
+    const lateRecRes = await reconcileDailyClosingEmailAttempt({
+      supervisor: lateSup,
+      rpc,
+      attemptId: resCreating.attempt.id,
+    })
+    assert.equal(lateRecRes.success, true)
+    const afterLate = await rpc.getAttemptById(resCreating.attempt.id)
+    assert.equal(afterLate.remote_job_id, 'job-late-10')
+    assert.equal(afterLate.dispatch_state, 'expired_unstarted')
+    assert.equal(afterLate.blocks_new_send, false)
+
+    const lateBeginDeny = await rpc.beginTransmission({
+      attemptId: afterLate.id,
+      creationIdentity: afterLate.creation_identity,
+      generation: afterLate.generation,
+      remoteJobId: afterLate.remote_job_id,
+      remoteExecutionId: afterLate.remote_execution_id,
+    })
+    assert.equal(lateBeginDeny.allowed, false)
+
+    // reconcile returns success: false if bindJob rejects (e.g. finished attempt)
+    const refusedBind = await reconcileDailyClosingEmailAttempt({
+      supervisor: lateSup,
+      rpc: {
+        ...rpc,
+        getAttemptById: async () => ({ ...afterLate, remote_job_id: null }),
+        bindJob: async () => ({ bound: false, reason: 'already_closed', attempt: afterLate }),
+      },
+      attemptId: afterLate.id,
+    })
+    assert.equal(refusedBind.success, false)
   } finally {
     await db.close()
   }

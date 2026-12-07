@@ -1000,6 +1000,9 @@ declare
   v_existing public.express_sale_requests%rowtype;
   v_attempt public.express_sale_attempts%rowtype;
   v_indicated_enabled boolean := false;
+  v_legacy_note text;
+  v_legacy_v2 jsonb;
+  v_legacy_hash text;
 begin
   if not exists (
     select 1 from public.profiles p join public.stores s on s.id = p_store_id and s.tenant_id = p.tenant_id
@@ -1024,6 +1027,42 @@ begin
   where tenant_id = p_tenant_id and store_id = p_store_id and user_id = p_user_id and attempt_key = p_request_id;
   if found then
     if v_attempt.status = 'committed' then
+      if v_attempt.modality <> 'direct' then
+        raise exception 'ATTEMPT_MODALITY_MISMATCH: Esta chave pertence a outra modalidade da Venda Expressa.';
+      end if;
+      v_legacy_note := nullif(btrim(coalesce(p_note, '')), '');
+      if v_legacy_note is not null then
+        v_legacy_note := nullif(btrim(regexp_replace(v_legacy_note, '^CPF\s*Nota:\s*', '', 'i')), '');
+        if v_legacy_note is not null then
+          v_legacy_note := 'CPF Nota: ' || v_legacy_note;
+        end if;
+      end if;
+      v_legacy_v2 := jsonb_build_object(
+        'v', 2,
+        'modality', 'direct',
+        'employeeId', p_employee_id,
+        'items', coalesce((
+          select jsonb_agg(jsonb_build_object(
+            'originalId', i."originalId",
+            'type', i.type,
+            'description', btrim(coalesce(i.description, '')),
+            'priceCents', round(coalesce(i.price, 0) * 100)::bigint,
+            'quantity', i.quantity
+          ))
+          from jsonb_to_recordset(coalesce(p_items, '[]'::jsonb)) as i("originalId" bigint, type text, description text, price numeric, quantity integer)
+        ), '[]'::jsonb),
+        'amountCents', round(coalesce(p_amount, 0) * 100)::bigint,
+        'method', p_method,
+        'installments', coalesce(p_installments, 1),
+        'paidOn', p_paid_on::text,
+        'note', v_legacy_note,
+        'indicatedByStatus', null,
+        'indicatedByName', null
+      );
+      v_legacy_hash := md5(v_legacy_v2::text);
+      if v_attempt.body_hash is distinct from v_legacy_hash then
+        raise exception 'ATTEMPT_BODY_CONFLICT: Esta tentativa ja foi confirmada com outros dados.';
+      end if;
       return jsonb_build_object(
         'sale_id', v_attempt.sale_id,
         'payment_id', v_attempt.payment_id,
