@@ -10,6 +10,7 @@ import {
   InMemoryEmailSupervisorSimulator,
   reconcileDailyClosingEmailAttempt,
 } from '../src/lib/daily-closing/email-supervisor'
+import { stableStringify } from '../src/lib/daily-closing/calculator'
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 
@@ -1084,6 +1085,29 @@ test('Achados #5 e #10 (rodada final): hash canonico 16 tabelas/sem colisao de d
     })
     assert.equal(errRes.success, false)
     assert.equal(errRes.outcome, 'error')
+
+    // #5: JSONB round-trip reorders object keys (short-before-long) — stableStringify stays invariant while JSON.stringify drifts
+    const indicatedJs = {
+      informedCount: 2,
+      noneExplicitCount: 1,
+      historicalAbsentCount: 0,
+      topNames: [{ name: 'Maria', count: 2, netAmountCents: 30000 }],
+      coverage: 'complete',
+      error: null,
+    }
+    const indicatedPg = (await db.query(`select $1::jsonb j`, [JSON.stringify(indicatedJs)])).rows[0].j
+    assert.notEqual(JSON.stringify(indicatedJs), JSON.stringify(indicatedPg))
+    assert.equal(stableStringify(indicatedJs), stableStringify(indicatedPg))
+
+    const pixPendingJs = {
+      count: 1,
+      amountCents: 15000,
+      note: 'Cobrança pendente',
+      charges: [{ id: 10, vendaId: 50, amountCents: 15000, paidAt: '2026-12-07T15:00:00Z', dateUncertain: false }],
+    }
+    const pixPendingPg = (await db.query(`select $1::jsonb j`, [JSON.stringify(pixPendingJs)])).rows[0].j
+    assert.notEqual(JSON.stringify(pixPendingJs), JSON.stringify(pixPendingPg))
+    assert.equal(stableStringify(pixPendingJs), stableStringify(pixPendingPg))
   } finally {
     await db.close()
   }

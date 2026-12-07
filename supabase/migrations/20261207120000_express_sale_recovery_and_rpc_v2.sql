@@ -394,6 +394,7 @@ declare
   v_pix_charge_status text := null;
 begin
   perform public.assert_express_store_user_access(p_tenant_id, p_store_id, p_user_id);
+  perform public.lock_express_user_scope(p_tenant_id, p_store_id, p_user_id);
   perform public.lock_express_sale_attempt(p_tenant_id, p_store_id, p_user_id, p_attempt_key);
   v_now := clock_timestamp();
 
@@ -684,14 +685,16 @@ declare
   v_count integer := 0;
   v_step integer := 0;
 begin
-  -- First expire abandoned active reservations under the attempt lock so late callers observe expired status.
+  -- First expire abandoned active reservations under the user-scope then attempt lock so late callers observe expired status.
   for v_row in
     select tenant_id, store_id, user_id, attempt_key
     from public.express_sale_attempts
     where status = 'reserved'
       and expires_at is not null
       and expires_at <= p_now
+    order by tenant_id, store_id, user_id, attempt_key
   loop
+    perform public.lock_express_user_scope(v_row.tenant_id, v_row.store_id, v_row.user_id);
     perform public.lock_express_sale_attempt(v_row.tenant_id, v_row.store_id, v_row.user_id, v_row.attempt_key);
     update public.express_sale_attempts
     set status = 'expired',
@@ -715,7 +718,9 @@ begin
       and body_retain_until is not null
       and body_retain_until <= p_now
       and normalized_body is not null
+    order by tenant_id, store_id, user_id, attempt_key
   loop
+    perform public.lock_express_user_scope(v_row.tenant_id, v_row.store_id, v_row.user_id);
     perform public.lock_express_sale_attempt(v_row.tenant_id, v_row.store_id, v_row.user_id, v_row.attempt_key);
     update public.express_sale_attempts
     set normalized_body = null,
@@ -1061,6 +1066,7 @@ declare
   v_legacy_note text;
   v_legacy_v2 jsonb;
   v_legacy_hash text;
+  v_now timestamptz;
 begin
   if not exists (
     select 1 from public.profiles p join public.stores s on s.id = p_store_id and s.tenant_id = p.tenant_id
@@ -1071,6 +1077,7 @@ begin
   perform public.lock_express_user_scope(p_tenant_id, p_store_id, p_user_id);
   perform public.lock_express_sale_attempt(p_tenant_id, p_store_id, p_user_id, p_request_id);
   perform pg_advisory_xact_lock(hashtextextended(concat_ws(':', p_tenant_id, p_store_id, p_user_id, p_request_id), 0));
+  v_now := clock_timestamp();
 
   v_body := jsonb_build_array(p_employee_id, p_items, p_amount, p_method, p_installments, p_paid_on, p_note);
   select * into v_existing from public.express_sale_requests
@@ -1081,6 +1088,19 @@ begin
     end if;
     return jsonb_build_object('sale_id', v_existing.sale_id, 'payment_id', v_existing.payment_id, 'replayed', true);
   end if;
+
+  -- Expire stale active reservations across this user/store scope before enforcing single-active-attempt guard
+  update public.express_sale_attempts
+  set status = 'expired',
+      terminated_at = coalesce(terminated_at, v_now),
+      body_retain_until = coalesce(body_retain_until, v_now + interval '30 days'),
+      updated_at = v_now
+  where tenant_id = p_tenant_id
+    and store_id = p_store_id
+    and user_id = p_user_id
+    and status = 'reserved'
+    and expires_at is not null
+    and expires_at <= v_now;
 
   select * into v_attempt from public.express_sale_attempts
   where tenant_id = p_tenant_id and store_id = p_store_id and user_id = p_user_id and attempt_key = p_request_id;
@@ -1135,6 +1155,18 @@ begin
     if v_attempt.status in ('closed_no_sale', 'expired', 'failed_before_sale') then
       raise exception 'ATTEMPT_TERMINAL: Esta tentativa ja foi encerrada.';
     end if;
+  end if;
+
+  if exists (
+    select 1
+    from public.express_sale_attempts
+    where tenant_id = p_tenant_id
+      and store_id = p_store_id
+      and user_id = p_user_id
+      and status = 'reserved'
+      and attempt_key <> p_request_id
+  ) then
+    raise exception 'ACTIVE_ATTEMPT_EXISTS: Ja existe outra tentativa ativa da Venda Expressa nesta loja para esta conta.';
   end if;
 
   perform public.lock_tenant_feature_scope(p_tenant_id);

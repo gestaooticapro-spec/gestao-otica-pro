@@ -221,6 +221,7 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
 
     const handleClosePendingAttempt = async (closeExistingReservation = false) => {
         if (!pendingAttemptRef) return
+        const seq = ++checkSeqRef.current
         const targetKey = pendingAttemptRef.attemptKey
         setIsCheckingAttempt(true)
         setAttemptFeedback(null)
@@ -230,7 +231,7 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                 attemptKey: targetKey,
                 closeExistingReservation,
             })
-            if (activeHeadKeyRef.current !== targetKey) {
+            if (checkSeqRef.current !== seq || activeHeadKeyRef.current !== targetKey) {
                 return
             }
             if (!res.success) {
@@ -265,11 +266,13 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                 }
             }
         } catch {
-            if (activeHeadKeyRef.current === targetKey) {
+            if (checkSeqRef.current === seq && activeHeadKeyRef.current === targetKey) {
                 setAttemptFeedback('A resposta do encerramento se perdeu. Consulte novamente pela mesma chave antes de tentar outra venda.')
             }
         } finally {
-            setIsCheckingAttempt(false)
+            if (checkSeqRef.current === seq) {
+                setIsCheckingAttempt(false)
+            }
         }
     }
 
@@ -404,6 +407,7 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
         setForceIndicatedBy(false)
         setActiveAttemptKey(null)
         setResumedAttemptBody(null)
+        checkSeqRef.current += 1
         refreshStoredAttempts()
         searchInputRef.current?.focus()
     }

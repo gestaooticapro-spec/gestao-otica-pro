@@ -9,6 +9,7 @@ import { getTenantFeatureSettingsForStore } from '@/lib/actions/tenant-features.
 import {
   calculateDailyClosing,
   isIntegratedPixPaymentMethod,
+  stableStringify,
   toCents,
   type CashboxSessionRecord,
   type CoverageMarkerRecord,
@@ -1444,8 +1445,9 @@ function buildRevisionDiffs(
       const formatLinksSig = (links: typeof prevBucket.links) =>
         links
           .map((l) =>
-            JSON.stringify({
-              id: l.caixa_movimentacao_id,
+            stableStringify({
+              link_bucket: l.link_bucket,
+              caixa_movimentacao_id: l.caixa_movimentacao_id,
               caixa_id: l.caixa_id,
               movement_date: l.movement_date,
               movement_type: l.movement_type,
@@ -1455,6 +1457,7 @@ function buildRevisionDiffs(
               category_snapshot: l.category_snapshot ?? null,
               declared_purpose: l.declared_purpose ?? null,
               operator_justification: l.operator_justification ?? null,
+              movement_created_at_snapshot: l.movement_created_at_snapshot ?? null,
             })
           )
           .sort()
@@ -1529,10 +1532,29 @@ function buildRevisionDiffs(
     formatMetricSig(previous.systemSummary.receiptsOfDay.storeCreditApplied),
     formatMetricSig(current.summary.receiptsOfDay.storeCreditApplied)
   )
+  const normalizePixPending = (
+    p?: DailyClosingSummary['receiptsOfDay']['pixPendingReconciliation']
+  ) =>
+    p
+      ? {
+          count: p.count,
+          amountCents: p.amountCents,
+          note: p.note ?? null,
+          charges: [...(p.charges || [])]
+            .map((c) => ({
+              id: c.id,
+              vendaId: c.vendaId ?? null,
+              amountCents: c.amountCents,
+              paidAt: c.paidAt ?? null,
+              dateUncertain: Boolean(c.dateUncertain),
+            }))
+            .sort((a, b) => a.id - b.id),
+        }
+      : null
   compareField(
     'Pix confirmado em conciliação pendente',
-    JSON.stringify(previous.systemSummary.receiptsOfDay.pixPendingReconciliation),
-    JSON.stringify(current.summary.receiptsOfDay.pixPendingReconciliation)
+    stableStringify(normalizePixPending(previous.systemSummary.receiptsOfDay.pixPendingReconciliation)),
+    stableStringify(normalizePixPending(current.summary.receiptsOfDay.pixPendingReconciliation))
   )
   compareField(
     'Estornos e devoluções',
@@ -1541,14 +1563,14 @@ function buildRevisionDiffs(
   )
   compareField(
     'Indicado Por (resumo e ranking)',
-    JSON.stringify(previous.systemSummary.salesOfDay.indicatedBy),
-    JSON.stringify(current.summary.salesOfDay.indicatedBy)
+    stableStringify(previous.systemSummary.salesOfDay.indicatedBy),
+    stableStringify(current.summary.salesOfDay.indicatedBy)
   )
   const formatSalesSig = (rows: DailyClosingSummary['salesDetails']) =>
     [...(rows || [])]
       .sort((a, b) => a.vendaId - b.vendaId)
       .map((r) =>
-        JSON.stringify({
+        stableStringify({
           vendaId: r.vendaId,
           saleNumber: r.saleNumber,
           customerName: r.customerName ?? null,

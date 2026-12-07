@@ -486,7 +486,38 @@ test('Expressa recovery protocol: Direct, Pix, Carne, missing-row closure, respo
     const expiredAStatus = (await db.query(`select status from express_sale_attempts where attempt_key = $1`, [KEY_SCOPE_A])).rows[0].status
     assert.equal(expiredAStatus, 'expired')
 
-    await db.query(`select close_express_sale_attempt($1, 1, $2, $3, true, 'cleanup')`, [TENANT_A, USER_1, KEY_SCOPE_B])
+    // #7: legacy 11-arg create_paid_express_sale cannot bypass active v2 reservation, and auto-expires stale ones
+    await db.query(`update tenant_feature_settings set indicated_by_enabled = false, daily_closing_email_enabled = false where tenant_id = $1`, [TENANT_A])
+    const KEY_LEGACY_CONFLICT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa84'
+    await assert.rejects(
+      db.query(
+        `select create_paid_express_sale(1, $1, $2, 1, $3::jsonb, 250, 'Dinheiro', 1, '2026-12-07', null, $4)`,
+        [TENANT_A, USER_1, JSON.stringify(items), KEY_LEGACY_CONFLICT]
+      ),
+      /ACTIVE_ATTEMPT_EXISTS/
+    )
+
+    const statusDuringReserve = (await db.query(
+      `select get_express_sale_attempt($1, 1, $2, $3) res`,
+      [TENANT_A, USER_1, KEY_SCOPE_B]
+    )).rows[0].res
+    assert.equal(statusDuringReserve.status, 'reserved')
+
+    await db.query(
+      `update express_sale_attempts set expires_at = clock_timestamp() - interval '1 minute' where attempt_key = $1`,
+      [KEY_SCOPE_B]
+    )
+    const legacyAfterExpire = (await db.query(
+      `select create_paid_express_sale(1, $1, $2, 1, $3::jsonb, 250, 'Dinheiro', 1, '2026-12-07', null, $4) res`,
+      [TENANT_A, USER_1, JSON.stringify(items), KEY_LEGACY_CONFLICT]
+    )).rows[0].res
+    assert.ok(legacyAfterExpire.sale_id)
+    const expiredBStatus = (await db.query(`select status from express_sale_attempts where attempt_key = $1`, [KEY_SCOPE_B])).rows[0].status
+    assert.equal(expiredBStatus, 'expired')
+
+    const purgedCount = (await db.query(`select discard_expired_express_attempt_bodies(clock_timestamp() + interval '40 days') cnt`)).rows[0].cnt
+    assert.ok(Number(purgedCount) >= 1)
+
     await db.query(`select close_express_sale_attempt($1, 1, $2, $3, true, 'cleanup')`, [TENANT_A, USER_2, KEY_SCOPE_USER2])
   } finally {
     await db.close()

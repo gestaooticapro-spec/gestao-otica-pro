@@ -437,41 +437,48 @@ export default function PaymentModal({
                 return
             }
         }
+        let attemptKeyForCarne = carneAttemptKey.current
+        if (typeof reserveExpressSaleAttempt === 'function') {
+            if (!attemptKeyForCarne) {
+                attemptKeyForCarne = crypto.randomUUID()
+                carneAttemptKey.current = attemptKeyForCarne
+            }
+            if (typeof writeStoredExpressAttemptRef === 'function') {
+                const persisted = writeStoredExpressAttemptRef({
+                    attemptKey: attemptKeyForCarne,
+                    storeId,
+                    userId: currentUserId,
+                    modality: 'carne',
+                    createdAt: new Date().toISOString(),
+                })
+                if (!persisted) {
+                    carneAttemptKey.current = null
+                    alert('Não foi possível salvar a chave da tentativa no navegador. Libere o armazenamento local e tente novamente.')
+                    return
+                }
+            }
+            setIsReservingAttempt(true)
+            setIsAttemptLocked(true)
+        }
         creatingCarneSale.current = true
         setSelectedCustomer(cust)
         startProcess(async () => {
             try {
-            let attemptKeyForCarne = carneAttemptKey.current
-            if (typeof reserveExpressSaleAttempt === 'function') {
-                if (!attemptKeyForCarne) {
-                    attemptKeyForCarne = crypto.randomUUID()
-                    carneAttemptKey.current = attemptKeyForCarne
-                }
-                if (typeof writeStoredExpressAttemptRef === 'function') {
-                    const persisted = writeStoredExpressAttemptRef({
-                        attemptKey: attemptKeyForCarne,
+            if (typeof reserveExpressSaleAttempt === 'function' && attemptKeyForCarne) {
+                let reserveRes: Awaited<ReturnType<typeof reserveExpressSaleAttempt>>
+                try {
+                    reserveRes = await reserveExpressSaleAttempt({
                         storeId,
-                        userId: currentUserId,
+                        attemptKey: attemptKeyForCarne,
                         modality: 'carne',
-                        createdAt: new Date().toISOString(),
+                        employeeId,
+                        customerId: cust.id,
+                        items: cartItems,
+                        indicatedBy,
                     })
-                    if (!persisted) {
-                        carneAttemptKey.current = null
-                        alert('Não foi possível salvar a chave da tentativa no navegador. Libere o armazenamento local e tente novamente.')
-                        setSelectedCustomer(null)
-                        return
-                    }
+                } finally {
+                    setIsReservingAttempt(false)
                 }
-                setIsAttemptLocked(true)
-                const reserveRes = await reserveExpressSaleAttempt({
-                    storeId,
-                    attemptKey: attemptKeyForCarne,
-                    modality: 'carne',
-                    employeeId,
-                    customerId: cust.id,
-                    items: cartItems,
-                    indicatedBy,
-                })
                 if (!reserveRes.success) {
                     if ((reserveRes as { expired?: boolean }).expired) {
                         removeAttemptRef(attemptKeyForCarne)
