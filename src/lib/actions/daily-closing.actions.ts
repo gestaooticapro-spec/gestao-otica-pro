@@ -962,27 +962,35 @@ async function fetchPeriodSources(
             closedEv?.metadata && typeof closedEv.metadata === 'object'
               ? (closedEv.metadata as Record<string, unknown>)
               : null
+          const hasFrozenItems = Boolean(
+            meta && Object.prototype.hasOwnProperty.call(meta, 'items_summary')
+          )
+          const hasFrozenInstallments = Boolean(
+            meta && Object.prototype.hasOwnProperty.call(meta, 'installments_summary')
+          )
           const frozenItemsSummary =
-            typeof meta?.items_summary === 'string' && meta.items_summary.trim()
+            hasFrozenItems && typeof meta?.items_summary === 'string' && meta.items_summary.trim()
               ? meta.items_summary.trim()
               : null
           const frozenInstallmentsSummary =
-            typeof meta?.installments_summary === 'string' && meta.installments_summary.trim()
+            hasFrozenInstallments &&
+            typeof meta?.installments_summary === 'string' &&
+            meta.installments_summary.trim()
               ? meta.installments_summary.trim()
               : null
-          const itemsSummary =
-            frozenItemsSummary ??
-            (vItems.length
+          const itemsSummary = hasFrozenItems
+            ? frozenItemsSummary
+            : vItems.length
               ? vItems
                   .slice(0, 3)
                   .map((it: any) => `${Number(it.quantidade || 1)}x ${String(it.descricao || it.item_tipo || 'Item').trim()}`)
                   .join(', ') + (vItems.length > 3 ? ` (+${vItems.length - 3})` : '')
-              : null)
-          const installmentsSummary =
-            frozenInstallmentsSummary ??
-            (fin
+              : null
+          const installmentsSummary = hasFrozenInstallments
+            ? frozenInstallmentsSummary
+            : fin
               ? `${Number(fin.quantidade_parcelas || 0)}x — R$ ${(toCents(fin.valor_total_financiado) / 100).toFixed(2)}`
-              : null)
+              : null
           const paymentSummary = vPays.length
             ? vPays.map((p) => `${p.forma_pagamento || 'Não informado'}: R$ ${(toCents(p.valor_pago) / 100).toFixed(2)}`).join(', ')
             : 'Sem pagamento direto no dia'
@@ -1375,10 +1383,12 @@ function buildRevisionDiffs(
         `${fmtCents(currBucket.linkedCashboxCents)} (${currBucket.linkedMovementsCount} lanç.: ${formatLinksSig(currBucket.links)})`
       )
     }
+    const formatDrawerSig = (d: DailyClosingRevisionDto['cashboxComparison']['drawerCashComparison']) =>
+      `${fmtCents(d.cashboxClosedCountCents)} [${d.cashboxCountSource} | comparable=${d.comparable} | user=${d.countedByUserId || 'sem-user'} | emp=${d.countedByEmployeeId ?? 'sem-emp'}:${d.countedByEmployeeName || 'sem-nome'} | at=${d.countedAt || 'sem-hora'}]`
     compareField(
       'Contagem física no Livro Caixa (gaveta)',
-      `${fmtCents(previous.cashboxComparison.drawerCashComparison.cashboxClosedCountCents)} [${previous.cashboxComparison.drawerCashComparison.cashboxCountSource} | comparable=${previous.cashboxComparison.drawerCashComparison.comparable} | ${previous.cashboxComparison.drawerCashComparison.countedByEmployeeName || 'sem autor'}]`,
-      `${fmtCents(current.cashboxComparison.drawerCashComparison.cashboxClosedCountCents)} [${current.cashboxComparison.drawerCashComparison.cashboxCountSource} | comparable=${current.cashboxComparison.drawerCashComparison.comparable} | ${current.cashboxComparison.drawerCashComparison.countedByEmployeeName || 'sem autor'}]`
+      formatDrawerSig(previous.cashboxComparison.drawerCashComparison),
+      formatDrawerSig(current.cashboxComparison.drawerCashComparison)
     )
   }
   const methodPairs: Array<[string, keyof DailyClosingSummary['receiptsOfDay']['byMethod']]> = [

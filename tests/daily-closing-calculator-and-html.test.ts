@@ -535,4 +535,24 @@ test('Hardening regressions for Achados #2, #3, #4 (v1 default), #11, and #12', 
   assert.notEqual(noPixRes.summary.receiptsOfDay.monetaryCashInTotal.coverage, 'complete')
   assert.equal(noPixRes.summary.receiptsOfDay.appliedPaymentsTotal.state, 'unavailable')
   assert.notEqual(noPixRes.summary.receiptsOfDay.appliedPaymentsTotal.coverage, 'complete')
+  assert.equal(noPixRes.summary.receiptsOfDay.byMethod.pixUnverifiedSettlement.state, 'unavailable')
+  assert.equal(noPixRes.summary.receiptsOfDay.directByMethod?.pixUnverifiedSettlement.state, 'unavailable')
+  assert.equal(noPixRes.summary.receiptsOfDay.installmentsByMethod?.pixUnverifiedSettlement.state, 'unavailable')
+
+  const noonPixMarkers = baseMarkers.map((m) =>
+    m.source_key === 'pix_charges'
+      ? { ...m, coverage_started_at: '2026-12-07T15:00:00Z' }
+      : m
+  )
+  const noonPixRes = calculateDailyClosing({
+    ...baseInput,
+    coverageMarkers: noonPixMarkers,
+    day: emptyPeriod(closingDate, closingDate),
+  })
+  assert.equal(noonPixRes.summary.receiptsOfDay.byMethod.pixUnverifiedSettlement.state, 'unavailable')
+  assert.equal(noonPixRes.summary.receiptsOfDay.byMethod.pixUnverifiedSettlement.coverage, 'partial')
+  assert.equal(noonPixRes.summary.receiptsOfDay.directByMethod?.pixUnverifiedSettlement.state, 'unavailable')
+  assert.equal(noonPixRes.summary.receiptsOfDay.directByMethod?.pixUnverifiedSettlement.coverage, 'partial')
+  assert.equal(noonPixRes.summary.receiptsOfDay.installmentsByMethod?.pixUnverifiedSettlement.state, 'unavailable')
+  assert.equal(noonPixRes.summary.receiptsOfDay.installmentsByMethod?.pixUnverifiedSettlement.coverage, 'partial')
 })

@@ -608,10 +608,14 @@ export async function reconcileDailyClosingEmailAttempt(params: {
       remoteExecutionId: attempt.remote_execution_id,
       proof: execStatus.proof,
     })
+    const releasedAttempt = term.attempt || attempt
+    const releasedOk = term.released !== false && releasedAttempt.blocks_new_send === false
     return {
-      success: true,
-      message: 'Término irreversível comprovado pelo supervisor; resultado original preservado e novo envio liberado.',
-      attempt: term.attempt || attempt,
+      success: releasedOk,
+      message: releasedOk
+        ? 'Término irreversível comprovado pelo supervisor; resultado original preservado e novo envio liberado.'
+        : `Término remoto reportado, mas a liberação para novo envio foi recusada (${term.reason || 'bloqueio mantido'}).`,
+      attempt: releasedAttempt,
     }
   }
 

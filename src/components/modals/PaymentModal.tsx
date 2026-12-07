@@ -29,6 +29,7 @@ import { type IndicatedByInput } from '@/lib/tenant-features'
 import { type NormalizedExpressBodyV2 } from '@/lib/express-attempt-body'
 import {
     clearStoredExpressAttemptRef,
+    readAllStoredExpressAttemptRefs,
     removeStoredExpressAttemptRef,
     writeStoredExpressAttemptRef,
 } from '@/lib/express-attempt-storage'
@@ -210,6 +211,14 @@ export default function PaymentModal({
         }
 
         const targetKey = formaPagamento === 'Pix Sicredi' ? pixAttemptKey.current! : directAttempt.current!.id
+        if (typeof readAllStoredExpressAttemptRefs === 'function') {
+            const existingRefs = readAllStoredExpressAttemptRefs(storeId, undefined, currentUserId)
+            const conflictingRef = existingRefs.find((ref) => ref.attemptKey !== targetKey)
+            if (conflictingRef) {
+                alert('Já existe outra tentativa pendente em aberto nesta loja. Retome ou encerre a tentativa anterior antes de iniciar esta venda.')
+                return
+            }
+        }
         if (typeof writeStoredExpressAttemptRef === 'function') {
             const persisted = writeStoredExpressAttemptRef({
                 attemptKey: targetKey,
@@ -228,6 +237,7 @@ export default function PaymentModal({
 
         if (typeof reserveExpressSaleAttempt === 'function') {
             setIsReservingAttempt(true)
+            setIsAttemptLocked(true)
             startProcess(async () => {
                 try {
                     const reserveResult = formaPagamento === 'Pix Sicredi'
@@ -419,8 +429,17 @@ export default function PaymentModal({
 
     const handleSelectCustomer = (cust: CustomerSearchResult) => {
         if (creatingCarneSale.current || vendaParcialId) return
+        if (typeof readAllStoredExpressAttemptRefs === 'function') {
+            const existingRefs = readAllStoredExpressAttemptRefs(storeId, undefined, currentUserId)
+            const conflictingRef = existingRefs.find((ref) => ref.attemptKey !== carneAttemptKey.current)
+            if (conflictingRef) {
+                alert('Já existe outra tentativa pendente em aberto nesta loja. Retome ou encerre a tentativa anterior antes de iniciar esta venda.')
+                return
+            }
+        }
         creatingCarneSale.current = true
         setSelectedCustomer(cust)
+        setIsAttemptLocked(true)
         startProcess(async () => {
             try {
             let attemptKeyForCarne = carneAttemptKey.current

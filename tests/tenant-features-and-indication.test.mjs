@@ -476,8 +476,12 @@ test('Achado #11 (re-auditoria): record_sale_close_event_internal congela items_
     assert.equal(closeEvs.length, 2)
     assert.equal(closeEvs[0].event_type, 'closed')
     assert.equal(closeEvs[0].metadata.items_summary, '1x Lente Antiga')
+    assert.equal(Object.prototype.hasOwnProperty.call(closeEvs[0].metadata, 'installments_summary'), true)
+    assert.equal(closeEvs[0].metadata.installments_summary, null)
     assert.equal(closeEvs[1].event_type, 'reclosed')
     assert.equal(closeEvs[1].metadata.items_summary, '1x Lente Nova')
+    assert.equal(Object.prototype.hasOwnProperty.call(closeEvs[1].metadata, 'installments_summary'), true)
+    assert.equal(closeEvs[1].metadata.installments_summary, null)
   } finally {
     await db.close()
   }

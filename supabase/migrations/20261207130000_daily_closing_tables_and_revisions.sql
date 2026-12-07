@@ -312,7 +312,7 @@ begin
   end if;
 
   if to_regclass('public.caixa_diario') is not null then
-    select md5(coalesce(string_agg(concat_ws(':', id, status, saldo_final, closing_count_source, closing_counted_at, closing_counted_by_user_id, closing_counted_by_employee_id, data_fechamento), '|' order by id), ''))
+    select md5(coalesce(string_agg(concat_ws(':', id, status, data_abertura, saldo_final, closing_count_source, closing_counted_at, closing_counted_by_user_id, closing_counted_by_employee_id, data_fechamento), '|' order by id), ''))
     into v_val
     from public.caixa_diario
     where tenant_id = p_tenant_id and store_id = p_store_id;

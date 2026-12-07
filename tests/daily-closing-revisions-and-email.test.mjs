@@ -698,6 +698,7 @@ test('Achados #5 e #10: hash detecta mudanca de forma/data com mesmo valor e sup
         tenant_id uuid not null,
         store_id bigint not null,
         status text,
+        data_abertura timestamptz,
         saldo_final numeric(14,2),
         closing_count_source text,
         closing_counted_at timestamptz,
@@ -707,7 +708,7 @@ test('Achados #5 e #10: hash detecta mudanca de forma/data com mesmo valor e sup
       );
       insert into venda_itens values (1, '${TENANT_A}', 1, 10, 'armacao', 'Armacao A', 1, 250, 250);
       insert into financiamento_loja values (1, '${TENANT_A}', 1, 10, 4, 200);
-      insert into caixa_diario values (1, '${TENANT_A}', 1, 'Fechado', 300, 'manual_count', '2026-12-07T21:00:00Z', '${USER_1}', 1, '2026-12-07T21:00:00Z');
+      insert into caixa_diario values (1, '${TENANT_A}', 1, 'Fechado', '2026-12-07T11:00:00Z', 300, 'manual_count', '2026-12-07T21:00:00Z', '${USER_1}', 1, '2026-12-07T21:00:00Z');
     `)
     const hItems1 = (await db.query(`select compute_daily_closing_source_state_hash($1, 1, '2026-12-07'::date) h`, [TENANT_A])).rows[0].h
     await db.query(`update venda_itens set descricao = 'Armacao B' where id = 1`)
@@ -721,6 +722,10 @@ test('Achados #5 e #10: hash detecta mudanca de forma/data com mesmo valor e sup
     await db.query(`update caixa_diario set closing_counted_by_employee_id = 2 where id = 1`)
     const hCaixa = (await db.query(`select compute_daily_closing_source_state_hash($1, 1, '2026-12-07'::date) h`, [TENANT_A])).rows[0].h
     assert.notEqual(hFin, hCaixa)
+
+    await db.query(`update caixa_diario set data_abertura = '2026-12-06T11:00:00Z' where id = 1`)
+    const hCaixaOpen = (await db.query(`select compute_daily_closing_source_state_hash($1, 1, '2026-12-07'::date) h`, [TENANT_A])).rows[0].h
+    assert.notEqual(hCaixa, hCaixaOpen)
 
     // #10 (re-audit): late reconciliation succeeds cleanly for expired_unstarted + termination_unverified and blocks stale beginTransmission
     const lateSup = {
@@ -774,6 +779,39 @@ test('Achados #5 e #10: hash detecta mudanca de forma/data com mesmo valor e sup
       attemptId: afterLate.id,
     })
     assert.equal(refusedBind.success, false)
+
+    // #10 (re-audit Case 2): bound job reconciliation returns success: false if confirmExecutorTerminated denies release
+    const refusedCase2 = await reconcileDailyClosingEmailAttempt({
+      supervisor: {
+        isRealProductionSupervisor: true,
+        mode: 'http_isolated_supervisor',
+        async getExecutionStatus() {
+          return {
+            state: 'terminated_verified',
+            irreversible: true,
+            proof: { proof_kind: 'supervisor_authenticated_terminal', irreversible: true, generation: 1, remote_job_id: 'job-bound', remote_execution_id: 'exec-bound' },
+          }
+        },
+      },
+      rpc: {
+        ...rpc,
+        getAttemptById: async () => ({
+          ...afterLate,
+          remote_job_id: 'job-bound',
+          remote_execution_id: 'exec-bound',
+          blocks_new_send: true,
+        }),
+        confirmExecutorTerminated: async () => ({
+          released: false,
+          reason: 'identity_or_generation_mismatch',
+          attempt: { ...afterLate, remote_job_id: 'job-bound', blocks_new_send: true },
+        }),
+      },
+      attemptId: afterLate.id,
+    })
+    assert.equal(refusedCase2.success, false)
+    assert.equal(refusedCase2.attempt.blocks_new_send, true)
+    assert.equal(/novo envio liberado/i.test(refusedCase2.message), false)
   } finally {
     await db.close()
   }

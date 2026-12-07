@@ -728,18 +728,14 @@ function finalizeMethodBreakdown(
       pixReason
     ),
     pixUnverifiedSettlement: buildMetricValue(
-      pixCov.status === 'unavailable' && acc.pixUnverifiedCount === 0
+      pixDepCov === 'unavailable' && acc.pixUnverifiedCount === 0
         ? null
         : acc.pixUnverifiedCents,
       acc.pixUnverifiedCount,
-      pixCov.status === 'unavailable' && acc.pixUnverifiedCount === 0
-        ? 'unavailable'
-        : acc.pixUnverifiedCount > 0
-          ? 'partial'
-          : 'complete',
+      acc.pixUnverifiedCount > 0 ? 'partial' : pixDepCov,
       acc.pixUnverifiedCount > 0
         ? 'Baixas Pix sem prova completa do provedor (horário, identificador ou valor): exibidas separadamente sem compor o total monetário do dia.'
-        : pixCov.reason
+        : pixReason
     ),
     debit: buildMetricValue(baseCoverage === 'unavailable' ? null : acc.debitCents, acc.debitCount, baseCoverage, baseReason),
     creditCard: buildMetricValue(baseCoverage === 'unavailable' ? null : acc.creditCardCents, acc.creditCardCount, baseCoverage, baseReason),
