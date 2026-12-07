@@ -684,9 +684,12 @@ declare
   v_row record;
   v_count integer := 0;
   v_step integer := 0;
+  v_last_tenant_id uuid := null;
+  v_last_store_id bigint := null;
+  v_last_user_id uuid := null;
 begin
   -- Single globally ordered pass over all rows needing expiration and/or body purge:
-  -- locks each (tenant, store, user, attempt_key) at most once in canonical order (user scope -> attempt key)
+  -- acquires each user-scope lock once per contiguous (tenant, store, user) group and each attempt lock at most once
   -- to guarantee lock ordering cannot invert across concurrent cleanups.
   for v_row in
     select tenant_id, store_id, user_id, attempt_key
@@ -704,7 +707,14 @@ begin
     )
     order by tenant_id, store_id, user_id, attempt_key
   loop
-    perform public.lock_express_user_scope(v_row.tenant_id, v_row.store_id, v_row.user_id);
+    if v_last_tenant_id is distinct from v_row.tenant_id
+      or v_last_store_id is distinct from v_row.store_id
+      or v_last_user_id is distinct from v_row.user_id then
+      perform public.lock_express_user_scope(v_row.tenant_id, v_row.store_id, v_row.user_id);
+      v_last_tenant_id := v_row.tenant_id;
+      v_last_store_id := v_row.store_id;
+      v_last_user_id := v_row.user_id;
+    end if;
     perform public.lock_express_sale_attempt(v_row.tenant_id, v_row.store_id, v_row.user_id, v_row.attempt_key);
 
     update public.express_sale_attempts

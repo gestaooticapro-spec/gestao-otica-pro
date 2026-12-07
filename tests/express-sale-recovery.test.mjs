@@ -660,7 +660,6 @@ test('Achado #7: discard_expired_express_attempt_bodies adquire locks em ordem g
       [
         `scope:${USER_2}:`,
         `attempt:${USER_2}:${K_EARLY}`,
-        `scope:${USER_2}:`,
         `attempt:${USER_2}:${K_BOTH}`,
       ]
     )
@@ -692,7 +691,6 @@ test('Achado #7: discard_expired_express_attempt_bodies adquire locks em ordem g
         `attempt:${USER_1}:${K_MID}`,
         `scope:${USER_2}:`,
         `attempt:${USER_2}:${K_EARLY}`,
-        `scope:${USER_2}:`,
         `attempt:${USER_2}:${K_BOTH}`,
       ]
     )

@@ -113,7 +113,7 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
     const [activeAttemptKey, setActiveAttemptKey] = useState<string | null>(null)
     const [resumedAttemptBody, setResumedAttemptBody] = useState<NormalizedExpressBodyV2 | null>(null)
     const activeHeadKeyRef = useRef<string | null>(null)
-    const closingAttemptKeyRef = useRef<string | null>(null)
+    const closingAttemptKeysRef = useRef<Set<string>>(new Set())
     const checkSeqRef = useRef(0)
 
     const pendingAttemptView =
@@ -136,7 +136,7 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
     useEffect(() => { searchInputRef.current?.focus() }, [])
 
     const checkPendingAttempt = useCallback(async (ref: StoredExpressAttemptRef) => {
-        if (closingAttemptKeyRef.current === ref.attemptKey) {
+        if (closingAttemptKeysRef.current.has(ref.attemptKey)) {
             return
         }
         const seq = ++checkSeqRef.current
@@ -148,7 +148,7 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
             if (
                 checkSeqRef.current !== seq ||
                 activeHeadKeyRef.current !== ref.attemptKey ||
-                closingAttemptKeyRef.current === ref.attemptKey
+                closingAttemptKeysRef.current.has(ref.attemptKey)
             ) {
                 return
             }
@@ -169,7 +169,11 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                 setActiveAttemptKey(null)
                 setResumedAttemptBody(null)
                 if (nextRef) {
-                    void checkPendingAttempt(nextRef)
+                    if (closingAttemptKeysRef.current.has(nextRef.attemptKey)) {
+                        setIsCheckingAttempt(true)
+                    } else {
+                        void checkPendingAttempt(nextRef)
+                    }
                 }
                 return
             }
@@ -182,14 +186,17 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
             if (
                 checkSeqRef.current !== seq ||
                 activeHeadKeyRef.current !== ref.attemptKey ||
-                closingAttemptKeyRef.current === ref.attemptKey
+                closingAttemptKeysRef.current.has(ref.attemptKey)
             ) {
                 return
             }
             setPendingAttemptState(null)
             setAttemptFeedback('Não foi possível confirmar o estado da tentativa anterior. Tente consultar novamente.')
         } finally {
-            if (checkSeqRef.current === seq) {
+            if (
+                checkSeqRef.current === seq &&
+                !closingAttemptKeysRef.current.has(activeHeadKeyRef.current || '')
+            ) {
                 setIsCheckingAttempt(false)
             }
         }
@@ -202,7 +209,11 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
         activeHeadKeyRef.current = head?.attemptKey ?? null
         setPendingAttemptRef(head)
         if (head) {
-            void checkPendingAttempt(head)
+            if (closingAttemptKeysRef.current.has(head.attemptKey)) {
+                setIsCheckingAttempt(true)
+            } else {
+                void checkPendingAttempt(head)
+            }
         } else {
             checkSeqRef.current += 1
             setPendingAttemptState(null)
@@ -236,9 +247,9 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
     }, [storeId, refreshStoredAttempts])
 
     const handleClosePendingAttempt = async (closeExistingReservation = false) => {
-        if (!pendingAttemptRef || closingAttemptKeyRef.current === pendingAttemptRef.attemptKey) return
+        if (!pendingAttemptRef || closingAttemptKeysRef.current.has(pendingAttemptRef.attemptKey)) return
         const targetKey = pendingAttemptRef.attemptKey
-        closingAttemptKeyRef.current = targetKey
+        closingAttemptKeysRef.current.add(targetKey)
         const seq = ++checkSeqRef.current
         setIsCheckingAttempt(true)
         setAttemptFeedback(null)
@@ -248,6 +259,7 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                 attemptKey: targetKey,
                 closeExistingReservation,
             })
+            closingAttemptKeysRef.current.delete(targetKey)
             if (res.success && res.canStartNew) {
                 removeStoredExpressAttemptRef(storeId, targetKey, undefined, currentUserId)
                 const remaining = readAllStoredExpressAttemptRefs(storeId, undefined, currentUserId)
@@ -260,10 +272,14 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                     setPendingAttemptState(null)
                     setActiveAttemptKey(null)
                     setResumedAttemptBody(null)
-                    closingAttemptKeyRef.current = null
                     if (nextRef) {
-                        setAttemptFeedback('Tentativa encerrada. Ainda há outra tentativa pendente em outra aba.')
-                        void checkPendingAttempt(nextRef)
+                        if (closingAttemptKeysRef.current.has(nextRef.attemptKey)) {
+                            setAttemptFeedback('Tentativa encerrada. O encerramento da outra tentativa pendente já está em andamento.')
+                            setIsCheckingAttempt(true)
+                        } else {
+                            setAttemptFeedback('Tentativa encerrada. Ainda há outra tentativa pendente em outra aba.')
+                            void checkPendingAttempt(nextRef)
+                        }
                     } else {
                         setAttemptFeedback('Tentativa encerrada sem venda gravada. Você já pode iniciar uma nova tentativa.')
                         setIsCheckingAttempt(false)
@@ -301,10 +317,11 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                 setAttemptFeedback('A resposta do encerramento se perdeu. Consulte novamente pela mesma chave antes de tentar outra venda.')
             }
         } finally {
-            if (closingAttemptKeyRef.current === targetKey) {
-                closingAttemptKeyRef.current = null
-            }
-            if (checkSeqRef.current === seq) {
+            closingAttemptKeysRef.current.delete(targetKey)
+            if (
+                checkSeqRef.current === seq &&
+                !closingAttemptKeysRef.current.has(activeHeadKeyRef.current || '')
+            ) {
                 setIsCheckingAttempt(false)
             }
         }
