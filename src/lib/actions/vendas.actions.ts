@@ -22,6 +22,8 @@ import { shouldStampGroupedReceipt } from '@/lib/receipt-reprint'
 import { isSicrediPilotStoreCnpj } from '@/lib/pix/sicredi-availability'
 import { documentDigits } from '@/lib/customer-document'
 import { getExpressPaymentError } from '@/lib/express-payment'
+import { validateIndicatedByInput, type IndicatedByInput } from '@/lib/tenant-features'
+import { getTenantFeatureSettingsForStore } from '@/lib/actions/tenant-features.actions'
 import { randomUUID, createHash } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { createDailyHealthGrant, dailyHealthCookieName, dailyHealthGrantMaxAge } from '@/lib/daily-health-access'
@@ -1181,7 +1183,8 @@ export async function getCustomerById(
 export async function createNewVenda(
   customerId: number,
   employeeId: number | null,
-  storeId: number
+  storeId: number,
+  indicatedBy?: IndicatedByInput | null
 ): Promise<CreateVendaResult> {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -1214,6 +1217,21 @@ export async function createNewVenda(
     return { success: false, message: billingGuard.message || 'Novas vendas estao bloqueadas para esta loja.' }
   }
 
+  let indicatedByStatus: 'informed' | 'none_explicit' | null = null
+  let indicatedByName: string | null = null
+  if (typeof getTenantFeatureSettingsForStore === 'function' && typeof validateIndicatedByInput === 'function') {
+    const featureRes = await getTenantFeatureSettingsForStore(storeId)
+    if (!featureRes.success) {
+      return { success: false, message: featureRes.message }
+    }
+    const validation = validateIndicatedByInput(featureRes.data.indicated_by_enabled, indicatedBy)
+    if (!validation.ok) {
+      return { success: false, message: validation.message }
+    }
+    indicatedByStatus = validation.status
+    indicatedByName = validation.name
+  }
+
   const vendaData = {
     tenant_id: profile.tenant_id,
     store_id: storeId,
@@ -1224,6 +1242,7 @@ export async function createNewVenda(
     valor_total: 0,
     valor_desconto: 0,
     valor_final: 0,
+    ...(indicatedByStatus !== null ? { indicado_por_status: indicatedByStatus, indicado_por: indicatedByName } : {}),
   }
 
   try {
@@ -2389,19 +2408,77 @@ export async function updateVendaStatus(
     }
 
     // O fechamento confere saldo e muda status na mesma transacao no banco.
-    // Falha/ausencia da RPC nao permite um UPDATE alternativo.
-    const { data, error } = newStatus === 'Fechada'
-      ? await (supabaseAdmin as any).rpc('close_sale_with_balance_check', {
-          p_sale_id: vendaId, p_store_id: storeId,
-          p_tenant_id: profile.tenant_id, p_user_id: user.id,
-        })
-      : await (supabaseAdmin.from('vendas') as any)
-      .update(updatePayload)
-      .eq('id', vendaId)
-      .eq('store_id', storeId)
-      .eq('tenant_id', profile.tenant_id)
-      .select()
-      .single()
+    // Reabertura e cancelamento tambem usam RPCs com contexto de origem comprovado quando disponiveis.
+    let data: any = null
+    let error: any = null
+    if (newStatus === 'Fechada') {
+      const rpcRes = await (supabaseAdmin as any).rpc('close_sale_with_balance_check', {
+        p_sale_id: vendaId, p_store_id: storeId,
+        p_tenant_id: profile.tenant_id, p_user_id: user.id,
+      })
+      data = rpcRes.data
+      error = rpcRes.error
+    } else if (newStatus === 'Em Aberto') {
+      const reopenRes = await (supabaseAdmin as any).rpc('reopen_sale_with_event', {
+        p_sale_id: vendaId, p_store_id: storeId,
+        p_tenant_id: profile.tenant_id, p_user_id: user.id,
+        p_origin: 'manual_reopen',
+        p_actor_employee_id: acting_employee_id ?? null,
+      })
+      if (reopenRes.error && /Could not find the function|does not exist/i.test(String(reopenRes.error.message || ''))) {
+        const fallback = await (supabaseAdmin.from('vendas') as any)
+          .update(updatePayload)
+          .eq('id', vendaId)
+          .eq('store_id', storeId)
+          .eq('tenant_id', profile.tenant_id)
+          .select()
+          .single()
+        data = fallback.data
+        error = fallback.error
+      } else {
+        error = reopenRes.error
+        if (!error) {
+          const reloaded = await (supabaseAdmin.from('vendas') as any)
+            .select()
+            .eq('id', vendaId)
+            .eq('store_id', storeId)
+            .eq('tenant_id', profile.tenant_id)
+            .single()
+          data = reloaded.data
+          error = reloaded.error
+        }
+      }
+    } else {
+      const cancelRes = await (supabaseAdmin as any).rpc('cancel_sale_with_event', {
+        p_sale_id: vendaId, p_store_id: storeId,
+        p_tenant_id: profile.tenant_id, p_user_id: user.id,
+        p_origin: 'manual_cancel',
+        p_actor_employee_id: acting_employee_id ?? null,
+      })
+      if (cancelRes.error && /Could not find the function|does not exist/i.test(String(cancelRes.error.message || ''))) {
+        const fallback = await (supabaseAdmin.from('vendas') as any)
+          .update(updatePayload)
+          .eq('id', vendaId)
+          .eq('store_id', storeId)
+          .eq('tenant_id', profile.tenant_id)
+          .select()
+          .single()
+        data = fallback.data
+        error = fallback.error
+      } else {
+        error = cancelRes.error
+        if (!error) {
+          const reloaded = await (supabaseAdmin.from('vendas') as any)
+            .select()
+            .eq('id', vendaId)
+            .eq('store_id', storeId)
+            .eq('tenant_id', profile.tenant_id)
+            .single()
+          data = reloaded.data
+          error = reloaded.error
+        }
+      }
+    }
 
     if (error) throw error
 
@@ -3885,8 +3962,15 @@ export async function deleteFinanciamentoLoja(vendaId: number, storeId: number) 
 
     // Recalcular dívida
     const { data: vendaReal } = await (supabaseAdmin.from('vendas') as any)
-      .select('valor_final, valor_total, is_historical_import')
-      .eq('id', vendaId).single();
+      .select('valor_final, valor_total, is_historical_import, status, store_id, tenant_id')
+      .eq('id', vendaId)
+      .eq('store_id', storeId)
+      .eq('tenant_id', profile.tenant_id)
+      .single();
+
+    if (!vendaReal) {
+      return { success: false, message: 'Venda não encontrada nesta loja.' };
+    }
 
     if (vendaReal?.is_historical_import === true) {
       return { success: false, message: 'O carnÃª de uma venda histÃ³rica importada nÃ£o pode ser excluÃ­do.' };
@@ -3900,6 +3984,16 @@ export async function deleteFinanciamentoLoja(vendaId: number, storeId: number) 
     const totalPagoDinheiro = pagamentos?.reduce((acc: number, p: any) => acc + Number(p.valor_pago), 0) || 0;
     const valorVenda = Number(vendaReal?.valor_final || vendaReal?.valor_total || 0);
     const dividaRestaurada = valorVenda - totalPagoDinheiro;
+
+    if (vendaReal.status === 'Fechada') {
+      await (supabaseAdmin as any).rpc('reopen_sale_with_event', {
+        p_sale_id: vendaId,
+        p_store_id: storeId,
+        p_tenant_id: profile.tenant_id,
+        p_user_id: user.id,
+        p_origin: 'financing_deleted_reopen',
+      });
+    }
 
     // Soltar Venda
     const { error: erroUpdate } = await (supabaseAdmin.from('vendas') as any)
@@ -3946,6 +4040,8 @@ export async function criarVendaExpressPixPendente(input: {
   amount: number
   items: Array<{ originalId: number; type: 'produtos_gerais' | 'armacoes'; description: string; price: number; quantity: number }>
   authorizationToken: string
+  attemptKey?: string
+  indicatedBy?: IndicatedByInput | null
 }) {
   const supabaseAdmin = createAdminClient()
   const { data: { user } } = await createClient().auth.getUser()
@@ -3976,6 +4072,36 @@ export async function criarVendaExpressPixPendente(input: {
     return { success: false, message: 'A integracao Pix Sicredi nao esta habilitada para esta loja.' }
   }
 
+  let indicatedByStatus: 'informed' | 'none_explicit' | null = null
+  let indicatedByName: string | null = null
+  if (typeof getTenantFeatureSettingsForStore === 'function' && typeof validateIndicatedByInput === 'function') {
+    const featureRes = await getTenantFeatureSettingsForStore(storeId)
+    if (!featureRes.success) return { success: false, message: featureRes.message }
+    const indValidation = validateIndicatedByInput(featureRes.data.indicated_by_enabled, input.indicatedBy)
+    if (!indValidation.ok) return { success: false, message: indValidation.message }
+    indicatedByStatus = indValidation.status
+    indicatedByName = indValidation.name
+  }
+
+  if (typeof input.attemptKey === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.attemptKey)) {
+    const { data: atomicPix, error: atomicPixError } = await (supabaseAdmin as any).rpc('create_express_pix_sale_atomic', {
+      p_store_id: storeId,
+      p_tenant_id: profile.tenant_id,
+      p_user_id: user.id,
+      p_employee_id: authorization.employeeId,
+      p_items: input.items,
+      p_amount: amount,
+      p_attempt_key: input.attemptKey,
+      p_indicated_by_status: indicatedByStatus,
+      p_indicated_by: indicatedByName,
+    })
+    if (atomicPixError || !atomicPix?.sale_id) {
+      return { success: false, message: atomicPixError?.message || 'Nao foi possivel registrar a venda expressa Pix.' }
+    }
+    revalidatePath(`/dashboard/loja/${storeId}/vendas`)
+    return { success: true, vendaId: Number(atomicPix.sale_id), replayed: Boolean(atomicPix.replayed) }
+  }
+
   const tokenHash = createHash('sha256').update(input.authorizationToken, 'utf8').digest('hex')
   const { data: previousRequest } = await (supabaseAdmin.from('pix_express_creation_requests') as any)
     .select('venda_id')
@@ -3991,7 +4117,18 @@ export async function criarVendaExpressPixPendente(input: {
     customerId = Number(customer.id)
   }
 
-  const { data: venda, error: vendaError } = await (supabaseAdmin.from('vendas') as any).insert({ store_id: storeId, tenant_id: profile.tenant_id, customer_id: customerId, employee_id: authorization.employeeId, created_by_user_id: user.id, status: 'Em Aberto', valor_total: total, valor_final: total, valor_restante: total }).select('id').single()
+  const { data: venda, error: vendaError } = await (supabaseAdmin.from('vendas') as any).insert({
+    store_id: storeId,
+    tenant_id: profile.tenant_id,
+    customer_id: customerId,
+    employee_id: authorization.employeeId,
+    created_by_user_id: user.id,
+    status: 'Em Aberto',
+    valor_total: total,
+    valor_final: total,
+    valor_restante: total,
+    ...(indicatedByStatus !== null ? { indicado_por_status: indicatedByStatus, indicado_por: indicatedByName } : {}),
+  }).select('id').single()
   if (vendaError || !venda) return { success: false, message: 'Nao foi possivel criar a venda expressa.' }
 
   const items = input.items.map((item) => ({ tenant_id: profile.tenant_id, store_id: storeId, venda_id: venda.id, item_tipo: item.type === 'armacoes' ? 'Armacao' : 'Outro', descricao: item.description, quantidade: item.quantity, valor_unitario: item.price, valor_total_item: item.price * item.quantity, product_id: item.originalId, variant_id: null }))
@@ -4059,15 +4196,27 @@ export async function descartarVendaExpressPixCancelado(input: {
     return { success: false, message: 'Esta venda ja possui pagamento e nao pode voltar ao carrinho.' }
   }
 
-  const { data: releasedSale, error: saleError } = await (supabaseAdmin.from('vendas') as any)
-    .update({ status: 'Cancelada', data_fechamento: new Date().toISOString(), valor_restante: 0 })
-    .eq('id', vendaId)
-    .eq('store_id', storeId)
-    .eq('tenant_id', profile.tenant_id)
-    .eq('status', 'Em Aberto')
-    .select('id')
-    .maybeSingle()
-  if (saleError || !releasedSale) return { success: false, message: 'O Pix foi cancelado, mas nao foi possivel liberar o carrinho.' }
+  const atomicDiscard = await (supabaseAdmin as any).rpc('discard_express_pix_sale_atomic', {
+    p_store_id: storeId,
+    p_tenant_id: profile.tenant_id,
+    p_user_id: user.id,
+    p_venda_id: vendaId,
+    p_charge_id: chargeId,
+  })
+  if (atomicDiscard.error) {
+    if (!/Could not find the function|does not exist/i.test(String(atomicDiscard.error.message || ''))) {
+      return { success: false, message: atomicDiscard.error.message || 'Nao foi possivel descartar a venda provisoria.' }
+    }
+    const { data: releasedSale, error: saleError } = await (supabaseAdmin.from('vendas') as any)
+      .update({ status: 'Cancelada', data_fechamento: new Date().toISOString(), valor_restante: 0 })
+      .eq('id', vendaId)
+      .eq('store_id', storeId)
+      .eq('tenant_id', profile.tenant_id)
+      .eq('status', 'Em Aberto')
+      .select('id')
+      .maybeSingle()
+    if (saleError || !releasedSale) return { success: false, message: 'O Pix foi cancelado, mas nao foi possivel liberar o carrinho.' }
+  }
 
   revalidatePath(`/dashboard/loja/${storeId}/pdv-express`)
   return { success: true, message: 'Pix cancelado. O carrinho foi liberado.' }
@@ -4121,14 +4270,66 @@ export async function finalizarVendaExpress(formData: FormData) {
   })
   if (!authorization) return { success: false, message: 'Autorização inválida ou expirada. Informe o PIN.' }
   const cpfNota = formData.get('cpf_nota')
-  const { data: result, error } = await (supabaseAdmin as any).rpc('create_paid_express_sale', {
-    p_store_id: storeId, p_tenant_id: tenantId, p_user_id: user.id, p_employee_id: authorization.employeeId,
-    p_request_id: requestId,
-    p_items: rawItens, p_amount: rawPagamento.valor, p_method: rawPagamento.forma,
-    p_installments: rawPagamento.parcelas, p_paid_on: rawPagamento.data,
-    p_note: cpfNota ? 'CPF Nota: ' + cpfNota : null,
-  })
+  const attemptReserved = formData.get('attempt_reserved') === '1'
+  const rawIndStatus = formData.get('indicated_by_status')
+  const rawIndName = formData.get('indicated_by_name')
+  const hasIndicatedFields = rawIndStatus === 'informed' || rawIndStatus === 'none_explicit'
+
+  let indicatedByStatus: 'informed' | 'none_explicit' | null = null
+  let indicatedByName: string | null = null
+  if (hasIndicatedFields || attemptReserved) {
+    const parsedIndicated: IndicatedByInput | null =
+      rawIndStatus === 'none_explicit'
+        ? { status: 'none_explicit', name: null }
+        : rawIndStatus === 'informed'
+          ? { status: 'informed', name: typeof rawIndName === 'string' ? rawIndName : '' }
+          : null
+
+    if (typeof getTenantFeatureSettingsForStore === 'function' && typeof validateIndicatedByInput === 'function') {
+      const featureRes = await getTenantFeatureSettingsForStore(storeId)
+      if (!featureRes.success) {
+        return { success: false, message: featureRes.message }
+      }
+      const indValidation = validateIndicatedByInput(featureRes.data.indicated_by_enabled, parsedIndicated)
+      if (!indValidation.ok) {
+        return { success: false, message: indValidation.message }
+      }
+      indicatedByStatus = indValidation.status
+      indicatedByName = indValidation.name
+    } else if (parsedIndicated) {
+      indicatedByStatus = parsedIndicated.status
+      indicatedByName = parsedIndicated.name ?? null
+    }
+  }
+
+  const rpcName = attemptReserved || hasIndicatedFields ? 'create_paid_express_sale_v2' : 'create_paid_express_sale'
+  const rpcPayload = rpcName === 'create_paid_express_sale_v2'
+    ? {
+        p_store_id: storeId, p_tenant_id: tenantId, p_user_id: user.id, p_employee_id: authorization.employeeId,
+        p_request_id: requestId,
+        p_items: rawItens, p_amount: rawPagamento.valor, p_method: rawPagamento.forma,
+        p_installments: rawPagamento.parcelas, p_paid_on: rawPagamento.data,
+        p_note: cpfNota ? 'CPF Nota: ' + cpfNota : null,
+        p_indicated_by_status: indicatedByStatus,
+        p_indicated_by: indicatedByName,
+      }
+    : {
+        p_store_id: storeId, p_tenant_id: tenantId, p_user_id: user.id, p_employee_id: authorization.employeeId,
+        p_request_id: requestId,
+        p_items: rawItens, p_amount: rawPagamento.valor, p_method: rawPagamento.forma,
+        p_installments: rawPagamento.parcelas, p_paid_on: rawPagamento.data,
+        p_note: cpfNota ? 'CPF Nota: ' + cpfNota : null,
+      }
+
+  const { data: result, error } = await (supabaseAdmin as any).rpc(rpcName, rpcPayload)
   if (error || !result?.sale_id || !result?.payment_id) {
+    const errMsg = String(error?.message || '')
+    if (/INDICATED_BY_REQUIRED|Informe quem indicou/i.test(errMsg)) {
+      return { success: false, indicatedByRequired: true, message: 'Informe quem indicou ou marque “Não houve indicação” para salvar a venda.' }
+    }
+    if (/ATTEMPT_TERMINAL|ATTEMPT_EXPIRED|ATTEMPT_BODY_CONFLICT/i.test(errMsg)) {
+      return { success: false, message: errMsg }
+    }
     return { success: false, message: 'Não foi possível confirmar o pagamento. Confira a venda na Busca antes de tentar novamente.' }
   }
 
@@ -4153,12 +4354,21 @@ export async function finalizarVendaExpress(formData: FormData) {
 export async function criarVendaParcialCarnê(formData: FormData) {
   const supabaseAdmin = createAdminClient()
   const { data: { user } } = await createClient().auth.getUser()
-  const profile = await getProfileByAdmin(user!.id)
+  if (!user) return { success: false, message: 'Usuário não autenticado.' }
+  const profile = await getProfileByAdmin(user.id) as any
+  if (!profile?.tenant_id) return { success: false, message: 'Perfil sem empresa vinculada.' }
 
-  // CORREÃ‡ÃƒO 1: Conversão explícita para Number
-  const storeId = parseInt(formData.get('store_id') as string)
-  const customerId = parseInt(formData.get('customer_id') as string)
-  const employeeId = parseInt(formData.get('employee_id') as string)
+  // CORREÇÃO 1: Conversão explícita para Number
+  const storeId = parseInt(formData.get('store_id') as string, 10)
+  const customerId = parseInt(formData.get('customer_id') as string, 10)
+  const employeeId = parseInt(formData.get('employee_id') as string, 10)
+  if (!Number.isSafeInteger(storeId) || storeId <= 0 || !Number.isSafeInteger(customerId) || customerId <= 0 || !Number.isSafeInteger(employeeId) || employeeId <= 0) {
+    return { success: false, message: 'Dados inválidos para iniciar carnê.' }
+  }
+  if (profile.role !== 'admin' && Number(profile.store_id) !== storeId) {
+    return { success: false, message: 'Sem acesso à loja informada.' }
+  }
+
   const billingGuard = await getNewSaleBillingGuard(storeId)
   if (billingGuard.blocked) {
     return { success: false, message: billingGuard.message || 'Novas vendas estao bloqueadas para esta loja.' }
@@ -4167,48 +4377,106 @@ export async function criarVendaParcialCarnê(formData: FormData) {
     return { success: false, message: 'Modulo de parcelamento desativado para esta loja.' }
   }
 
-  const rawItens = JSON.parse(formData.get('itens') as string)
-  const totalVenda = rawItens.reduce((acc: number, item: any) => acc + (item.price * item.quantity), 0)
+  let rawItens: any
+  try {
+    rawItens = JSON.parse(formData.get('itens') as string)
+  } catch {
+    return { success: false, message: 'Cesta inválida.' }
+  }
+  if (!Array.isArray(rawItens) || rawItens.length === 0) {
+    return { success: false, message: 'Cesta vazia.' }
+  }
 
-  // CORREÃ‡ÃƒO 2: Cast no insert da venda
-  const { data: novaVenda, error } = await (supabaseAdmin.from('vendas') as any).insert({
-    store_id: storeId,
-    tenant_id: (profile as any).tenant_id,
-    customer_id: customerId,
-    employee_id: employeeId,
-    created_by_user_id: user!.id,
-    status: 'Em Aberto',
-    valor_total: totalVenda,
-    valor_final: totalVenda,
-    valor_restante: totalVenda
-  }).select().single()
+  const rawIndStatus = formData.get('indicated_by_status')
+  const rawIndName = formData.get('indicated_by_name')
+  const parsedIndicated: IndicatedByInput | null =
+    rawIndStatus === 'none_explicit'
+      ? { status: 'none_explicit', name: null }
+      : rawIndStatus === 'informed'
+        ? { status: 'informed', name: typeof rawIndName === 'string' ? rawIndName : '' }
+        : null
 
-  if (error) return { success: false, message: error.message }
+  let indicatedByStatus: 'informed' | 'none_explicit' | null = null
+  let indicatedByName: string | null = null
+  if (typeof getTenantFeatureSettingsForStore === 'function' && typeof validateIndicatedByInput === 'function') {
+    const featureRes = await getTenantFeatureSettingsForStore(storeId)
+    if (!featureRes.success) return { success: false, message: featureRes.message }
+    const indValidation = validateIndicatedByInput(featureRes.data.indicated_by_enabled, parsedIndicated)
+    if (!indValidation.ok) return { success: false, message: indValidation.message }
+    indicatedByStatus = indValidation.status
+    indicatedByName = indValidation.name
+  }
 
-  const itensToInsert = rawItens.map((item: any) => ({
-    tenant_id: (profile as any).tenant_id,
-    store_id: storeId,
-    venda_id: novaVenda.id,
-    item_tipo: item.type === 'armacoes' ? 'Armacao' : 'Outro',
-    descricao: item.description,
-    quantidade: item.quantity,
-    valor_unitario: item.price,
-    valor_total_item: item.price * item.quantity,
-    product_id: item.originalId,
-    variant_id: null
-  }))
+  const attemptKey = formData.get('attempt_key')
+  let novaVendaId: number | null = null
+  let isReplayed = false
 
-  // CORREÃ‡ÃƒO 3: Cast no insert dos itens
-  await (supabaseAdmin.from('venda_itens') as any).insert(itensToInsert)
+  if (typeof attemptKey === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(attemptKey)) {
+    const { data: atomicCarne, error: atomicCarneError } = await (supabaseAdmin as any).rpc('create_express_carne_sale_atomic', {
+      p_store_id: storeId,
+      p_tenant_id: profile.tenant_id,
+      p_user_id: user.id,
+      p_employee_id: employeeId,
+      p_customer_id: customerId,
+      p_items: rawItens,
+      p_attempt_key: attemptKey,
+      p_indicated_by_status: indicatedByStatus,
+      p_indicated_by: indicatedByName,
+    })
+    if (atomicCarneError || !atomicCarne?.sale_id) {
+      return { success: false, message: atomicCarneError?.message || 'Não foi possível criar a venda do carnê.' }
+    }
+    novaVendaId = Number(atomicCarne.sale_id)
+    isReplayed = Boolean(atomicCarne.replayed)
+  } else {
+    const { data: storeRow } = await (supabaseAdmin.from('stores') as any).select('id').eq('id', storeId).eq('tenant_id', profile.tenant_id).maybeSingle()
+    if (!storeRow) return { success: false, message: 'Loja não encontrada nesta empresa.' }
+    const { data: custRow } = await (supabaseAdmin.from('customers') as any).select('id').eq('id', customerId).eq('store_id', storeId).eq('tenant_id', profile.tenant_id).maybeSingle()
+    if (!custRow) return { success: false, message: 'Cliente não encontrado nesta loja.' }
+    const { data: empRow } = await (supabaseAdmin.from('employees') as any).select('id').eq('id', employeeId).eq('store_id', storeId).eq('tenant_id', profile.tenant_id).eq('is_active', true).maybeSingle()
+    if (!empRow) return { success: false, message: 'Vendedor inválido ou inativo nesta loja.' }
 
-  // Registra saídas de estoque (itens saem da loja mesmo com pagamento pendente)
-  await registrarSaidaVenda(novaVenda.id, storeId, user!.id, (profile as any).tenant_id)
+    const totalVenda = rawItens.reduce((acc: number, item: any) => acc + (item.price * item.quantity), 0)
+    const { data: novaVenda, error } = await (supabaseAdmin.from('vendas') as any).insert({
+      store_id: storeId,
+      tenant_id: profile.tenant_id,
+      customer_id: customerId,
+      employee_id: employeeId,
+      created_by_user_id: user.id,
+      status: 'Em Aberto',
+      valor_total: totalVenda,
+      valor_final: totalVenda,
+      valor_restante: totalVenda,
+      ...(indicatedByStatus !== null ? { indicado_por_status: indicatedByStatus, indicado_por: indicatedByName } : {}),
+    }).select().single()
 
-  await calcularERegistrarComissao(novaVenda.id)
+    if (error || !novaVenda) return { success: false, message: error?.message || 'Erro ao criar venda.' }
+    novaVendaId = Number(novaVenda.id)
+
+    const itensToInsert = rawItens.map((item: any) => ({
+      tenant_id: profile.tenant_id,
+      store_id: storeId,
+      venda_id: novaVenda.id,
+      item_tipo: item.type === 'armacoes' ? 'Armacao' : 'Outro',
+      descricao: item.description,
+      quantidade: item.quantity,
+      valor_unitario: item.price,
+      valor_total_item: item.price * item.quantity,
+      product_id: item.originalId,
+      variant_id: null
+    }))
+    await (supabaseAdmin.from('venda_itens') as any).insert(itensToInsert)
+  }
+
+  if (!isReplayed && novaVendaId) {
+    // Registra saídas de estoque (itens saem da loja mesmo com pagamento pendente)
+    await registrarSaidaVenda(novaVendaId, storeId, user.id, profile.tenant_id)
+    await calcularERegistrarComissao(novaVendaId)
+  }
 
   revalidatePath(`/dashboard/loja/${storeId}/financeiro/comissoes`)
 
-  return { success: true, vendaId: novaVenda.id }
+  return { success: true, vendaId: novaVendaId, replayed: isReplayed }
 }
 
 // ================================================================
@@ -4243,6 +4511,10 @@ export async function autenticarFuncionarioPorPin(
       || requestedPurpose === 'daily_health_access'
       || requestedPurpose === 'sale_return'
       || requestedPurpose === 'immediate_assistance'
+      || requestedPurpose === 'daily_closing_access'
+      || requestedPurpose === 'daily_closing_save'
+      || requestedPurpose === 'daily_closing_recipient'
+      || requestedPurpose === 'daily_closing_send'
       ? requestedPurpose
       : null
 
@@ -4293,7 +4565,15 @@ export async function autenticarFuncionarioPorPin(
             ? (/^\d+:\d+\.\d{2}:\d+\.\d{2}:(?:quitacao_total|baixa_parcial|somar_proxima)$/.test(authorizationContext) || /^express:\d+\.\d{2}$/.test(authorizationContext) || /^sale:\d+:\d+\.\d{2}$/.test(authorizationContext))
             : authorizationPurpose === 'pix_charge_cancel' || authorizationPurpose === 'pix_charge_recover'
               ? /^\d+$/.test(authorizationContext)
-              : true
+              : authorizationPurpose === 'daily_closing_access'
+                ? /^daily_closing:access:\d+$/.test(authorizationContext)
+                : authorizationPurpose === 'daily_closing_save'
+                  ? /^daily_closing:save:\d+:\d{4}-\d{2}-\d{2}:[0-9a-f-]{36}$/i.test(authorizationContext)
+                  : authorizationPurpose === 'daily_closing_recipient'
+                    ? /^daily_closing:recipient:\d+:\d+:[^@\s]+@[^@\s]+\.[^@\s]+$/i.test(authorizationContext)
+                    : authorizationPurpose === 'daily_closing_send'
+                      ? /^daily_closing:send:\d+:\d{4}-\d{2}-\d{2}:\d+:\d+:[0-9a-f-]{36}$/i.test(authorizationContext)
+                      : true
 
     if (!hasValidAuthorizationContext) {
       return { success: false, message: 'Contexto de autorizacao invalido.' }

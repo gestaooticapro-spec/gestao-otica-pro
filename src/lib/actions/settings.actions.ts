@@ -74,6 +74,9 @@ export async function updateStoreSettings(prevState: any, formData: FormData) {
     if (role !== 'admin' && role !== 'manager') {
         return { success: false, message: 'Permissão negada. Apenas gerentes alteram configurações.' }
     }
+    if (!profile?.tenant_id) {
+        return { success: false, message: 'Perfil sem empresa vinculada.' }
+    }
 
     // Prepara dados
     const rawData = {
@@ -92,9 +95,22 @@ export async function updateStoreSettings(prevState: any, formData: FormData) {
     }
 
     const { store_id, ...newSettings } = validated.data
+    if (role !== 'admin' && Number(profile.store_id) !== store_id) {
+        return { success: false, message: 'Acesso negado para esta loja.' }
+    }
+
     const supabaseAdmin = createAdminClient()
 
     try {
+        const { data: storeRow } = await (supabaseAdmin.from('stores') as any)
+            .select('id, tenant_id')
+            .eq('id', store_id)
+            .maybeSingle()
+
+        if (!storeRow || storeRow.tenant_id !== profile.tenant_id) {
+            return { success: false, message: 'Loja não encontrada nesta empresa.' }
+        }
+
         const current = await getStoreSettings(store_id)
         
         const updatedSettings = {

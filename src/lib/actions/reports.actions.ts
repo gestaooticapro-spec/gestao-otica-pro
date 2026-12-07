@@ -2,6 +2,7 @@
 
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getInstallmentOutstanding } from '@/lib/installment-balance'
+import { formatIndicatedByForDisplay } from '@/lib/tenant-features'
 import { format, parseISO, startOfDay, endOfDay, addDays, getDaysInMonth, startOfMonth, endOfMonth, isSameDay } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import { isStoreModuleEnabledForStore } from '@/lib/store-modules.server'
@@ -210,6 +211,7 @@ export interface VendaRelatorioItem {
   data_fechamento: string | null
   cliente: string
   vendedor: string
+  indicado_por: string
   medico: string
   itens_resumo: string
   status: string
@@ -244,6 +246,8 @@ export async function getRelatorioVendas(
       valor_restante,
       is_historical_import,
       nf_emitida,
+      indicado_por_status,
+      indicado_por,
       customers(full_name),
       employees(full_name)
     `)
@@ -322,6 +326,7 @@ export async function getRelatorioVendas(
       data_fechamento: v.data_fechamento || null,
       cliente: v.customers?.full_name || 'Consumidor Final',
       vendedor: v.employees?.full_name || '-',
+      indicado_por: formatIndicatedByForDisplay(v.indicado_por_status, v.indicado_por, 'report'),
       medico: medicoPorVenda.get(v.id) || '-',
       itens_resumo: (itensPorVenda.get(v.id) || []).join(' | ') || '-',
       status: v.status,

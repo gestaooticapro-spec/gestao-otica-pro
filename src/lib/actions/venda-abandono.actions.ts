@@ -392,14 +392,25 @@ export async function declararVendaAbandonada(
             }
         }
 
-        const { error: vendaCancelError } = await supabaseAdmin
-            .from('vendas')
-            .update(asDbWrite({ status: 'Cancelada' }))
-            .eq('id', vendaId)
-            .eq('store_id', storeId)
+        const cancelRpc = await (supabaseAdmin as any).rpc('cancel_sale_with_event', {
+            p_sale_id: vendaId,
+            p_store_id: storeId,
+            p_tenant_id: adminProfile.tenant_id,
+            p_user_id: user.id,
+            p_origin: 'abandonment',
+        })
+        if (cancelRpc.error && /Could not find the function|does not exist/i.test(String(cancelRpc.error.message || ''))) {
+            const { error: vendaCancelError } = await supabaseAdmin
+                .from('vendas')
+                .update(asDbWrite({ status: 'Cancelada' }))
+                .eq('id', vendaId)
+                .eq('store_id', storeId)
 
-        if (vendaCancelError) {
-            throw new Error('Nao foi possivel cancelar a venda.')
+            if (vendaCancelError) {
+                throw new Error('Nao foi possivel cancelar a venda.')
+            }
+        } else if (cancelRpc.error) {
+            throw new Error(cancelRpc.error.message || 'Nao foi possivel cancelar a venda.')
         }
 
         if (venda.financiamento_id) {

@@ -1,0 +1,270 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  getComparativePeriodRanges,
+  getSaoPauloDayBoundsUtc,
+  toSaoPauloIsoDate,
+} from '../src/lib/daily-closing/dates.ts'
+import {
+  calculateDailyClosing,
+  type CalculatorInput,
+  type CoverageMarkerRecord,
+  type PeriodSourceData,
+} from '../src/lib/daily-closing/calculator.ts'
+import { renderDailyClosingEmailHtml } from '../src/lib/daily-closing/html-renderer.ts'
+import { normalizeSingleRecipientEmail } from '../src/lib/daily-closing/email-validation.ts'
+import type { DailyClosingRevisionDto, ManualClosingFields } from '../src/lib/daily-closing/types.ts'
+
+function emptyPeriod(startDate: string, endDate: string): PeriodSourceData {
+  return {
+    startDate,
+    endDate,
+    events: [],
+    payments: [],
+    installmentOps: [],
+    pixPendingCharges: [],
+    reversals: [],
+    saleIndications: [],
+    queryErrors: {},
+  }
+}
+
+const fullMarkers: CoverageMarkerRecord[] = [
+  { metric_key: 'sales_events', source_key: 'sale_lifecycle_events', coverage_started_at: '2025-01-01T00:00:00Z', is_active: true, suspended_from: null, suspended_until: null, reason: null },
+  { metric_key: 'receipts_direct', source_key: 'pagamentos', coverage_started_at: '2025-01-01T00:00:00Z', is_active: true, suspended_from: null, suspended_until: null, reason: null },
+  { metric_key: 'receipts_installments', source_key: 'installment_receipt_operations', coverage_started_at: '2025-01-01T00:00:00Z', is_active: true, suspended_from: null, suspended_until: null, reason: null },
+  { metric_key: 'pix_settlement', source_key: 'pix_charges', coverage_started_at: '2025-01-01T00:00:00Z', is_active: true, suspended_from: null, suspended_until: null, reason: null },
+  { metric_key: 'reversals', source_key: 'reversals_and_returns', coverage_started_at: '2025-01-01T00:00:00Z', is_active: true, suspended_from: null, suspended_until: null, reason: null },
+]
+
+const baseManual: ManualClosingFields = {
+  withdrawalsCents: null,
+  withdrawalsNotes: '',
+  smallExpensesCents: null,
+  smallExpensesNotes: '',
+  cashDepositCents: null,
+  checkDepositCents: null,
+  depositResponsible: '',
+  cashRemainingCents: null,
+  lunchResponsible: '',
+  warrantyRequests: '',
+  relevantNotes: '',
+  lostSales: [],
+}
+
+test('Sao Paulo timezone boundaries and comparative full/short/leap month rules', () => {
+  // 2026-12-07T02:30:00Z is 2026-12-06 23:30 in America/Sao_Paulo (-03:00)!
+  assert.equal(toSaoPauloIsoDate('2026-12-07T02:30:00Z'), '2026-12-06')
+  assert.equal(toSaoPauloIsoDate('2026-12-07T03:00:00Z'), '2026-12-07')
+
+  const bounds = getSaoPauloDayBoundsUtc('2026-12-07')
+  assert.equal(bounds.startUtc, '2026-12-07T03:00:00.000Z')
+  assert.equal(bounds.endUtc, '2026-12-08T03:00:00.000Z')
+
+  // Full month April (30 days) compares against FULL previous month March (31 days)
+  const aprilEnd = getComparativePeriodRanges('2026-04-30')
+  assert.equal(aprilEnd.isFullMonthComparison, true)
+  assert.equal(aprilEnd.previousMonth.startDate, '2026-03-01')
+  assert.equal(aprilEnd.previousMonth.endDate, '2026-03-31')
+
+  // Full month Feb 2025 (28 days) compares against FULL leap-year Feb 2024 (29 days)
+  const feb2025 = getComparativePeriodRanges('2025-02-28')
+  assert.equal(feb2025.previousYearMonth.startDate, '2024-02-01')
+  assert.equal(feb2025.previousYearMonth.endDate, '2024-02-29')
+
+  // Partial month 30/03 clamps previous month to 28/02 without overflowing into March!
+  const march30 = getComparativePeriodRanges('2026-03-30')
+  assert.equal(march30.isFullMonthComparison, false)
+  assert.equal(march30.previousMonth.startDate, '2026-02-01')
+  assert.equal(march30.previousMonth.endDate, '2026-02-28')
+})
+
+test('UX financial scenarios: carne entry + installment interest, Crédito em Loja separation, Pix pending/unverified, net-zero vs no-ops, and cashbox divergence', () => {
+  const closingDate = '2026-12-07'
+  const day = emptyPeriod(closingDate, closingDate)
+
+  // Sale #10: R$ 1.000 with R$ 200 entry + R$ 800 carnê; later reopened (-1000) and reclosed (+1200) -> net 1200
+  // Sale #11: R$ 200 paid R$ 150 Pix verified + R$ 50 Crédito em Loja
+  // Sale #12: R$ 180 provisional Pix discarded (must NOT appear in cancelledSales!)
+  day.events = [
+    { id: 1, venda_id: 10, event_type: 'opened', business_date: closingDate, occurred_at: '2026-12-07T12:00:00Z', origin_context: 'sale', signed_amount_cents: 100000, net_amount_cents: 100000, cash_component_cents: null, financing_component_cents: null, composition_proven: false, reverses_event_id: null },
+    { id: 2, venda_id: 10, event_type: 'closed', business_date: closingDate, occurred_at: '2026-12-07T12:10:00Z', origin_context: 'sale_close', signed_amount_cents: 100000, net_amount_cents: 100000, cash_component_cents: 20000, financing_component_cents: 80000, composition_proven: true, reverses_event_id: null },
+    { id: 3, venda_id: 10, event_type: 'reopened', business_date: closingDate, occurred_at: '2026-12-07T12:20:00Z', origin_context: 'manual_reopen', signed_amount_cents: -100000, net_amount_cents: 100000, cash_component_cents: 20000, financing_component_cents: 80000, composition_proven: true, reverses_event_id: 2 },
+    { id: 4, venda_id: 10, event_type: 'reclosed', business_date: closingDate, occurred_at: '2026-12-07T12:30:00Z', origin_context: 'sale_close', signed_amount_cents: 120000, net_amount_cents: 120000, cash_component_cents: 20000, financing_component_cents: 100000, composition_proven: true, reverses_event_id: null },
+    { id: 5, venda_id: 11, event_type: 'closed', business_date: closingDate, occurred_at: '2026-12-07T14:00:00Z', origin_context: 'express_direct', signed_amount_cents: 20000, net_amount_cents: 20000, cash_component_cents: 20000, financing_component_cents: 0, composition_proven: true, reverses_event_id: null },
+    { id: 6, venda_id: 12, event_type: 'provisional_pix_discarded', business_date: closingDate, occurred_at: '2026-12-07T15:00:00Z', origin_context: 'pix_provisional_discard', signed_amount_cents: 0, net_amount_cents: 18000, cash_component_cents: null, financing_component_cents: null, composition_proven: false, reverses_event_id: null },
+  ]
+
+  day.payments = [
+    { id: 101, venda_id: 10, parcela_id: null, receipt_operation_id: null, valor_pago: 200, forma_pagamento: 'Dinheiro', data_pagamento: closingDate, created_at: '2026-12-07T12:10:00Z' },
+    { id: 102, venda_id: 11, parcela_id: null, receipt_operation_id: null, valor_pago: 150, forma_pagamento: 'Pix Sicredi', data_pagamento: closingDate, created_at: '2026-12-07T14:00:00Z', is_pix_integrated: true, pix_settlement_origin: 'provider_verified', pix_provider_settled_at: '2026-12-07T13:59:00Z' },
+    { id: 103, venda_id: 11, parcela_id: null, receipt_operation_id: null, valor_pago: 50, forma_pagamento: 'Crédito em Loja', data_pagamento: closingDate, created_at: '2026-12-07T14:00:00Z' },
+    // Pix settled without verified provider instant -> excluded from daily total!
+    { id: 104, venda_id: 13, parcela_id: null, receipt_operation_id: null, valor_pago: 90, forma_pagamento: 'Pix Sicredi', data_pagamento: closingDate, created_at: '2026-12-07T16:00:00Z', is_pix_integrated: true, pix_settlement_origin: 'baixa_fallback', pix_provider_settled_at: null },
+    // Child rows for installment receipt op #500 (mixed: R$ 110 Dinheiro + R$ 100 Cartao de Debito = R$ 210)
+    { id: 105, venda_id: 9, parcela_id: 91, receipt_operation_id: 500, valor_pago: 110, forma_pagamento: 'Dinheiro', data_pagamento: closingDate, created_at: '2026-12-07T17:00:00Z' },
+    { id: 106, venda_id: 9, parcela_id: 91, receipt_operation_id: 500, valor_pago: 100, forma_pagamento: 'Cartão de Débito', data_pagamento: closingDate, created_at: '2026-12-07T17:00:00Z' },
+  ]
+
+  day.installmentOps = [
+    { id: 500, received_on: closingDate, received_amount: 210, interest_amount: 10, payment_methods: 'Dinheiro, Cartão de Débito', reversed_at: null },
+  ]
+
+  day.pixPendingCharges = [
+    { id: 901, venda_id: 14, amount: 330, paid_at: '2026-12-07T18:00:00Z', settlement_status: 'PENDING', status: 'PAID' },
+  ]
+
+  day.saleIndications = [
+    { id: 10, indicado_por_status: 'informed', indicado_por: 'Dra. Ana', net_amount_cents: 120000 },
+    { id: 11, indicado_por_status: 'none_explicit', indicado_por: null, net_amount_cents: 20000 },
+    { id: 12, indicado_por_status: null, indicado_por: null, net_amount_cents: 0 },
+  ]
+
+  const manualFields: ManualClosingFields = {
+    ...baseManual,
+    withdrawalsCents: 12000, // R$ 120 informed vs R$ 100 linked -> R$ 20 divergence!
+    cashRemainingCents: 31000,
+    relevantNotes: '<script>alert("xss")</script>',
+    lostSales: [{ description: 'Cliente desistiu por prazo' }],
+  }
+
+  const input: CalculatorInput = {
+    closingDate,
+    coverageMarkers: fullMarkers,
+    day,
+    currentMonth: { ...emptyPeriod('2026-12-01', closingDate), events: day.events },
+    previousMonth: emptyPeriod('2026-11-01', '2026-11-07'),
+    previousYearMonth: emptyPeriod('2025-12-01', '2025-12-07'),
+    previousDay: emptyPeriod('2026-12-06', '2026-12-06'),
+    previousWeekWeekday: emptyPeriod('2026-11-30', '2026-11-30'),
+    manualFields,
+    cashboxLinks: [
+      {
+        link_bucket: 'withdrawals',
+        caixa_movimentacao_id: 77,
+        caixa_id: 10,
+        movement_date: closingDate,
+        movement_type: 'Saida',
+        payment_method: 'Dinheiro',
+        amount_cents: 10000,
+        description_snapshot: 'Sangria manha',
+        category_snapshot: 'Retirada',
+      },
+    ],
+    availableMovements: [
+      {
+        id: 77,
+        caixa_id: 10,
+        movement_date: closingDate,
+        tipo: 'Saida',
+        forma_pagamento: 'Dinheiro',
+        valor_cents: 10000,
+        descricao: 'Sangria manha',
+        categoria: 'Retirada',
+        created_at: '2026-12-07T13:00:00Z',
+      },
+    ],
+    closedCashboxSession: {
+      id: 10,
+      status: 'Fechado',
+      data_abertura: '2026-12-07T11:00:00Z',
+      data_fechamento: '2026-12-07T21:00:00Z',
+      saldo_final: 300,
+      closing_count_source: 'manual_count',
+      closing_counted_at: '2026-12-07T21:00:00Z',
+      closing_counted_by_user_id: 'u1',
+      closing_counted_by_employee_id: 1,
+      closing_counted_by_employee_name: 'Alice',
+    },
+  }
+
+  const { summary, cashboxComparison } = calculateDailyClosing(input)
+
+  // Net closed = 1000 - 1000 + 1200 + 200 = 1400 (140000 cents)
+  assert.equal(summary.salesOfDay.closedNetAmount.amountCents, 140000)
+  // Down payments strictly from carnê sale = 200 (not mixed with R$ 200 of sale #11!)
+  assert.equal(summary.salesOfDay.installmentPlanSales.downPaymentsCents, 20000)
+  assert.equal(summary.salesOfDay.cancelledSales.state, 'zero_no_ops')
+  assert.equal(summary.salesOfDay.provisionalPixDiscardedCount, 1)
+
+  // Applied payments = 200 (Dinheiro) + 150 (Pix) + 50 (Crédito Loja) + 210 (Parcela mista) = 61000 cents (R$ 90 unverified excluded!)
+  assert.equal(summary.receiptsOfDay.appliedPaymentsTotal.amountCents, 61000)
+  // Monetary cash = 610 - 50 (Crédito Loja) = 56000 cents
+  assert.equal(summary.receiptsOfDay.monetaryCashInTotal.amountCents, 56000)
+  assert.equal(summary.receiptsOfDay.storeCreditApplied.amountCents, 5000)
+  assert.equal(summary.receiptsOfDay.byMethod.cash.amountCents, 31000) // 200 + 110
+  assert.equal(summary.receiptsOfDay.byMethod.debit.amountCents, 10000)
+  assert.equal(summary.receiptsOfDay.installmentReceipts.interestCents, 1000)
+  assert.equal(summary.receiptsOfDay.byMethod.pixUnverifiedSettlement.amountCents, 9000)
+  assert.equal(summary.receiptsOfDay.pixPendingReconciliation.count, 1)
+  assert.equal(summary.receiptsOfDay.pixPendingReconciliation.amountCents, 33000)
+
+  // Indicado por keeps historical absent separate
+  assert.equal(summary.salesOfDay.indicatedBy.informedCount, 1)
+  assert.equal(summary.salesOfDay.indicatedBy.noneExplicitCount, 1)
+  assert.equal(summary.salesOfDay.indicatedBy.historicalAbsentCount, 1)
+
+  // Cashbox links divergence: R$ 120 manual - R$ 100 linked = +2000 cents
+  const withdrawalBucket = cashboxComparison.buckets.find((b) => b.bucket === 'withdrawals')!
+  assert.equal(withdrawalBucket.isDivergent, true)
+  assert.equal(withdrawalBucket.differenceCents, 2000)
+  assert.equal(cashboxComparison.drawerCashComparison.comparable, true)
+  assert.equal(cashboxComparison.drawerCashComparison.differenceCents, 1000) // 310 - 300
+
+  // Auto-closed cashbox must NOT compare drawer cash
+  const autoClosed = calculateDailyClosing({
+    ...input,
+    closedCashboxSession: { ...input.closedCashboxSession!, closing_count_source: 'auto_closed_on_opening' },
+  })
+  assert.equal(autoClosed.cashboxComparison.drawerCashComparison.comparable, false)
+
+  // Net-zero (+1000 closed and -1000 reopened on same day) is distinguished from zero_no_ops, and error produces unavailable
+  const netZeroDay = emptyPeriod(closingDate, closingDate)
+  netZeroDay.events = [day.events[1], day.events[2]]
+  const netZeroRes = calculateDailyClosing({ ...input, day: netZeroDay })
+  assert.equal(netZeroRes.summary.salesOfDay.closedNetAmount.state, 'zero_net_ops')
+  assert.equal(netZeroRes.summary.salesOfDay.closedNetAmount.amountCents, 0)
+
+  const errDay = emptyPeriod(closingDate, closingDate)
+  errDay.queryErrors.events = 'timeout'
+  const errRes = calculateDailyClosing({ ...input, day: errDay })
+  assert.equal(errRes.summary.salesOfDay.closedNetAmount.state, 'unavailable')
+  assert.equal(errRes.summary.salesOfDay.closedNetAmount.amountCents, null)
+
+  // Partial coverage comparative sets comparable = false
+  const partialMarkers: CoverageMarkerRecord[] = [
+    { metric_key: 'sales_events', source_key: 'sale_lifecycle_events', coverage_started_at: '2026-12-05T03:00:00Z', is_active: true, suspended_from: null, suspended_until: null, reason: null },
+  ]
+  const partialComp = calculateDailyClosing({ ...input, coverageMarkers: partialMarkers })
+  assert.equal(partialComp.summary.comparatives[0].comparable, false)
+  assert.equal(partialComp.summary.salesOfDay.closedNetAmount.state, 'value')
+
+  // HTML escaping & single recipient email validation
+  const revDto: DailyClosingRevisionDto = {
+    id: 1,
+    daily_closing_id: 1,
+    store_id: 1,
+    closing_date: closingDate,
+    revision_number: 1,
+    base_revision_number: 0,
+    preview_id: 'p1',
+    preview_hash: 'h1',
+    manualFields,
+    systemSummary: summary,
+    coverage: summary.coverage,
+    cashboxComparison,
+    created_by_user_id: 'u1',
+    created_by_employee_id: 1,
+    created_by_employee_name: 'Alice',
+    created_at: '2026-12-07T22:00:00Z',
+  }
+  const html = renderDailyClosingEmailHtml({ storeName: 'Otica <Alfa>', revision: revDto })
+  assert.equal(html.includes('<script>alert("xss")</script>'), false)
+  assert.ok(html.includes('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;'))
+  assert.ok(html.includes('#FEF3C7')) // Yellow divergence highlight
+  assert.ok(html.includes('não substitui comprovante bancário efetivo'))
+
+  assert.equal(normalizeSingleRecipientEmail('Gerente@Otica.com.br ').ok, true)
+  assert.equal(normalizeSingleRecipientEmail('a@b.com, c@d.com').ok, false)
+  assert.equal(normalizeSingleRecipientEmail("a@b.com\r\nBcc: x@y.com").ok, false)
+})

@@ -1,0 +1,533 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import net from 'node:net'
+import test from 'node:test'
+import { PGlite } from '../.test-tools/wallet-validation/node_modules/@electric-sql/pglite/dist/index.js'
+import {
+  dispatchDailyClosingEmailAttempt,
+  executeBoundDailyClosingEmailJob,
+  getConfiguredDailyClosingSupervisor,
+  InMemoryEmailSupervisorSimulator,
+  reconcileDailyClosingEmailAttempt,
+} from '../src/lib/daily-closing/email-supervisor.ts'
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+
+const TENANT_A = '10000000-0000-4000-8000-000000000001'
+const USER_1 = '00000000-0000-4000-8000-000000000011'
+const PREVIEW_1 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'
+const PREVIEW_2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2'
+
+async function setupDailyClosingDb() {
+  const db = new PGlite()
+  await db.exec(`
+    create role anon; create role authenticated; create role service_role;
+    create table tenants (id uuid primary key, name text);
+    create table stores (id bigint primary key, tenant_id uuid references tenants(id), name text);
+    create table profiles (id uuid primary key, tenant_id uuid, store_id bigint, role text);
+    create table employees (id bigint primary key, store_id bigint, tenant_id uuid, full_name text, is_active boolean default true);
+    insert into tenants values ('${TENANT_A}', 'Otica Teste');
+    insert into stores values (1, '${TENANT_A}', 'Loja Centro');
+    insert into profiles values ('${USER_1}', '${TENANT_A}', 1, 'store_operator');
+    insert into employees values (1, 1, '${TENANT_A}', 'Operador Pin', true);
+  `)
+  await db.exec(read('supabase/migrations/20261207130000_daily_closing_tables_and_revisions.sql'))
+  await db.exec(read('supabase/migrations/20261207140000_daily_closing_email_attempts.sql'))
+  return db
+}
+
+function makeDummySummary() {
+  const zero = { state: 'zero_no_ops', amountCents: 0, count: 0, coverage: 'complete', reason: null }
+  return {
+    closingDate: '2026-12-07',
+    timezone: 'America/Sao_Paulo',
+    calculatedAt: '2026-12-07T22:00:00Z',
+    salesOfDay: {
+      openedCount: 1,
+      closedGrossAmount: { state: 'value', amountCents: 50000, count: 1, coverage: 'complete', reason: null },
+      closedNetAmount: { state: 'value', amountCents: 50000, count: 1, coverage: 'complete', reason: null },
+      reopenedCount: 0,
+      reopenedAmountCents: 0,
+      reclosedCount: 0,
+      reclosedAmountCents: 0,
+      cashSales: { state: 'value', amountCents: 50000, count: 1, coverage: 'complete', reason: null },
+      installmentPlanSales: { ...zero, downPaymentsCents: 0, financedCents: 0 },
+      cancelledSales: zero,
+      returnedSales: zero,
+      provisionalPixDiscardedCount: 0,
+      averageTicket: { state: 'value', amountCents: 50000, count: 1, coverage: 'complete', reason: null },
+      indicatedBy: { informedCount: 1, noneExplicitCount: 0, historicalAbsentCount: 0, topNames: [{ name: 'Joao', count: 1, netAmountCents: 50000 }] },
+    },
+    receiptsOfDay: {
+      appliedPaymentsTotal: { state: 'value', amountCents: 50000, count: 1, coverage: 'complete', reason: null },
+      monetaryCashInTotal: { state: 'value', amountCents: 50000, count: 1, coverage: 'complete', reason: null },
+      storeCreditApplied: zero,
+      byMethod: {
+        cash: { state: 'value', amountCents: 50000, count: 1, coverage: 'complete', reason: null },
+        pixVerified: zero,
+        pixUnverifiedSettlement: zero,
+        debit: zero,
+        creditCard: zero,
+        other: zero,
+      },
+      installmentReceipts: { totalReceived: zero, principalCents: 0, interestCents: 0, operationsCount: 0 },
+      pixPendingReconciliation: { count: 0, amountCents: 0, charges: [], note: null },
+      reversalsAndRefunds: zero,
+    },
+    comparatives: [],
+    coverage: [],
+    overallCoverageStatus: 'complete',
+    warnings: [],
+    sourceFingerprint: 'fp-1',
+  }
+}
+
+function makePgRpcAdapter(db) {
+  return {
+    async reserveAttempt(input) {
+      return (await db.query(
+        `select reserve_daily_closing_email_attempt($1, $2, $3::date, $4, $5, $6, $7, $8, $9, $10, $11) r`,
+        [
+          input.tenantId, input.storeId, input.closingDate, input.revisionId,
+          input.recipientEmail, input.recipientRevision, input.userId, input.employeeId,
+          input.attemptKey, input.creationIdentity, input.reservationTtlSeconds ?? 300,
+        ]
+      )).rows[0].r
+    },
+    async bindJob(input) {
+      return (await db.query(
+        `select bind_daily_closing_email_job($1, $2, $3, $4, $5, $6) r`,
+        [input.attemptId, input.creationIdentity, input.generation, input.remoteJobId, input.remoteExecutionId, input.remoteDedupExpiresAt || null]
+      )).rows[0].r
+    },
+    async beginTransmission(input) {
+      return (await db.query(
+        `select begin_daily_closing_email_transmission($1, $2, $3, $4, $5) r`,
+        [input.attemptId, input.creationIdentity, input.generation, input.remoteJobId, input.remoteExecutionId]
+      )).rows[0].r
+    },
+    async recordOutcome(input) {
+      return (await db.query(
+        `select record_daily_closing_email_outcome($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb) r`,
+        [
+          input.attemptId, input.creationIdentity, input.generation, input.remoteJobId,
+          input.remoteExecutionId, input.outcome, input.smtpResponse || null,
+          input.errorMessage || null, Boolean(input.executorTerminated),
+          input.terminationProof ? JSON.stringify(input.terminationProof) : null,
+        ]
+      )).rows[0].r
+    },
+    async confirmExecutorTerminated(input) {
+      return (await db.query(
+        `select confirm_daily_closing_executor_terminated($1, $2, $3, $4, $5, $6::jsonb) r`,
+        [input.attemptId, input.creationIdentity, input.generation, input.remoteJobId, input.remoteExecutionId, JSON.stringify(input.proof)]
+      )).rows[0].r
+    },
+    async expireUnstarted(input) {
+      return (await db.query(
+        `select expire_unstarted_daily_closing_attempt($1, $2, $3, $4) r`,
+        [input.attemptId, input.creationIdentity, input.generation, input.reason || 'expired']
+      )).rows[0].r
+    },
+    async getAttemptById(attemptId) {
+      const r = await db.query(`select * from daily_closing_email_attempts where id = $1`, [attemptId])
+      return r.rows[0] || null
+    },
+    async loadSavedRevision(revisionId) {
+      const rev = (await db.query(`select * from daily_closing_revisions where id = $1`, [revisionId])).rows[0]
+      if (!rev) return null
+      return {
+        storeName: 'Loja Centro',
+        revision: {
+          id: Number(rev.id),
+          daily_closing_id: Number(rev.daily_closing_id),
+          store_id: Number(rev.store_id),
+          closing_date: '2026-12-07',
+          revision_number: Number(rev.revision_number),
+          base_revision_number: Number(rev.base_revision_number),
+          preview_id: rev.preview_id,
+          preview_hash: rev.preview_hash,
+          manualFields: {
+            withdrawalsCents: null, withdrawalsNotes: '', smallExpensesCents: null, smallExpensesNotes: '',
+            cashDepositCents: null, checkDepositCents: null, depositResponsible: '', cashRemainingCents: null,
+            lunchResponsible: '', warrantyRequests: '', relevantNotes: '', lostSales: [],
+          },
+          systemSummary: rev.system_summary_snapshot,
+          coverage: rev.coverage_snapshot,
+          cashboxComparison: rev.cashbox_comparison_snapshot,
+          created_by_user_id: rev.created_by_user_id,
+          created_by_employee_id: Number(rev.created_by_employee_id),
+          created_by_employee_name: rev.created_by_employee_name,
+          created_at: rev.created_at,
+        },
+      }
+    },
+  }
+}
+
+async function startLocalMockSmtpServer(options = { dropAfterDataEnd: false }) {
+  const receivedMessages = []
+  const server = net.createServer((socket) => {
+    let inData = false
+    let dataBuffer = ''
+    let lineBuffer = ''
+    socket.write('220 localhost ESMTP Mock\r\n')
+    socket.on('data', (chunk) => {
+      const text = chunk.toString('utf8')
+      if (inData) {
+        dataBuffer += text
+        if (dataBuffer.includes('\r\n.\r\n')) {
+          const payload = dataBuffer.split('\r\n.\r\n')[0]
+          receivedMessages.push(payload)
+          if (options.dropAfterDataEnd) {
+            socket.destroy()
+            return
+          }
+          inData = false
+          dataBuffer = ''
+          socket.write('250 2.0.0 Ok: queued\r\n')
+        }
+        return
+      }
+      lineBuffer += text
+      const lines = lineBuffer.split('\r\n')
+      lineBuffer = lines.pop() || ''
+      for (const line of lines) {
+        const upper = line.toUpperCase()
+        if (upper.startsWith('EHLO') || upper.startsWith('HELO')) {
+          socket.write('250-localhost\r\n250 OK\r\n')
+        } else if (upper.startsWith('MAIL FROM:') || upper.startsWith('RCPT TO:')) {
+          socket.write('250 2.1.0 Ok\r\n')
+        } else if (upper === 'DATA') {
+          inData = true
+          socket.write('354 End data with <CR><LF>.<CR><LF>\r\n')
+        } else if (upper === 'QUIT') {
+          socket.write('221 Bye\r\n')
+          socket.end()
+        } else {
+          socket.write('250 Ok\r\n')
+        }
+      }
+    })
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  return { server, port: address.port, receivedMessages }
+}
+
+test('Daily closing revisions, conflict control, recipient history, fail-closed supervisor & full email lifecycle', async () => {
+  const db = await setupDailyClosingDb()
+  const mockSmtp = await startLocalMockSmtpServer()
+  try {
+    // 1. Fail-closed production default supervisor
+    const prodSup = getConfiguredDailyClosingSupervisor()
+    assert.equal(prodSup.isRealProductionSupervisor, false)
+    const rpc = makePgRpcAdapter(db)
+
+    // Recipient registration + optimistic revision conflict + history
+    const rec1 = (await db.query(`select save_daily_closing_recipient($1, 1, $2, 1, 'Dono@Otica.com.br', 0) r`, [TENANT_A, USER_1])).rows[0].r
+    assert.equal(rec1.recipient_email, 'dono@otica.com.br')
+    assert.equal(rec1.revision, 1)
+    await assert.rejects(
+      db.query(`select save_daily_closing_recipient($1, 1, $2, 1, 'outro@otica.com.br', 0)`, [TENANT_A, USER_1]),
+      /CONFLICT_RECIPIENT_REVISION/
+    )
+
+    // Save Preview -> Save Revision #1 -> Conflict on stale base revision 0 -> Re-preview -> Save Revision #2
+    await db.query(
+      `insert into daily_closing_previews (preview_id, tenant_id, store_id, closing_date, base_revision_number, preview_hash, payload, created_by_user_id, expires_at)
+       values ($1, $2, 1, '2026-12-07', 0, 'hash-1', '{}'::jsonb, $3, now() + interval '15 minutes'),
+              ($4, $2, 1, '2026-12-07', 1, 'hash-2', '{}'::jsonb, $3, now() + interval '15 minutes')`,
+      [PREVIEW_1, TENANT_A, USER_1, PREVIEW_2]
+    )
+
+    const cashboxSnap = {
+      buckets: [],
+      unlinkedCashboxEntries: [],
+      drawerCashComparison: {
+        manualAmountCents: null,
+        cashboxClosedCountCents: null,
+        cashboxCountSource: 'no_closed_cashbox',
+        countedAt: null,
+        countedByUserId: null,
+        countedByEmployeeId: null,
+        countedByEmployeeName: null,
+        differenceCents: null,
+        comparable: false,
+        isDivergent: false,
+        note: 'Sem comparacao.',
+      },
+      hasAnyDivergence: false,
+      queryError: null,
+    }
+    const summary = makeDummySummary()
+    const rev1 = (await db.query(
+      `select save_daily_closing_revision($1, 1, '2026-12-07'::date, $2, 1, 0, $3, 'hash-1', '{}'::jsonb, $4::jsonb, '[]'::jsonb, $5::jsonb, '[{"description":"Armacao fora de estoque"}]'::jsonb, '[]'::jsonb) r`,
+      [TENANT_A, USER_1, PREVIEW_1, JSON.stringify(summary), JSON.stringify(cashboxSnap)]
+    )).rows[0].r
+    assert.equal(rev1.revision_number, 1)
+
+    await assert.rejects(
+      db.query(
+        `select save_daily_closing_revision($1, 1, '2026-12-07'::date, $2, 1, 0, $3, 'hash-2', '{}'::jsonb, $4::jsonb, '[]'::jsonb, '{}'::jsonb, '[]'::jsonb, '[]'::jsonb)`,
+        [TENANT_A, USER_1, PREVIEW_2, JSON.stringify(summary)]
+      ),
+      /CONFLICT_REVISION/
+    )
+
+    // Unconfigured supervisor refuses dispatch without opening any attempt
+    const denied = await dispatchDailyClosingEmailAttempt({
+      supervisor: prodSup,
+      rpc,
+      tenantId: TENANT_A,
+      storeId: 1,
+      storeName: 'Loja Centro',
+      closingDate: '2026-12-07',
+      revisionId: rev1.revision_id,
+      revisionNumber: 1,
+      recipientEmail: rec1.recipient_email,
+      recipientRevision: rec1.revision,
+      userId: USER_1,
+      employeeId: 1,
+      attemptKey: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+    })
+    assert.equal(denied.unavailable, true)
+    assert.equal(Number((await db.query('select count(*) from daily_closing_email_attempts')).rows[0].count), 0)
+
+    // 2. Contract test with Simulator + Local Mock SMTP (HTML only, NO PDF)
+    const sim = new InMemoryEmailSupervisorSimulator()
+    const disp1 = await dispatchDailyClosingEmailAttempt({
+      supervisor: sim,
+      rpc,
+      tenantId: TENANT_A,
+      storeId: 1,
+      storeName: 'Loja Centro',
+      closingDate: '2026-12-07',
+      revisionId: rev1.revision_id,
+      revisionNumber: 1,
+      recipientEmail: rec1.recipient_email,
+      recipientRevision: rec1.revision,
+      userId: USER_1,
+      employeeId: 1,
+      attemptKey: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+    })
+    assert.equal(disp1.success, true)
+    const attempt1 = disp1.attempt
+
+    // Recipient update AFTER dispatch does NOT alter attempt1 recipient
+    await db.query(`select save_daily_closing_recipient($1, 1, $2, 1, 'novo@otica.com.br', 1)`, [TENANT_A, USER_1])
+
+    // Concurrent send blocked while attempt1 is active!
+    await assert.rejects(
+      dispatchDailyClosingEmailAttempt({
+        supervisor: sim,
+        rpc,
+        tenantId: TENANT_A,
+        storeId: 1,
+        storeName: 'Loja Centro',
+        closingDate: '2026-12-07',
+        revisionId: rev1.revision_id,
+        revisionNumber: 1,
+        recipientEmail: 'novo@otica.com.br',
+        recipientRevision: 2,
+        userId: USER_1,
+        employeeId: 1,
+        attemptKey: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc2',
+      }),
+      /SEND_IN_PROGRESS/
+    )
+
+    // Pre-binding execution attempt denied!
+    const preBindDeny = await rpc.beginTransmission({
+      attemptId: attempt1.id,
+      creationIdentity: attempt1.creation_identity,
+      generation: 1,
+      remoteJobId: 'wrong-job',
+      remoteExecutionId: 'wrong-exec',
+    })
+    assert.equal(preBindDeny.allowed, false)
+
+    // Bound execution sends HTML to mock SMTP, preserving recipient from dispatch time
+    const exec1 = await executeBoundDailyClosingEmailJob({
+      rpc,
+      attemptId: attempt1.id,
+      creationIdentity: attempt1.creation_identity,
+      generation: 1,
+      remoteJobId: attempt1.remote_job_id,
+      remoteExecutionId: attempt1.remote_execution_id,
+      recipientEmail: attempt1.recipient_email,
+      revisionId: rev1.revision_id,
+      smtpOverride: {
+        host: '127.0.0.1',
+        port: mockSmtp.port,
+        secure: false,
+        fromEmail: 'sistema@otica.local',
+        fromName: 'MB Optical',
+        rejectUnauthorized: false,
+      },
+      executorProofOnFinish: async () => ({
+        proof_kind: 'supervisor_authenticated_terminal',
+        irreversible: true,
+      }),
+    })
+    assert.equal(exec1.outcome, 'accepted', `Unexpected outcome (${exec1.outcome}): ${exec1.error || ''}`)
+    assert.equal(mockSmtp.receivedMessages.length, 1)
+    assert.ok(mockSmtp.receivedMessages[0].includes('To: dono@otica.com.br'))
+    assert.equal(/application\/pdf/i.test(mockSmtp.receivedMessages[0]), false)
+
+    // 3. Crash after transmission_started -> outcome stays 'uncertain', timeout/cancel insufficient -> released ONLY with irreversible proof -> generation 2 isolated from late gen 1 notifications
+    const keyUncertain = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc3'
+    const dispUnc = await dispatchDailyClosingEmailAttempt({
+      supervisor: sim,
+      rpc,
+      tenantId: TENANT_A,
+      storeId: 1,
+      storeName: 'Loja Centro',
+      closingDate: '2026-12-07',
+      revisionId: rev1.revision_id,
+      revisionNumber: 1,
+      recipientEmail: 'novo@otica.com.br',
+      recipientRevision: 2,
+      userId: USER_1,
+      employeeId: 1,
+      attemptKey: keyUncertain,
+    })
+    const att2 = dispUnc.attempt
+    assert.equal(att2.generation, 2)
+
+    await rpc.beginTransmission({
+      attemptId: att2.id,
+      creationIdentity: att2.creation_identity,
+      generation: 2,
+      remoteJobId: att2.remote_job_id,
+      remoteExecutionId: att2.remote_execution_id,
+    })
+
+    // Insufficient proof (timeout / lease_expired / cancel_requested) rejected
+    await assert.rejects(
+      rpc.confirmExecutorTerminated({
+        attemptId: att2.id,
+        creationIdentity: att2.creation_identity,
+        generation: 2,
+        remoteJobId: att2.remote_job_id,
+        remoteExecutionId: att2.remote_execution_id,
+        proof: { proof_kind: 'timeout', irreversible: false },
+      }),
+      /PROOF_INSUFFICIENT/
+    )
+    await assert.rejects(
+      rpc.confirmExecutorTerminated({
+        attemptId: att2.id,
+        creationIdentity: att2.creation_identity,
+        generation: 2,
+        remoteJobId: att2.remote_job_id,
+        remoteExecutionId: att2.remote_execution_id,
+        proof: { proof_kind: 'unstarted_local_abort', irreversible: true },
+      }),
+      /PROOF_INSUFFICIENT/
+    )
+
+    // Supervisor verifies irreversible termination -> att2 released AND keeps delivery_outcome = 'uncertain'!
+    sim.setJobState(att2.creation_identity, 'terminated_verified', { irreversible: true })
+    const recRes = await reconcileDailyClosingEmailAttempt({ supervisor: sim, rpc, attemptId: att2.id })
+    assert.equal(recRes.attempt.blocks_new_send, false)
+    assert.equal(recRes.attempt.delivery_outcome, 'uncertain')
+
+    // Manual resend generation 3 allowed now; late generation-2 callback rejected
+    const disp3 = await dispatchDailyClosingEmailAttempt({
+      supervisor: sim,
+      rpc,
+      tenantId: TENANT_A,
+      storeId: 1,
+      storeName: 'Loja Centro',
+      closingDate: '2026-12-07',
+      revisionId: rev1.revision_id,
+      revisionNumber: 1,
+      recipientEmail: 'novo@otica.com.br',
+      recipientRevision: 2,
+      userId: USER_1,
+      employeeId: 1,
+      attemptKey: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc4',
+    })
+    assert.equal(disp3.attempt.generation, 3)
+
+    const lateCallback = await rpc.recordOutcome({
+      attemptId: disp3.attempt.id,
+      creationIdentity: att2.creation_identity,
+      generation: 2,
+      remoteJobId: att2.remote_job_id,
+      remoteExecutionId: att2.remote_execution_id,
+      outcome: 'accepted',
+    })
+    assert.equal(lateCallback.updated, false)
+    assert.equal(lateCallback.reason, 'identity_or_generation_mismatch')
+
+    // 4. Lost creation response reconciled by persisted creation_identity & expired unstarted blocking late executor
+    await rpc.recordOutcome({
+      attemptId: disp3.attempt.id,
+      creationIdentity: disp3.attempt.creation_identity,
+      generation: 3,
+      remoteJobId: disp3.attempt.remote_job_id,
+      remoteExecutionId: disp3.attempt.remote_execution_id,
+      outcome: 'accepted',
+      executorTerminated: true,
+      terminationProof: { proof_kind: 'supervisor_authenticated_terminal', irreversible: true },
+    })
+
+    sim.onAutoExecute = async () => {}
+    // Trigger lost response during createOrLookupJob: simulator receives & creates job, throws before returning
+    const keyLost = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc5'
+    // Intercept by wrapping createOrLookupJob once
+    const origCreate = sim.createOrLookupJob.bind(sim)
+    sim.createOrLookupJob = async (inp) => {
+      await origCreate(inp)
+      throw new Error('NETWORK_TIMEOUT_AFTER_REMOTE_CREATE')
+    }
+    const lostDisp = await dispatchDailyClosingEmailAttempt({
+      supervisor: sim,
+      rpc,
+      tenantId: TENANT_A,
+      storeId: 1,
+      storeName: 'Loja Centro',
+      closingDate: '2026-12-07',
+      revisionId: rev1.revision_id,
+      revisionNumber: 1,
+      recipientEmail: 'novo@otica.com.br',
+      recipientRevision: 2,
+      userId: USER_1,
+      employeeId: 1,
+      attemptKey: keyLost,
+    })
+    assert.equal(lostDisp.success, false)
+    assert.equal(lostDisp.attempt.blocks_new_send, true)
+    assert.equal(lostDisp.attempt.remote_job_id, null)
+
+    // Reconcile recovers remoteJobId + remoteExecutionId by creation_identity without creating a duplicate job!
+    const recovered = await reconcileDailyClosingEmailAttempt({
+      supervisor: sim,
+      rpc,
+      attemptId: lostDisp.attempt.id,
+    })
+    assert.equal(recovered.success, true)
+    assert.ok(recovered.attempt.remote_job_id)
+
+    // Expire before transmission starts -> late executor attempt to beginTransmission is rejected!
+    await rpc.expireUnstarted({
+      attemptId: recovered.attempt.id,
+      creationIdentity: recovered.attempt.creation_identity,
+      generation: recovered.attempt.generation,
+      reason: 'Expirado manualmente antes de iniciar SMTP.',
+    })
+    const lateStart = await rpc.beginTransmission({
+      attemptId: recovered.attempt.id,
+      creationIdentity: recovered.attempt.creation_identity,
+      generation: recovered.attempt.generation,
+      remoteJobId: recovered.attempt.remote_job_id,
+      remoteExecutionId: recovered.attempt.remote_execution_id,
+    })
+    assert.equal(lateStart.allowed, false)
+  } finally {
+    mockSmtp.server.close()
+    await db.close()
+  }
+})

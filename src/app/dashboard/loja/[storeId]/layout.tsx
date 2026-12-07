@@ -10,6 +10,8 @@ import ManagerLayout from '@/components/manager-menu/ManagerLayout';
 import { TabletRedirect } from '@/components/tablet/TabletRedirect';
 import { TabletModeButton } from '@/components/tablet/TabletModeButton';
 import { StoreModulesProvider } from '@/lib/contexts/StoreModulesContext';
+import { TenantFeaturesProvider } from '@/lib/contexts/TenantFeaturesContext';
+import { DEFAULT_TENANT_FEATURE_FLAGS } from '@/lib/tenant-features';
 import { StoreSettings, getStoreModules } from '@/lib/store-modules';
 import { getStoreLogoPublicUrl } from '@/lib/store-logo';
 import BillingStatusBanner from '@/components/billing/BillingStatusBanner';
@@ -20,8 +22,10 @@ type Role = 'admin' | 'manager' | 'store_operator' | 'vendedor' | 'tecnico';
 type StoreProfile = {
   role?: string | null;
   store_id?: number | null;
+  tenant_id?: string | null;
 };
 type StoreDataShape = {
+  tenant_id?: string | null;
   name?: string | null;
   cnpj?: string | null;
   settings?: unknown;
@@ -56,10 +60,10 @@ export default async function StoreLayout(
     return redirect('/login?error=profile_incomplete');
   }
 
-  const { store_id, role } = profile;
+  const { store_id, role, tenant_id: profileTenantId } = profile;
   const userRole = role as Role;
 
-  const isAuthorized = userRole === 'admin' || store_id === storeIdParam;
+  const isAuthorized = Boolean(profileTenantId) && (userRole === 'admin' || store_id === storeIdParam);
 
   if (!isAuthorized) {
     return redirect('/dashboard/manager?error=access_denied');
@@ -68,10 +72,26 @@ export default async function StoreLayout(
   const supabaseAdmin = createAdminClient();
   const { data: rawStoreData } = await supabaseAdmin
     .from('stores')
-    .select('name, cnpj, settings')
+    .select('tenant_id, name, cnpj, settings')
     .eq('id', storeIdParam)
     .single();
   const storeData = rawStoreData as StoreDataShape | null;
+
+  if (!storeData || storeData.tenant_id !== profileTenantId) {
+    return redirect('/dashboard/manager?error=access_denied');
+  }
+
+  const { data: rawTenantFeatures } = await (supabaseAdmin.from('tenant_feature_settings') as any)
+    .select('indicated_by_enabled, daily_closing_email_enabled')
+    .eq('tenant_id', profileTenantId)
+    .maybeSingle();
+
+  const tenantFeatures = rawTenantFeatures
+    ? {
+        indicated_by_enabled: rawTenantFeatures.indicated_by_enabled === true,
+        daily_closing_email_enabled: rawTenantFeatures.daily_closing_email_enabled === true,
+      }
+    : { ...DEFAULT_TENANT_FEATURE_FLAGS };
 
   const storeName = storeData?.name || 'Otica';
   const settings = storeData?.settings;
@@ -102,6 +122,7 @@ export default async function StoreLayout(
 
   if (userRole === 'store_operator') {
     return (
+      <TenantFeaturesProvider features={tenantFeatures} currentUserId={user.id}>
       <StoreModulesProvider modules={storeModules}>
         <ModalsProvider storeId={storeIdParam}>
           <WhatsAppSoundAlertMonitor storeId={storeIdParam} />
@@ -113,11 +134,13 @@ export default async function StoreLayout(
           </OperatorLayout>
         </ModalsProvider>
       </StoreModulesProvider>
+      </TenantFeaturesProvider>
     );
   }
 
   if (userRole === 'manager') {
     return (
+      <TenantFeaturesProvider features={tenantFeatures} currentUserId={user.id}>
       <StoreModulesProvider modules={storeModules}>
         <ModalsProvider storeId={storeIdParam}>
           <WhatsAppSoundAlertMonitor storeId={storeIdParam} />
@@ -129,10 +152,12 @@ export default async function StoreLayout(
           </ManagerLayout>
         </ModalsProvider>
       </StoreModulesProvider>
+      </TenantFeaturesProvider>
     );
   }
 
   return (
+    <TenantFeaturesProvider features={tenantFeatures} currentUserId={user.id}>
     <StoreModulesProvider modules={storeModules}>
       <ModalsProvider storeId={storeIdParam}>
         <WhatsAppSoundAlertMonitor storeId={storeIdParam} />
@@ -150,5 +175,6 @@ export default async function StoreLayout(
         </div>
       </ModalsProvider>
     </StoreModulesProvider>
+    </TenantFeaturesProvider>
   );
 }

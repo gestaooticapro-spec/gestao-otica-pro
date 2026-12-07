@@ -19,11 +19,18 @@ import { getSaleData } from '@/lib/actions/fiscal-db.actions'
 import { type CartItem } from '@/components/vendas/PdvExpressInterface'
 import { Database } from '@/lib/database.types'
 import { useStoreModules } from '@/lib/contexts/StoreModulesContext'
+import { useCurrentUserId } from '@/lib/contexts/TenantFeaturesContext'
 import { getPixProviderForStore } from '@/lib/actions/pix-installment.actions'
 import { createPixSaleChargeWithExpressAuthorization } from '@/lib/actions/pix-sale.actions'
 import PixSaleChargeModal from '@/components/modals/PixSaleChargeModal'
 import { getExpressPaymentError } from '@/lib/express-payment'
 import { printReceiptInPlace } from '@/lib/print-receipt-in-place'
+import { type IndicatedByInput } from '@/lib/tenant-features'
+import {
+    clearStoredExpressAttemptRef,
+    writeStoredExpressAttemptRef,
+} from '@/lib/express-attempt-storage'
+import { reserveExpressSaleAttempt } from '@/lib/actions/express-attempt.actions'
 
 // Tipo para o funcionário autenticado
 type Employee = Database['public']['Tables']['employees']['Row']
@@ -39,6 +46,9 @@ interface PaymentModalProps {
     employeeId: number // ID vindo da seleção anterior (pode ser sobrescrito pela auth)
     valorTotal: number
     cartItems: CartItem[]
+    indicatedBy?: IndicatedByInput | null
+    initialAttemptKey?: string | null
+    onIndicatedByRequired?: () => void
 }
 
 export default function PaymentModal({
@@ -48,10 +58,14 @@ export default function PaymentModal({
     storeId,
     employeeId,
     valorTotal,
-    cartItems
+    cartItems,
+    indicatedBy = null,
+    initialAttemptKey = null,
+    onIndicatedByRequired,
 }: PaymentModalProps) {
 
     const modules = useStoreModules()
+    const currentUserId = typeof useCurrentUserId === 'function' ? useCurrentUserId() : null
     const [activeTab, setActiveTab] = useState<'pagamento' | 'carne'>('pagamento')
     const [isCompleted, setIsCompleted] = useState(false)
     const [vendaIdGerada, setVendaIdGerada] = useState<number | null>(null)
@@ -76,6 +90,9 @@ export default function PaymentModal({
     const [vendaParcialId, setVendaParcialId] = useState<number | null>(null)
     const creatingCarneSale = useRef(false)
     const directAttempt = useRef<{ id: string; paymentDate: string; submitted: boolean } | null>(null)
+    const pixAttemptKey = useRef<string | null>(initialAttemptKey)
+    const carneAttemptKey = useRef<string | null>(initialAttemptKey)
+    const reservedAttempt = useRef(false)
     const postingDirectPayment = useRef(false)
 
     // Estados da NFC-e
@@ -127,8 +144,79 @@ export default function PaymentModal({
             return
         }
         if (formaPagamento !== 'Pix Sicredi' && !directAttempt.current) {
-            directAttempt.current = { id: crypto.randomUUID(), paymentDate: getToday(), submitted: false }
+            directAttempt.current = { id: initialAttemptKey || crypto.randomUUID(), paymentDate: getToday(), submitted: false }
         }
+        if (formaPagamento === 'Pix Sicredi' && !pixAttemptKey.current) {
+            pixAttemptKey.current = initialAttemptKey || crypto.randomUUID()
+        }
+
+        const targetKey = formaPagamento === 'Pix Sicredi' ? pixAttemptKey.current! : directAttempt.current!.id
+        if (typeof writeStoredExpressAttemptRef === 'function') {
+            writeStoredExpressAttemptRef({
+                attemptKey: targetKey,
+                storeId,
+                userId: currentUserId,
+                modality: formaPagamento === 'Pix Sicredi' ? 'pix' : 'direct',
+                createdAt: new Date().toISOString(),
+            })
+        }
+
+        if (typeof reserveExpressSaleAttempt === 'function') {
+            startProcess(async () => {
+                try {
+                    const reserveResult = formaPagamento === 'Pix Sicredi'
+                        ? await reserveExpressSaleAttempt({
+                            storeId,
+                            attemptKey: targetKey,
+                            modality: 'pix',
+                            employeeId,
+                            items: cartItems,
+                            amount: valorNumerico,
+                            indicatedBy,
+                        })
+                        : await reserveExpressSaleAttempt({
+                            storeId,
+                            attemptKey: targetKey,
+                            modality: 'direct',
+                            employeeId,
+                            items: cartItems,
+                            amount: valorNumerico,
+                            method: formaPagamento,
+                            installments: parcelas,
+                            paidOn: directAttempt.current!.paymentDate,
+                            note: cpfNota || null,
+                            indicatedBy,
+                        })
+
+                    if (!reserveResult.success) {
+                        alert(reserveResult.message)
+                        return
+                    }
+
+                    if (reserveResult.outcome === 'committed' && reserveResult.attempt.saleId) {
+                        if (formaPagamento === 'Pix Sicredi') {
+                            setVendaIdGerada(reserveResult.attempt.saleId)
+                            setIsPixSaleModalOpen(true)
+                        } else {
+                            setVendaIdGerada(reserveResult.attempt.saleId)
+                            setPagamentoIdGerado(reserveResult.attempt.paymentId)
+                            setIsCompleted(true)
+                            if (typeof clearStoredExpressAttemptRef === 'function') {
+                                clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
+                            }
+                        }
+                        return
+                    }
+
+                    reservedAttempt.current = true
+                    setIsAuthOpen(true)
+                } catch {
+                    alert('Não foi possível confirmar a reserva da tentativa. Consulte novamente antes de tentar outra venda.')
+                }
+            })
+            return
+        }
+
         setIsAuthOpen(true)
     }
 
@@ -147,7 +235,14 @@ export default function PaymentModal({
             const token = authedEmployee.authorization_token
             if (!token) { alert('Nao foi possivel autorizar o Pix Sicredi.'); return }
             startProcess(async () => {
-                const pendingSale = await criarVendaExpressPixPendente({ storeId, amount: valorNumerico, items: cartItems, authorizationToken: token })
+                const pendingSale = await criarVendaExpressPixPendente({
+                    storeId,
+                    amount: valorNumerico,
+                    items: cartItems,
+                    authorizationToken: token,
+                    ...(pixAttemptKey.current ? { attemptKey: pixAttemptKey.current } : {}),
+                    ...(indicatedBy ? { indicatedBy } : {}),
+                })
                 if (!pendingSale.success) { alert(pendingSale.message); return }
                 const pendingVendaId = pendingSale.vendaId
                 if (!pendingVendaId) { alert('Nao foi possivel identificar a venda expressa.'); return }
@@ -165,6 +260,15 @@ export default function PaymentModal({
         formData.append('request_id', attempt.id)
         formData.append('authorization_token', authedEmployee.authorization_token)
         formData.append('store_id', storeId.toString())
+        if (reservedAttempt.current) {
+            formData.append('attempt_reserved', '1')
+        }
+        if (indicatedBy?.status) {
+            formData.append('indicated_by_status', indicatedBy.status)
+            if (indicatedBy.status === 'informed' && indicatedBy.name) {
+                formData.append('indicated_by_name', indicatedBy.name)
+            }
+        }
 
         // AQUI ESTÁ A LIGAÇÃO: Usamos o ID de quem digitou a senha [cite: 1502]
         formData.append('employee_id', authedEmployee.id.toString())
@@ -190,12 +294,19 @@ export default function PaymentModal({
                     setPagamentoIdGerado(res.pagamentoId ?? null)
                     setIsCompleted(true)
                     attempt.submitted = false
+                    if (typeof clearStoredExpressAttemptRef === 'function') {
+                        clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
+                    }
                     if (res.followupPending) alert(res.message)
                     if (res.pagamentoId) {
                         setIsPrinting(true)
                         triggerPrint(res.pagamentoId).finally(() => setIsPrinting(false))
                     }
                 } else {
+                    if ((res as { indicatedByRequired?: boolean }).indicatedByRequired) {
+                        attempt.submitted = false
+                        onIndicatedByRequired?.()
+                    }
                     alert(res.message)
                 }
             } catch {
@@ -218,15 +329,62 @@ export default function PaymentModal({
         setSelectedCustomer(cust)
         startProcess(async () => {
             try {
+            let attemptKeyForCarne = carneAttemptKey.current
+            if (typeof reserveExpressSaleAttempt === 'function') {
+                if (!attemptKeyForCarne) {
+                    attemptKeyForCarne = crypto.randomUUID()
+                    carneAttemptKey.current = attemptKeyForCarne
+                }
+                if (typeof writeStoredExpressAttemptRef === 'function') {
+                    writeStoredExpressAttemptRef({
+                        attemptKey: attemptKeyForCarne,
+                        storeId,
+                        userId: currentUserId,
+                        modality: 'carne',
+                        createdAt: new Date().toISOString(),
+                    })
+                }
+                const reserveRes = await reserveExpressSaleAttempt({
+                    storeId,
+                    attemptKey: attemptKeyForCarne,
+                    modality: 'carne',
+                    employeeId,
+                    customerId: cust.id,
+                    items: cartItems,
+                    indicatedBy,
+                })
+                if (!reserveRes.success) {
+                    alert(reserveRes.message)
+                    setSelectedCustomer(null)
+                    return
+                }
+                if (reserveRes.outcome === 'committed' && reserveRes.attempt.saleId) {
+                    setVendaParcialId(reserveRes.attempt.saleId)
+                    return
+                }
+            }
+
             const formData = new FormData()
             formData.append('store_id', storeId.toString())
             formData.append('employee_id', employeeId.toString())
             formData.append('customer_id', cust.id.toString())
             formData.append('itens', JSON.stringify(cartItems))
+            if (attemptKeyForCarne) {
+                formData.append('attempt_key', attemptKeyForCarne)
+            }
+            if (indicatedBy?.status) {
+                formData.append('indicated_by_status', indicatedBy.status)
+                if (indicatedBy.status === 'informed' && indicatedBy.name) {
+                    formData.append('indicated_by_name', indicatedBy.name)
+                }
+            }
 
             const res = await criarVendaParcialCarnê(formData)
             if (res.success) {
                 setVendaParcialId(res.vendaId!)
+                if (typeof clearStoredExpressAttemptRef === 'function') {
+                    clearStoredExpressAttemptRef(storeId, undefined, currentUserId)
+                }
             } else {
                 alert("Erro: " + res.message)
                 setSelectedCustomer(null)

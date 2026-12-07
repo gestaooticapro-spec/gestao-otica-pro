@@ -1,0 +1,354 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { PGlite } from '../.test-tools/wallet-validation/node_modules/@electric-sql/pglite/dist/index.js'
+import {
+  clearStoredExpressAttemptRef,
+  readStoredExpressAttemptRef,
+  writeStoredExpressAttemptRef,
+} from '../src/lib/express-attempt-storage.ts'
+import {
+  normalizeExpressCarneBody,
+  normalizeExpressDirectBody,
+  normalizeExpressPixBody,
+} from '../src/lib/express-attempt-body.ts'
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+
+const TENANT_A = '10000000-0000-4000-8000-000000000001'
+const USER_1 = '00000000-0000-4000-8000-000000000011'
+const USER_2 = '00000000-0000-4000-8000-000000000012'
+const KEY_1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'
+const KEY_2 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2'
+const KEY_3 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3'
+const KEY_CARNE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa4'
+const KEY_LEGACY_OLD = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa98'
+const KEY_LEGACY_NEW = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa99'
+
+async function setupExpressDb() {
+  const db = new PGlite()
+  await db.exec(`
+    create role anon; create role authenticated; create role service_role;
+    create table tenants (id uuid primary key, name text);
+    create table stores (id bigint primary key, tenant_id uuid references tenants(id), name text);
+    create table profiles (id uuid primary key, tenant_id uuid, store_id bigint, role text);
+    create table employees (id bigint primary key, store_id bigint, tenant_id uuid, full_name text, is_active boolean default true);
+    create table products (id bigint primary key, store_id bigint, tenant_id uuid);
+    create table customers (id bigint generated always as identity primary key, store_id bigint, tenant_id uuid, full_name text);
+    create table vendas (
+      id bigint generated always as identity primary key,
+      tenant_id uuid not null,
+      store_id bigint not null,
+      customer_id bigint,
+      employee_id bigint,
+      created_by_user_id uuid,
+      status text default 'Em Aberto',
+      is_historical_import boolean default false,
+      data_fechamento timestamptz,
+      valor_total numeric(14,2) default 0,
+      valor_desconto numeric(14,2) default 0,
+      valor_final numeric(14,2) default 0,
+      valor_restante numeric(14,2) default 0,
+      financiamento_id bigint,
+      created_at timestamptz default now()
+    );
+    create table venda_itens (
+      id bigint generated always as identity primary key,
+      tenant_id uuid,
+      store_id bigint,
+      venda_id bigint references vendas(id) on delete cascade,
+      item_tipo text,
+      descricao text not null,
+      quantidade integer,
+      valor_unitario numeric(14,2),
+      valor_total_item numeric(14,2),
+      product_id bigint
+    );
+    create table pagamentos (
+      id bigint generated always as identity primary key,
+      tenant_id uuid,
+      store_id bigint,
+      venda_id bigint references vendas(id) on delete cascade,
+      customer_id bigint,
+      employee_id bigint,
+      created_by_user_id uuid,
+      valor_pago numeric(14,2),
+      forma_pagamento text,
+      parcelas integer default 1,
+      data_pagamento date,
+      obs text,
+      parcela_id bigint,
+      receipt_operation_id bigint,
+      created_at timestamptz default now()
+    );
+    create table financiamento_loja (
+      id bigint generated always as identity primary key,
+      tenant_id uuid,
+      store_id bigint,
+      venda_id bigint references vendas(id) on delete cascade,
+      customer_id bigint,
+      valor_total_financiado numeric(14,2) default 0
+    );
+    create table pix_sale_charges (
+      id bigint generated always as identity primary key,
+      tenant_id uuid, store_id bigint, venda_id bigint, status text, amount numeric(14,2)
+    );
+    create table pix_installment_charges (
+      id bigint generated always as identity primary key,
+      tenant_id uuid, store_id bigint, venda_id bigint, status text, amount numeric(14,2)
+    );
+    create table caixa_diario (
+      id bigint generated always as identity primary key,
+      tenant_id uuid, store_id bigint, status text, data_abertura timestamptz, data_fechamento timestamptz, saldo_final numeric(14,2)
+    );
+
+    insert into tenants values ('${TENANT_A}', 'Otica Teste');
+    insert into stores values (1, '${TENANT_A}', 'Loja 1'), (2, '${TENANT_A}', 'Loja 2');
+    insert into profiles values
+      ('${USER_1}', '${TENANT_A}', 1, 'store_operator'),
+      ('${USER_2}', '${TENANT_A}', 1, 'store_operator');
+    insert into employees values (1, 1, '${TENANT_A}', 'Vendedor 1', true);
+    insert into products values (7, 1, '${TENANT_A}');
+    insert into customers (store_id, tenant_id, full_name) values (1, '${TENANT_A}', 'Cliente Carne');
+  `)
+
+  await db.exec(read('supabase/migrations/20261203150000_atomic_express_sale_payment.sql'))
+  await db.exec(read('supabase/migrations/20261207100000_tenant_feature_settings.sql'))
+  await db.exec(read('supabase/migrations/20261207110000_sales_indicated_by_and_events.sql'))
+  await db.exec(read('supabase/migrations/20261207120000_express_sale_recovery_and_rpc_v2.sql'))
+  return db
+}
+
+test('Expressa recovery protocol: Direct, Pix, Carne, missing-row closure, response loss, body discard & cross-account isolation', async () => {
+  const db = await setupExpressDb()
+  try {
+    const items = [{ description: 'Armacao Solaris', originalId: 7, price: 250, quantity: 1, type: 'armacoes' }]
+
+    // 0. Create a pre-activation legacy sale via 11-arg signature so we can test legacy replay after activation
+    const legacySale = (await db.query(
+      `select create_paid_express_sale(1, $1, $2, 1, $3::jsonb, 250, 'Dinheiro', 1, '2026-12-07', null, $4) r`,
+      [TENANT_A, USER_1, JSON.stringify(items), KEY_LEGACY_OLD]
+    )).rows[0].r
+    assert.ok(legacySale.sale_id > 0)
+
+    const bodyDirect = normalizeExpressDirectBody({
+      employeeId: 1,
+      items,
+      amount: 250,
+      method: 'Dinheiro',
+      installments: 1,
+      paidOn: '2026-12-07',
+      indicatedBy: null,
+    })
+
+    // 1. Reserve direct attempt -> lost response replay -> query sees reserved state
+    const res1 = (await db.query(
+      `select reserve_express_sale_attempt($1, 1, $2, $3, 'direct', 2, $4::jsonb, 600) r`,
+      [TENANT_A, USER_1, KEY_1, JSON.stringify(bodyDirect)]
+    )).rows[0].r
+    assert.equal(res1.outcome, 'reserved')
+    assert.equal(res1.status, 'reserved')
+
+    // Replaying reservation with divergent body throws ATTEMPT_BODY_CONFLICT
+    const divergentBody = normalizeExpressDirectBody({
+      employeeId: 1,
+      items,
+      amount: 300,
+      method: 'Dinheiro',
+      installments: 1,
+      paidOn: '2026-12-07',
+      indicatedBy: null,
+    })
+    await assert.rejects(
+      db.query(
+        `select reserve_express_sale_attempt($1, 1, $2, $3, 'direct', 2, $4::jsonb, 600)`,
+        [TENANT_A, USER_1, KEY_1, JSON.stringify(divergentBody)]
+      ),
+      /ATTEMPT_BODY_CONFLICT/
+    )
+
+    // Another account cannot see USER_1's attempt
+    const otherLookup = (await db.query(
+      `select get_express_sale_attempt($1, 1, $2, $3) r`,
+      [TENANT_A, USER_2, KEY_1]
+    )).rows[0].r
+    assert.equal(otherLookup.found, false)
+
+    // Closing WITHOUT force when active reservation exists returns reservation_found instead of destroying it
+    const closeCheck = (await db.query(
+      `select close_express_sale_attempt($1, 1, $2, $3, false, 'user_abort') r`,
+      [TENANT_A, USER_1, KEY_1]
+    )).rows[0].r
+    assert.equal(closeCheck.outcome, 'reservation_found')
+
+    // 2. Commit atomic direct sale v2 and verify body conflict rejection & idempotent replay
+    await assert.rejects(
+      db.query(
+        `select create_paid_express_sale_v2(1, $1, $2, 1, $3::jsonb, 300, 'Dinheiro', 1, '2026-12-07', null, $4, null, null)`,
+        [TENANT_A, USER_1, JSON.stringify(items), KEY_1]
+      ),
+      /ATTEMPT_BODY_CONFLICT/
+    )
+
+    const committed = (await db.query(
+      `select create_paid_express_sale_v2(1, $1, $2, 1, $3::jsonb, 250, 'Dinheiro', 1, '2026-12-07', null, $4, null, null) r`,
+      [TENANT_A, USER_1, JSON.stringify(items), KEY_1]
+    )).rows[0].r
+    assert.ok(committed.sale_id > 0 && committed.payment_id > 0)
+
+    // Replay returns same sale without creating duplicate
+    const replayedDirect = (await db.query(
+      `select create_paid_express_sale_v2(1, $1, $2, 1, $3::jsonb, 250, 'Dinheiro', 1, '2026-12-07', null, $4, null, null) r`,
+      [TENANT_A, USER_1, JSON.stringify(items), KEY_1]
+    )).rows[0].r
+    assert.equal(replayedDirect.replayed, true)
+    assert.equal(replayedDirect.sale_id, committed.sale_id)
+
+    // Subsequent close request returns already_committed with original sale
+    const closeAfterCommit = (await db.query(
+      `select close_express_sale_attempt($1, 1, $2, $3, true, 'late_close') r`,
+      [TENANT_A, USER_1, KEY_1]
+    )).rows[0].r
+    assert.equal(closeAfterCommit.outcome, 'already_committed')
+    assert.equal(closeAfterCommit.sale_id, committed.sale_id)
+
+    // Even after purging expired body, minimal attempt row remains terminal and key CANNOT be reused for another sale!
+    await db.query(`update express_sale_attempts set body_retain_until = now() - interval '1 hour' where attempt_key = $1`, [KEY_1])
+    const purged = (await db.query(`select discard_expired_express_attempt_bodies(now()) c`)).rows[0].c
+    assert.ok(purged >= 1)
+    const rowAfterPurge = (await db.query(`select normalized_body, body_discarded_at, status, sale_id from express_sale_attempts where attempt_key = $1`, [KEY_1])).rows[0]
+    assert.equal(rowAfterPurge.normalized_body, null)
+    assert.ok(rowAfterPurge.body_discarded_at)
+    assert.equal(rowAfterPurge.status, 'committed')
+
+    const reserveAfterPurge = (await db.query(
+      `select reserve_express_sale_attempt($1, 1, $2, $3, 'direct', 2, $4::jsonb, 600) r`,
+      [TENANT_A, USER_1, KEY_1, JSON.stringify(bodyDirect)]
+    )).rows[0].r
+    assert.equal(reserveAfterPurge.outcome, 'committed')
+    assert.equal(reserveAfterPurge.body_discarded, true)
+    assert.equal(reserveAfterPurge.sale_id, committed.sale_id)
+
+    // 3. "Encerrar tentativa" when NO row exists yet -> inserts minimal closed_no_sale and blocks late reserve
+    const closedNoRow = (await db.query(
+      `select close_express_sale_attempt($1, 1, $2, $3, false, 'reload_without_reserve') r`,
+      [TENANT_A, USER_1, KEY_2]
+    )).rows[0].r
+    assert.equal(closedNoRow.outcome, 'closed_no_sale')
+
+    // Closing again is idempotent (same outcome)
+    const closedAgain = (await db.query(
+      `select close_express_sale_attempt($1, 1, $2, $3, false, 'retry') r`,
+      [TENANT_A, USER_1, KEY_2]
+    )).rows[0].r
+    assert.equal(closedAgain.outcome, 'closed_no_sale')
+
+    // Late reserve with KEY_2 is rejected (ATTEMPT_TERMINAL)
+    await assert.rejects(
+      db.query(
+        `select reserve_express_sale_attempt($1, 1, $2, $3, 'direct', 2, $4::jsonb, 600)`,
+        [TENANT_A, USER_1, KEY_2, JSON.stringify(bodyDirect)]
+      ),
+      /ATTEMPT_TERMINAL/
+    )
+
+    // 4. Activate indicated_by_enabled -> legacy 11-arg blocks NEW sales, preserves pre-existing authorized replay!
+    await db.query(`update profiles set role = 'manager' where id = $1`, [USER_1])
+    await db.query(`select update_tenant_feature_settings($1, $2, true, false)`, [TENANT_A, USER_1])
+    await db.query(`update profiles set role = 'store_operator' where id = $1`, [USER_1])
+
+    // Legacy 11-arg signature cannot create NEW sales once indicated_by_enabled = true
+    await assert.rejects(
+      db.query(
+        `select create_paid_express_sale(1, $1, $2, 1, $3::jsonb, 250, 'Dinheiro', 1, '2026-12-07', null, $4)`,
+        [TENANT_A, USER_1, JSON.stringify(items), KEY_LEGACY_NEW]
+      ),
+      /INDICATED_BY_REQUIRED/
+    )
+
+    // Pre-existing legacy authorized replay still works after activation
+    const legacyReplay = (await db.query(
+      `select create_paid_express_sale(1, $1, $2, 1, $3::jsonb, 250, 'Dinheiro', 1, '2026-12-07', null, $4) r`,
+      [TENANT_A, USER_1, JSON.stringify(items), KEY_LEGACY_OLD]
+    )).rows[0].r
+    assert.equal(legacyReplay.replayed, true)
+    assert.equal(legacyReplay.sale_id, legacySale.sale_id)
+
+    // 5. Pix & Carne atomic RPCs with indication
+    const pixBody = normalizeExpressPixBody({
+      employeeId: 1,
+      items,
+      amount: 250,
+      indicatedBy: { status: 'informed', name: 'Indicacao Pix' },
+    })
+    await db.query(
+      `select reserve_express_sale_attempt($1, 1, $2, $3, 'pix', 2, $4::jsonb, 600)`,
+      [TENANT_A, USER_1, KEY_3, JSON.stringify(pixBody)]
+    )
+    const pixSaleRes = (await db.query(
+      `select create_express_pix_sale_atomic(1, $1, $2, 1, $3::jsonb, 250, $4, 'informed', 'Indicacao Pix') r`,
+      [TENANT_A, USER_1, JSON.stringify(items), KEY_3]
+    )).rows[0].r
+    assert.ok(pixSaleRes.sale_id > 0)
+    const pixRow = (await db.query(`select status, indicado_por_status, indicado_por from vendas where id = $1`, [pixSaleRes.sale_id])).rows[0]
+    assert.equal(pixRow.status, 'Em Aberto')
+    assert.equal(pixRow.indicado_por, 'Indicacao Pix')
+
+    // Carnê path
+    const carneBody = normalizeExpressCarneBody({
+      employeeId: 1,
+      customerId: 1,
+      items,
+      indicatedBy: { status: 'none_explicit', name: null },
+    })
+    await db.query(
+      `select reserve_express_sale_attempt($1, 1, $2, $3, 'carne', 2, $4::jsonb, 600)`,
+      [TENANT_A, USER_1, KEY_CARNE, JSON.stringify(carneBody)]
+    )
+    const carneSaleRes = (await db.query(
+      `select create_express_carne_sale_atomic(1, $1, $2, 1, 1, $3::jsonb, $4, 'none_explicit', null) r`,
+      [TENANT_A, USER_1, JSON.stringify(items), KEY_CARNE]
+    )).rows[0].r
+    assert.ok(carneSaleRes.sale_id > 0)
+    const carneReplay = (await db.query(
+      `select create_express_carne_sale_atomic(1, $1, $2, 1, 1, $3::jsonb, $4, 'none_explicit', null) r`,
+      [TENANT_A, USER_1, JSON.stringify(items), KEY_CARNE]
+    )).rows[0].r
+    assert.equal(carneReplay.replayed, true)
+    assert.equal(carneReplay.sale_id, carneSaleRes.sale_id)
+    const carneRow = (await db.query(`select status, indicado_por_status, indicado_por from vendas where id = $1`, [carneSaleRes.sale_id])).rows[0]
+    assert.equal(carneRow.status, 'Em Aberto')
+    assert.equal(carneRow.indicado_por_status, 'none_explicit')
+    assert.equal(carneRow.indicado_por, null)
+  } finally {
+    await db.close()
+  }
+})
+
+test('Browser minimal storage scopes by (storeId, userId) and stores zero PIN/token/sale fields', () => {
+  const map = new Map()
+  const storage = {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, v),
+    removeItem: (k) => map.delete(k),
+  }
+
+  writeStoredExpressAttemptRef(
+    { attemptKey: KEY_1, storeId: 1, userId: USER_1, modality: 'direct', createdAt: '2026-12-07T10:00:00Z' },
+    storage
+  )
+
+  // Account USER_1 in Store 1 reads KEY_1
+  assert.equal(readStoredExpressAttemptRef(1, storage, USER_1)?.attemptKey, KEY_1)
+  // Different account USER_2 in Store 1 sees null!
+  assert.equal(readStoredExpressAttemptRef(1, storage, USER_2), null)
+  // Store 2 sees null!
+  assert.equal(readStoredExpressAttemptRef(2, storage, USER_1), null)
+
+  // Ensure zero sensitive fields leaked in JSON
+  const rawStored = Array.from(map.values())[0]
+  assert.equal(/pin|token|cpf|valor|price|items/i.test(rawStored), false)
+
+  clearStoredExpressAttemptRef(1, storage, USER_1)
+  assert.equal(readStoredExpressAttemptRef(1, storage, USER_1), null)
+})

@@ -7,7 +7,12 @@ export type Release = {
 // A versão visível é a primeira de RELEASE_HISTORY no código publicado.
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
-export const PENDING_RELEASE_CHANGES: readonly string[] = []
+export const PENDING_RELEASE_CHANGES: readonly string[] = [
+  'Criadas as opções por empresa para ativar o campo Indicado por e o módulo de Fechamento Diário (desligadas por padrão), com dependência automática entre os recursos e controle restrito a gerentes de loja e administradores.',
+  'Adicionado o campo Indicado por com opção explícita de não indicação em todos os fluxos de venda (PDV Expressa direta, Pix Sicredi, carnê e Experimental pelo Receituário, Catálogo e Avaliação), além de exibição nos detalhes, listagens e relatórios preservando o histórico anterior.',
+  'Aprimorada a recuperação e atomicidade de vendas no PDV Expressa com registro prévio de tentativa, opção de encerrar tentativa pendente após recarregamento sem perda de segurança e preservação das vendas já confirmadas.',
+  'Implementado o módulo operacional de Fechamento Diário no menu Financeiro da loja com autenticação por PIN, diferenciação entre ausência de operação e saldo líquido zero, separação entre pagamentos aplicados e caixa monetário, conciliação Pix, compras perdidas, confronto manual com o Livro Caixa, revisões com histórico, destinatário único por loja e visualização em HTML (com envio por e-mail mantido indisponível até homologação do supervisor de envio).',
+]
 
 const RELEASE_10209_CHANGES: readonly string[] = [
   'IMPLEMENTADO O CADASTRO DE CLIENTES PJ COM RAZAO SOCIAL, NOME FANTASIA E CNPJ, COM EMISSAO DE NFC-E PARA EMPRESAS.',

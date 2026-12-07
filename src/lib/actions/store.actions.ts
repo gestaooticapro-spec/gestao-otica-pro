@@ -108,19 +108,33 @@ function hasValidImageSignature(bytes: Uint8Array, mimeType: keyof typeof STORE_
         && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP'
 }
 
-export async function getStoreProfile(storeId: number): Promise<StoreRow | null> {
+async function loadStoreRowInternal(storeId: number): Promise<StoreRow | null> {
+    if (!Number.isSafeInteger(storeId) || storeId <= 0) return null
     const storesTable = createAdminClient().from('stores') as unknown as StoreTableApi
-
     try {
         const { data } = await storesTable
             .select('*')
             .eq('id', storeId)
             .single()
-
         return data
     } catch {
         return null
     }
+}
+
+export async function getStoreProfile(storeId: number): Promise<StoreRow | null> {
+    if (!Number.isSafeInteger(storeId) || storeId <= 0) return null
+    const supabase = createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return null
+
+    const profile = await getProfileByAdmin(user.id) as ProfileRow | null
+    if (!profile?.tenant_id) return null
+    if (profile.role !== 'admin' && profile.store_id !== storeId) return null
+
+    const data = await loadStoreRowInternal(storeId)
+    if (!data || data.tenant_id !== profile.tenant_id) return null
+    return data
 }
 
 export async function updateStoreProfile(
@@ -142,6 +156,12 @@ export async function updateStoreProfile(
     }
 
     const storeId = parseInt(formData.get('id') as string, 10)
+    if (!profile.tenant_id || !Number.isSafeInteger(storeId) || storeId <= 0) {
+        return { success: false, message: 'Acesso negado.' }
+    }
+    if (profile.role !== 'admin' && profile.role !== 'manager') {
+        return { success: false, message: 'Permissão negada. Apenas gerentes alteram dados da loja.' }
+    }
     if (profile.role !== 'admin' && profile.store_id !== storeId) {
         return { success: false, message: 'Acesso negado.' }
     }
@@ -290,6 +310,14 @@ export async function updateStoreSettings(storeId: number, newSettings: Partial<
         return { success: false, message: 'Perfil não encontrado.' }
     }
 
+    if (!profile.tenant_id) {
+        return { success: false, message: 'Perfil sem empresa vinculada.' }
+    }
+
+    if (profile.role !== 'admin' && profile.role !== 'manager') {
+        return { success: false, message: 'Permissão negada. Apenas gerentes alteram recursos da loja.' }
+    }
+
     if (profile.role !== 'admin' && profile.store_id !== storeId) {
         return { success: false, message: 'Acesso negado.' }
     }
@@ -298,7 +326,7 @@ export async function updateStoreSettings(storeId: number, newSettings: Partial<
 
     try {
         const currentStore = await getStoreProfile(storeId)
-        if (!currentStore) {
+        if (!currentStore || currentStore.tenant_id !== profile.tenant_id) {
             return { success: false, message: 'Loja não encontrada.' }
         }
 
@@ -479,7 +507,7 @@ async function fetchTenantOfferRowsByActivationIds(
 }
 
 export async function getAiSuggestionConfig(storeId: number): Promise<AiSuggestionConfig> {
-    const store = await getStoreProfile(storeId)
+    const store = await loadStoreRowInternal(storeId)
     if (!store) return { ...AI_SUGGESTION_CONFIG_DEFAULTS }
 
     const settings = (store.settings || {}) as StoreSettings
@@ -525,7 +553,10 @@ export async function uploadStoreLogo(
     if (!user) return { success: false, message: 'Sem permissao.' }
 
     const profile = await getProfileByAdmin(user.id) as ProfileRow | null
-    if (!profile || (profile.role !== 'admin' && profile.store_id !== storeId)) {
+    if (!profile?.tenant_id || (profile.role !== 'admin' && profile.role !== 'manager')) {
+        return { success: false, message: 'Permissão negada.' }
+    }
+    if (profile.role !== 'admin' && profile.store_id !== storeId) {
         return { success: false, message: 'Acesso negado.' }
     }
 

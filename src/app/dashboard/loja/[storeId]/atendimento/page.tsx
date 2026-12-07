@@ -25,6 +25,9 @@ import { useBackgroundPreference, BackgroundToggle } from '@/components/ui/Backg
 import { Database } from '@/lib/database.types'
 import QuickCustomerModal from '@/components/modals/QuickCustomerModal'
 import { currentPathWithSearch, withReturnTo } from '@/lib/return-navigation'
+import IndicatedByField from '@/components/vendas/IndicatedByField'
+import { useTenantFeatures } from '@/lib/contexts/TenantFeaturesContext'
+import { validateIndicatedByInput, type IndicatedByInput } from '@/lib/tenant-features'
 
 
 type Employee = Database['public']['Tables']['employees']['Row']
@@ -199,6 +202,9 @@ export default function AtendimentoPage() {
 
     const [employees, setEmployees] = useState<Employee[]>([])
     const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('')
+    const tenantFeatures = useTenantFeatures()
+    const [indicatedBy, setIndicatedBy] = useState<IndicatedByInput | null>(null)
+    const [indicatedByError, setIndicatedByError] = useState<string | null>(null)
 
     useEffect(() => {
         if (!isNaN(storeId)) {
@@ -263,13 +269,19 @@ export default function AtendimentoPage() {
 
     const handleStartVenda = () => {
         if (!selectedCustomer) return
-        if (!selectedEmployeeId) {
-            alert("Selecione o vendedor para continuar.")
-            return
+        if (!selectedEmployeeId) { alert("Selecione o vendedor para continuar."); return }
+        if (tenantFeatures.indicated_by_enabled) {
+            const indValidation = validateIndicatedByInput(true, indicatedBy)
+            if (!indValidation.ok) {
+                setIndicatedByError(indValidation.message)
+                alert(indValidation.message)
+                return
+            }
         }
+        setIndicatedByError(null)
 
         startCreateTransition(async () => {
-            const result = await createNewVenda(selectedCustomer.id, parseInt(selectedEmployeeId), storeId)
+            const result = await createNewVenda(selectedCustomer.id, parseInt(selectedEmployeeId), storeId, indicatedBy)
             if (result.success && result.data) {
                 push(withReturnTo(`/dashboard/loja/${storeId}/vendas/${result.data.id}/experimental`, currentUrl))
             } else if (result.blockedEvaluationId) {
@@ -412,7 +424,7 @@ export default function AtendimentoPage() {
                     )}
                 </div>
 
-                <div className="flex items-center gap-4 ml-auto flex-shrink-0 w-full sm:w-auto">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4 ml-auto flex-shrink-0 w-full sm:w-auto">
                     <div className={`transition-all duration-500 flex-1 sm:flex-none ${selectedCustomer ? 'opacity-100 translate-x-0' : 'opacity-30 translate-x-4 pointer-events-none'}`}>
                         <div className="relative group">
                             <Briefcase className="absolute left-3.5 top-3 h-4 w-4 text-cyan-400 group-focus-within:text-white transition-colors" />
@@ -430,6 +442,20 @@ export default function AtendimentoPage() {
                         </div>
                     </div>
 
+                    {selectedCustomer && tenantFeatures.indicated_by_enabled && (
+                        <div className="w-full sm:w-72">
+                            <IndicatedByField
+                                enabled={tenantFeatures.indicated_by_enabled}
+                                value={indicatedBy}
+                                onChange={(next) => {
+                                    setIndicatedBy(next)
+                                    setIndicatedByError(null)
+                                }}
+                                error={indicatedByError}
+                                compact
+                            />
+                        </div>
+                    )}
                     <button
                         onClick={handleStartVenda}
                         disabled={!selectedCustomer || !selectedEmployeeId || isCreating}

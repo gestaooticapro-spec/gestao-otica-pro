@@ -5,6 +5,9 @@ import { ArrowRight, Briefcase, Loader2, Plus, Search, ShoppingCart, X } from 'l
 import { createNewVenda, getSalesList, searchCustomersByName } from '@/lib/actions/vendas.actions'
 import { getEmployees } from '@/lib/actions/employee.actions'
 import { useRouter } from 'next/navigation'
+import IndicatedByField from '@/components/vendas/IndicatedByField'
+import { useTenantFeatures } from '@/lib/contexts/TenantFeaturesContext'
+import { validateIndicatedByInput, type IndicatedByInput } from '@/lib/tenant-features'
 
 type CatalogLensSaleActionsProps = {
   storeId: number
@@ -32,6 +35,9 @@ export default function CatalogLensSaleActions({
   const [sales, setSales] = useState<any[]>([])
   const [employees, setEmployees] = useState<any[]>([])
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('')
+  const tenantFeatures = useTenantFeatures()
+  const [indicatedBy, setIndicatedBy] = useState<IndicatedByInput | null>(null)
+  const [indicatedByError, setIndicatedByError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
@@ -97,9 +103,18 @@ export default function CatalogLensSaleActions({
       setMessage('Selecione o vendedor antes de escolher o cliente.')
       return
     }
+    if (tenantFeatures.indicated_by_enabled) {
+      const indValidation = validateIndicatedByInput(true, indicatedBy)
+      if (!indValidation.ok) {
+        setIndicatedByError(indValidation.message)
+        setMessage(indValidation.message)
+        return
+      }
+    }
+    setIndicatedByError(null)
     setMessage(null)
     startTransition(async () => {
-      const result = await createNewVenda(customerId, Number(selectedEmployeeId), storeId)
+      const result = await createNewVenda(customerId, Number(selectedEmployeeId), storeId, indicatedBy)
       if (!result.success || !result.data) {
         setMessage(result.message || 'Não foi possível criar a venda.')
         return
@@ -161,6 +176,17 @@ export default function CatalogLensSaleActions({
               ))}
             </select>
           </div>
+
+          <IndicatedByField
+            enabled={tenantFeatures.indicated_by_enabled}
+            value={indicatedBy}
+            onChange={(next) => {
+              setIndicatedBy(next)
+              setIndicatedByError(null)
+            }}
+            error={indicatedByError}
+            compact
+          />
 
           <div className="flex gap-2">
             <input

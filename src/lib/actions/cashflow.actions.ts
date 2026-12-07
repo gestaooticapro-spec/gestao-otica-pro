@@ -245,7 +245,10 @@ export async function abrirCaixa(prevState: any, formData: FormData) {
                 fechado_por_id: user.id,
                 saldo_final: saldoFinalInformado,
                 quebra_caixa: quebra,
-                obs: 'AUTO_CLOSED_ON_OPENING'
+                obs: 'AUTO_CLOSED_ON_OPENING',
+                closing_count_source: 'auto_closed_on_opening',
+                closing_counted_at: null,
+                closing_counted_by_user_id: null,
             }).eq('id', cx.id)
         }
     }
@@ -418,24 +421,34 @@ export async function fecharCaixa(prevState: any, formData: FormData) {
 
     const supabaseAdmin = createAdminClient()
 
+    const profile = await getProfileByAdmin(user.id) as { tenant_id?: string | null; store_id?: number | null; role?: string | null } | null
+    if (!profile?.tenant_id) return { success: false, message: 'Perfil sem empresa vinculada.' }
+
     const { data: caixa } = await (supabaseAdmin.from('caixa_diario') as any)
-        .select('id, store_id, data_abertura, saldo_inicial')
+        .select('id, store_id, tenant_id, data_abertura, saldo_inicial')
         .eq('id', caixaId)
         .maybeSingle()
 
-    if (!caixa) return { success: false, message: 'Caixa não encontrado.' }
+    if (!caixa || caixa.tenant_id !== profile.tenant_id) return { success: false, message: 'Caixa não encontrado.' }
+    if (profile.role !== 'admin' && Number(profile.store_id) !== Number(caixa.store_id)) {
+        return { success: false, message: 'Acesso negado para fechar este caixa.' }
+    }
 
     const dataCaixa = getStoreDateKey(caixa.data_abertura)
     const resumoAtual = await getResumoCaixaPorData(caixa.store_id, dataCaixa)
     const saldoEsperadoAtual = resumoAtual?.totais.saldo_esperado_dinheiro ?? Number(caixa.saldo_inicial || 0)
     const diff = saldoFinal - saldoEsperadoAtual
+    const nowIso = new Date().toISOString()
 
     await (supabaseAdmin.from('caixa_diario') as any).update({
         saldo_final: saldoFinal,
         quebra_caixa: diff,
-        data_fechamento: new Date().toISOString(),
+        data_fechamento: nowIso,
         fechado_por_id: user.id,
-        status: 'Fechado'
+        status: 'Fechado',
+        closing_count_source: 'manual_count',
+        closing_counted_at: nowIso,
+        closing_counted_by_user_id: user.id,
     }).eq('id', caixaId)
 
     revalidatePath(`/dashboard/loja/${caixa.store_id}/financeiro/caixa`)
