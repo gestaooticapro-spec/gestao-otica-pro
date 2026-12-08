@@ -1,0 +1,231 @@
+{
+  "status": "committed",
+  "created_at": "2026-12-07T14:46:08.680Z",
+  "tenant": {
+    "id": "c890b162-6cb9-420d-b841-4fb367d94956",
+    "name": "Grupo Discovery"
+  },
+  "store": {
+    "id": "14",
+    "name": "Descovery 1"
+  },
+  "employee": {
+    "id": "25",
+    "full_name": "OPERADOR TESTE DISCOVERY",
+    "role": "gerente"
+  },
+  "suppliers": [
+    {
+      "id": "25",
+      "nome_fantasia": "TESTE DISCOVERY - Fornecedor Óptico"
+    },
+    {
+      "id": "26",
+      "nome_fantasia": "TESTE DISCOVERY - Laboratório"
+    }
+  ],
+  "customers": [
+    {
+      "id": "28409",
+      "full_name": "Consumidor Final"
+    },
+    {
+      "id": "28410",
+      "full_name": "TESTE DISCOVERY - Cliente 01"
+    },
+    {
+      "id": "28411",
+      "full_name": "TESTE DISCOVERY - Cliente 02"
+    },
+    {
+      "id": "28412",
+      "full_name": "TESTE DISCOVERY - Cliente 03"
+    },
+    {
+      "id": "28413",
+      "full_name": "TESTE DISCOVERY - Cliente 04"
+    }
+  ],
+  "doctor": {
+    "id": "341",
+    "nome_completo": "TESTE DISCOVERY - Oftalmologista"
+  },
+  "products": [
+    {
+      "id": "11721",
+      "nome": "TESTE DISCOVERY - Armação 01",
+      "referencia": "TESTE-DISCOVERY-ARMACAO-01",
+      "tipo_produto": "Armacao"
+    },
+    {
+      "id": "11722",
+      "nome": "TESTE DISCOVERY - Armação 02",
+      "referencia": "TESTE-DISCOVERY-ARMACAO-02",
+      "tipo_produto": "Armacao"
+    },
+    {
+      "id": "11723",
+      "nome": "TESTE DISCOVERY - Armação 03",
+      "referencia": "TESTE-DISCOVERY-ARMACAO-03",
+      "tipo_produto": "Armacao"
+    },
+    {
+      "id": "11724",
+      "nome": "TESTE DISCOVERY - Armação 04",
+      "referencia": "TESTE-DISCOVERY-ARMACAO-04",
+      "tipo_produto": "Armacao"
+    },
+    {
+      "id": "11725",
+      "nome": "TESTE DISCOVERY - Solar 01",
+      "referencia": "TESTE-DISCOVERY-SOLAR-01",
+      "tipo_produto": "Solar"
+    },
+    {
+      "id": "11726",
+      "nome": "TESTE DISCOVERY - Solar 02",
+      "referencia": "TESTE-DISCOVERY-SOLAR-02",
+      "tipo_produto": "Solar"
+    },
+    {
+      "id": "11727",
+      "nome": "TESTE DISCOVERY - Solar 03",
+      "referencia": "TESTE-DISCOVERY-SOLAR-03",
+      "tipo_produto": "Solar"
+    },
+    {
+      "id": "11728",
+      "nome": "TESTE DISCOVERY - Solar 04",
+      "referencia": "TESTE-DISCOVERY-SOLAR-04",
+      "tipo_produto": "Solar"
+    },
+    {
+      "id": "11729",
+      "nome": "TESTE DISCOVERY - Lente oftálmica 01",
+      "referencia": "TESTE-DISCOVERY-LENTE-01",
+      "tipo_produto": "Lente"
+    },
+    {
+      "id": "11730",
+      "nome": "TESTE DISCOVERY - Lente oftálmica 02",
+      "referencia": "TESTE-DISCOVERY-LENTE-02",
+      "tipo_produto": "Lente"
+    },
+    {
+      "id": "11731",
+      "nome": "TESTE DISCOVERY - Lente oftálmica 03",
+      "referencia": "TESTE-DISCOVERY-LENTE-03",
+      "tipo_produto": "Lente"
+    },
+    {
+      "id": "11732",
+      "nome": "TESTE DISCOVERY - Lente oftálmica 04",
+      "referencia": "TESTE-DISCOVERY-LENTE-04",
+      "tipo_produto": "Lente"
+    },
+    {
+      "id": "11733",
+      "nome": "TESTE DISCOVERY - Lente de contato 01",
+      "referencia": "TESTE-DISCOVERY-LENTECONTATO-01",
+      "tipo_produto": "LenteContato"
+    },
+    {
+      "id": "11734",
+      "nome": "TESTE DISCOVERY - Lente de contato 02",
+      "referencia": "TESTE-DISCOVERY-LENTECONTATO-02",
+      "tipo_produto": "LenteContato"
+    },
+    {
+      "id": "11735",
+      "nome": "TESTE DISCOVERY - Lente de contato 03",
+      "referencia": "TESTE-DISCOVERY-LENTECONTATO-03",
+      "tipo_produto": "LenteContato"
+    },
+    {
+      "id": "11736",
+      "nome": "TESTE DISCOVERY - Lente de contato 04",
+      "referencia": "TESTE-DISCOVERY-LENTECONTATO-04",
+      "tipo_produto": "LenteContato"
+    },
+    {
+      "id": "11737",
+      "nome": "TESTE DISCOVERY - Tratamento 01",
+      "referencia": "TESTE-DISCOVERY-TRATAMENTO-01",
+      "tipo_produto": "Tratamento"
+    },
+    {
+      "id": "11738",
+      "nome": "TESTE DISCOVERY - Tratamento 02",
+      "referencia": "TESTE-DISCOVERY-TRATAMENTO-02",
+      "tipo_produto": "Tratamento"
+    },
+    {
+      "id": "11739",
+      "nome": "TESTE DISCOVERY - Tratamento 03",
+      "referencia": "TESTE-DISCOVERY-TRATAMENTO-03",
+      "tipo_produto": "Tratamento"
+    },
+    {
+      "id": "11740",
+      "nome": "TESTE DISCOVERY - Tratamento 04",
+      "referencia": "TESTE-DISCOVERY-TRATAMENTO-04",
+      "tipo_produto": "Tratamento"
+    },
+    {
+      "id": "11741",
+      "nome": "TESTE DISCOVERY - Serviço 01",
+      "referencia": "TESTE-DISCOVERY-SERVICO-01",
+      "tipo_produto": "Servico"
+    },
+    {
+      "id": "11742",
+      "nome": "TESTE DISCOVERY - Serviço 02",
+      "referencia": "TESTE-DISCOVERY-SERVICO-02",
+      "tipo_produto": "Servico"
+    },
+    {
+      "id": "11743",
+      "nome": "TESTE DISCOVERY - Serviço 03",
+      "referencia": "TESTE-DISCOVERY-SERVICO-03",
+      "tipo_produto": "Servico"
+    },
+    {
+      "id": "11744",
+      "nome": "TESTE DISCOVERY - Serviço 04",
+      "referencia": "TESTE-DISCOVERY-SERVICO-04",
+      "tipo_produto": "Servico"
+    },
+    {
+      "id": "11745",
+      "nome": "TESTE DISCOVERY - Acessório 01",
+      "referencia": "TESTE-DISCOVERY-OUTRO-01",
+      "tipo_produto": "Outro"
+    },
+    {
+      "id": "11746",
+      "nome": "TESTE DISCOVERY - Acessório 02",
+      "referencia": "TESTE-DISCOVERY-OUTRO-02",
+      "tipo_produto": "Outro"
+    },
+    {
+      "id": "11747",
+      "nome": "TESTE DISCOVERY - Acessório 03",
+      "referencia": "TESTE-DISCOVERY-OUTRO-03",
+      "tipo_produto": "Outro"
+    },
+    {
+      "id": "11748",
+      "nome": "TESTE DISCOVERY - Acessório 04",
+      "referencia": "TESTE-DISCOVERY-OUTRO-04",
+      "tipo_produto": "Outro"
+    }
+  ],
+  "settings": {
+    "module_fiscal_enabled": false,
+    "module_installments_enabled": true,
+    "module_quick_sale_enabled": true,
+    "module_post_sales_enabled": true,
+    "module_global_tables_enabled": false,
+    "pre_sale_analysis_enabled": false
+  }
+}
