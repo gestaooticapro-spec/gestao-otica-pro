@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { DegreeInput } from '@/components/ui/DegreeInput'
 import { usePortalRequest } from './usePortalRequest'
 import {
   ArrowRight,
@@ -58,21 +59,31 @@ const EMPTY_PRESCRIPTION: PrescriptionDraftState = {
 function toDraftState(snapshot: TowerPreAttendanceItem['prescriptionSnapshot']): PrescriptionDraftState {
   if (!snapshot) return { ...EMPTY_PRESCRIPTION }
   return {
-    odSphere: snapshot.od?.sphere !== null && snapshot.od?.sphere !== undefined ? String(snapshot.od.sphere) : '',
-    odCylinder: snapshot.od?.cylinder !== null && snapshot.od?.cylinder !== undefined ? String(snapshot.od.cylinder) : '',
+    odSphere: formatDegreeDraft(snapshot.od?.sphere),
+    odCylinder: formatDegreeDraft(snapshot.od?.cylinder),
     odAxis: snapshot.od?.axis !== null && snapshot.od?.axis !== undefined ? String(snapshot.od.axis) : '',
-    oeSphere: snapshot.oe?.sphere !== null && snapshot.oe?.sphere !== undefined ? String(snapshot.oe.sphere) : '',
-    oeCylinder: snapshot.oe?.cylinder !== null && snapshot.oe?.cylinder !== undefined ? String(snapshot.oe.cylinder) : '',
+    oeSphere: formatDegreeDraft(snapshot.oe?.sphere),
+    oeCylinder: formatDegreeDraft(snapshot.oe?.cylinder),
     oeAxis: snapshot.oe?.axis !== null && snapshot.oe?.axis !== undefined ? String(snapshot.oe.axis) : '',
-    addition: snapshot.addition !== null && snapshot.addition !== undefined ? String(snapshot.addition) : '',
+    addition: formatDegreeDraft(snapshot.addition),
   }
 }
 
+function formatDegreeDraft(value: number | null | undefined) {
+  if (value === null || value === undefined) return ''
+  return value.toLocaleString('pt-BR', { signDisplay: 'always', minimumFractionDigits: 2, maximumFractionDigits: 20, useGrouping: false })
+}
+
+function hasPrescriptionValue(value: string) {
+  return value.trim() !== '' && value !== '+' && value !== '-'
+}
+
 function toPrescriptionInput(draft: PrescriptionDraftState): TowerPrescriptionFormInput {
+  const degree = (value: string) => hasPrescriptionValue(value) ? value : null
   return {
-    od: { sphere: draft.odSphere, cylinder: draft.odCylinder, axis: draft.odAxis },
-    oe: { sphere: draft.oeSphere, cylinder: draft.oeCylinder, axis: draft.oeAxis },
-    addition: draft.addition,
+    od: { sphere: degree(draft.odSphere), cylinder: degree(draft.odCylinder), axis: draft.odAxis },
+    oe: { sphere: degree(draft.oeSphere), cylinder: degree(draft.oeCylinder), axis: draft.oeAxis },
+    addition: degree(draft.addition),
   }
 }
 
@@ -101,7 +112,7 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
   const [prescription, setPrescription] = useState<PrescriptionDraftState>({ ...EMPTY_PRESCRIPTION })
   const [notes, setNotes] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string; submission?: boolean } | null>(null)
 
   const { pending: searching, run: fetchCustomers } = usePortalRequest()
   const [creatingCustomer, setCreatingCustomer] = useState(false)
@@ -206,7 +217,7 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
     if (submitting || refreshingQueue || busyItemId) return
     setMessage(null)
     if (!editingId && !selectedCustomer) {
-      setMessage({ type: 'err', text: 'Selecione ou cadastre um cliente antes de enviar para a Torre.' })
+      setMessage({ submission: true, type: 'err', text: 'Selecione ou cadastre um cliente antes de enviar para a Torre.' })
       return
     }
 
@@ -219,14 +230,14 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
           notes,
         })
         if (!result.success) {
-          setMessage({ type: 'err', text: result.message })
           await refreshQueue()
+          setMessage({ submission: true, type: 'err', text: result.message })
           return
         }
         await refreshQueue()
         resetForm()
         setSelectedCustomer(null)
-        setMessage({ type: 'ok', text: result.message })
+        setMessage({ submission: true, type: 'ok', text: result.message })
         return
       }
 
@@ -236,16 +247,16 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
         notes,
       })
       if (!result.success || !result.data) {
-        setMessage({ type: 'err', text: result.message })
+        setMessage({ submission: true, type: 'err', text: result.message })
         return
       }
       syncQueue([result.data, ...queue])
       resetForm()
       setSelectedCustomer(null)
       setQueueFilter('queued')
-      setMessage({ type: 'ok', text: result.message })
+      setMessage({ submission: true, type: 'ok', text: result.message })
     } catch {
-      setMessage({ type: 'err', text: 'Não foi possível salvar o pré-atendimento. Tente novamente.' })
+      setMessage({ submission: true, type: 'err', text: 'Não foi possível salvar o pré-atendimento. Tente novamente.' })
     } finally {
       setSubmitting(false)
     }
@@ -269,9 +280,17 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
     }
   }
 
+  const feedback = message && (
+    <p role={message.type === 'err' ? 'alert' : 'status'} className={`rounded-xl border px-3.5 py-3 text-sm ${message.type === 'ok'
+      ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-100'
+      : 'border-amber-300/25 bg-amber-300/10 text-amber-100'}`}>
+      {message.text}
+    </p>
+  )
+
   const busy = submitting || !!busyItemId || refreshingQueue
   const filteredQueue = queueFilter === 'all' ? queue : queue.filter(item => item.status === queueFilter)
-  const hasPrescription = Object.values(prescription).some(value => value.trim())
+  const hasPrescription = Object.values(prescription).some(hasPrescriptionValue)
   const queueFilters = [
     { id: 'all', label: 'Todos' },
     { id: 'queued', label: 'Na fila' },
@@ -295,13 +314,7 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
         </div>
 
         <div className="space-y-5 p-4 sm:p-5">
-          {message && (
-            <p role={message.type === 'err' ? 'alert' : 'status'} className={`rounded-xl border px-3.5 py-3 text-sm ${message.type === 'ok'
-              ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-100'
-              : 'border-amber-300/25 bg-amber-300/10 text-amber-100'}`}>
-              {message.text}
-            </p>
-          )}
+          {!message?.submission && feedback}
 
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -376,13 +389,13 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
                     <div className="grid grid-cols-3 gap-2">
                       {([['Sphere', 'Esférico'], ['Cylinder', 'Cilíndrico'], ['Axis', 'Eixo']] as const).map(([kind, fieldLabel]) => {
                         const key = `${eye}${kind}` as const
-                        return <Field key={key} label={fieldLabel} value={prescription[key]} onChange={value => setPrescription(previous => ({ ...previous, [key]: value }))} />
+                        return <Field key={key} kind={kind} name={kind === 'Cylinder' ? eye + '_cilindrico' : key} label={fieldLabel} value={prescription[key]} onChange={value => setPrescription(previous => ({ ...previous, [key]: value }))} />
                       })}
                     </div>
                   </fieldset>
                 ))}
                 <div className="max-w-[10rem]">
-                  <Field label="Adição" value={prescription.addition} onChange={value => setPrescription(previous => ({ ...previous, addition: value }))} />
+                  <Field kind="Addition" name="addition" label="Adição" value={prescription.addition} onChange={value => setPrescription(previous => ({ ...previous, addition: value }))} />
                 </div>
               </div>
             </details>
@@ -403,6 +416,7 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
               {!selectedCustomer && <p className="text-xs text-slate-400">Selecione um cliente para enviar.</p>}
             </div>
           </form>
+          {message?.submission && feedback}
         </div>
       </section>
 
@@ -506,11 +520,22 @@ const fieldStyle = `mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-
 const secondaryButton = `inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 text-sm font-semibold text-slate-200 hover:border-cyan-300/40 hover:bg-white/5 disabled:opacity-50 ${focusStyle}`
 const primaryButton = `inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-cyan-300 px-4 text-sm font-bold text-slate-950 hover:bg-cyan-200 disabled:opacity-50 ${focusStyle}`
 
-function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+function Field({ kind, name, label, value, onChange }: {
+  kind: 'Sphere' | 'Cylinder' | 'Axis' | 'Addition'
+  name: string
+  label: string
+  value: string
+  onChange: (value: string) => void
+}) {
+  const className = `${fieldStyle} tabular-nums`
   return (
     <label className="min-w-0 text-xs text-slate-300">
       {label}
-      <input inputMode="decimal" value={value} onChange={event => onChange(event.target.value)} className={`${fieldStyle} tabular-nums`} />
+      {kind === 'Axis' ? (
+        <input name={name} inputMode="numeric" value={value} onChange={event => onChange(event.target.value)} className={className} />
+      ) : (
+        <DegreeInput name={name} value={value} onChange={onChange} className={className} />
+      )}
     </label>
   )
 }
