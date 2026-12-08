@@ -983,4 +983,169 @@ test('Achado #7: controlador por chave do PDV mantem botoes desbloqueados em tod
     await flush()
     assert.equal(snap.isCheckingAttempt, false)
   }
+
+  // 8. Check(A) ainda pendente durante close(A) + B -> ao terminar close(A), isCheckingAttempt destrava e refresh dispara nova leitura imediatamente
+  {
+    const map = new Map()
+    const storage = {
+      getItem: (k) => (map.has(k) ? map.get(k) : null),
+      setItem: (k, v) => map.set(k, v),
+      removeItem: (k) => map.delete(k),
+    }
+    const defChecksA = []
+    const defChecksB = []
+    const defCloses = new Map()
+    let snap = null
+
+    writeStoredExpressAttemptRef(
+      { attemptKey: KEY_1, storeId: 1, userId: USER_1, modality: 'direct', createdAt: '2026-12-07T10:00:00Z' },
+      storage
+    )
+
+    const ctrl = createExpressPendingAttemptController({
+      storeId: 1,
+      getUserId: () => USER_1,
+      readAllRefs: (sid, uid) => readAllStoredExpressAttemptRefs(sid, storage, uid),
+      removeRef: (sid, key, uid) => removeStoredExpressAttemptRef(sid, key, storage, uid),
+      getAttemptStatus: async (_sid, key) => {
+        const d = makeDeferred()
+        if (key === KEY_1) defChecksA.push(d)
+        else defChecksB.push(d)
+        return d.promise
+      },
+      closeAttempt: async ({ attemptKey }) => {
+        const d = makeDeferred()
+        defCloses.set(attemptKey, d)
+        return d.promise
+      },
+      onStateChange: (s) => {
+        snap = s
+      },
+    })
+
+    // Start check(A) #0 and leave it pending
+    ctrl.refreshStoredAttempts()
+    assert.equal(defChecksA.length, 1)
+    assert.equal(snap.isCheckingAttempt, true)
+
+    // Start close(A) while check(A) #0 is STILL pending
+    const pCloseA = ctrl.handleClosePendingAttempt(true)
+
+    // Tab 2 adds B; operator closes B first
+    writeStoredExpressAttemptRef(
+      { attemptKey: KEY_2, storeId: 1, userId: USER_1, modality: 'direct', createdAt: '2026-12-07T10:05:00Z' },
+      storage
+    )
+    ctrl.refreshStoredAttempts()
+    defChecksB[0].resolve({ success: true, attempt: makeStatusView(KEY_2, 'reserved') })
+    await flush()
+    const pCloseB = ctrl.handleClosePendingAttempt(true)
+    defCloses.get(KEY_2).resolve({
+      success: true,
+      outcome: 'closed_no_sale',
+      canStartNew: true,
+      attempt: makeStatusView(KEY_2, 'closed_no_sale'),
+    })
+    await pCloseB
+
+    // close(A) fails while check(A) #0 is STILL pending -> MUST unlock immediately
+    defCloses.get(KEY_1).resolve({ success: false, message: 'Falha ao encerrar A com check antigo pendente' })
+    await pCloseA
+    assert.equal(snap.isCheckingAttempt, false)
+    assert.equal(snap.attemptFeedback, 'Falha ao encerrar A com check antigo pendente')
+
+    // refreshStoredAttempts() MUST NOT be blocked by stale pending check(A) #0!
+    ctrl.refreshStoredAttempts()
+    assert.equal(defChecksA.length, 2)
+    assert.equal(snap.isCheckingAttempt, true)
+
+    // Old check(A) #0 resolves late with stale committed -> MUST NOT close new check #1 or overwrite state
+    defChecksA[0].resolve({ success: true, attempt: makeStatusView(KEY_1, 'committed', { saleId: 123, saleStatus: 'Fechada' }) })
+    await flush()
+    assert.equal(snap.isCheckingAttempt, true)
+    assert.equal(snap.pendingAttemptState, null)
+
+    // Fresh check(A) #1 resolves -> updates state and unlocks
+    defChecksA[1].resolve({ success: true, attempt: makeStatusView(KEY_1, 'reserved') })
+    await flush()
+    assert.equal(snap.isCheckingAttempt, false)
+    assert.equal(snap.pendingAttemptState?.view.status, 'reserved')
+  }
+
+  // 9. Resposta antiga Pix Fechada apos Em Aberto nunca ressurge apos falha seguinte e nao permite apagar chave Pix
+  {
+    const map = new Map()
+    const storage = {
+      getItem: (k) => (map.has(k) ? map.get(k) : null),
+      setItem: (k, v) => map.set(k, v),
+      removeItem: (k) => map.delete(k),
+    }
+    const defChecks = []
+    let snap = null
+    writeStoredExpressAttemptRef(
+      { attemptKey: KEY_1, storeId: 1, userId: USER_1, modality: 'pix', createdAt: '2026-12-07T10:00:00Z' },
+      storage
+    )
+    const ctrl = createExpressPendingAttemptController({
+      storeId: 1,
+      getUserId: () => USER_1,
+      readAllRefs: (sid, uid) => readAllStoredExpressAttemptRefs(sid, storage, uid),
+      removeRef: (sid, key, uid) => removeStoredExpressAttemptRef(sid, key, storage, uid),
+      getAttemptStatus: async () => {
+        const d = makeDeferred()
+        defChecks.push(d)
+        return d.promise
+      },
+      closeAttempt: async () => ({ success: false, message: 'unused' }),
+      onStateChange: (s) => {
+        snap = s
+      },
+    })
+
+    // Check #0 started (Fechada response held), Check #1 started and returns Em Aberto
+    const ref = readAllStoredExpressAttemptRefs(1, storage, USER_1)[0]
+    const p0 = ctrl.checkPendingAttempt(ref)
+    const p1 = ctrl.checkPendingAttempt(ref)
+    defChecks[1].resolve({
+      success: true,
+      attempt: makeStatusView(KEY_1, 'committed', {
+        modality: 'pix',
+        saleId: 888,
+        saleStatus: 'Em Aberto',
+        pixChargeStatus: 'PAID',
+      }),
+    })
+    await p1
+    assert.equal(snap.pendingAttemptState?.view.saleStatus, 'Em Aberto')
+
+    // Stale Check #0 resolves late with Fechada -> MUST be ignored!
+    defChecks[0].resolve({
+      success: true,
+      attempt: makeStatusView(KEY_1, 'committed', {
+        modality: 'pix',
+        saleId: 888,
+        saleStatus: 'Fechada',
+        pixChargeStatus: 'PAID',
+      }),
+    })
+    await p0
+    assert.equal(snap.pendingAttemptState?.view.saleStatus, 'Em Aberto')
+
+    // Next check fails ({ success: false }) -> must fail closed (state = null), never resurrecting Fechada!
+    const p2 = ctrl.checkPendingAttempt(ref)
+    defChecks[2].resolve({ success: false, message: 'Erro temporario ao consultar Pix' })
+    await p2
+    assert.equal(snap.isCheckingAttempt, false)
+    assert.equal(snap.pendingAttemptState, null)
+    assert.equal(snap.attemptFeedback, 'Erro temporario ao consultar Pix')
+
+    // Attempting resetAttempt on Pix without verified Fechada preserves the key
+    ctrl.resetAttempt(KEY_1, KEY_1)
+    assert.equal(readAllStoredExpressAttemptRefs(1, storage, USER_1).length, 1)
+    defChecks[3]?.reject(new Error('NETWORK_DOWN'))
+    await flush()
+    assert.equal(snap.isCheckingAttempt, false)
+    assert.equal(snap.pendingAttemptState, null)
+    assert.equal(readAllStoredExpressAttemptRefs(1, storage, USER_1).length, 1)
+  }
 })

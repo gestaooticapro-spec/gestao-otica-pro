@@ -36,8 +36,8 @@ export type ExpressPendingAttemptControllerDeps = {
 
 /**
  * Coordinates Express pending-attempt status checks and closures per attemptKey so
- * concurrent multi-tab or multi-key operations cannot overwrite unrelated keys or
- * strand the UI in a permanently locked loading state.
+ * concurrent multi-tab or multi-key operations cannot overwrite newer results, resurrect
+ * stale cached views after failures/reopens, or leave loading buttons stuck.
  */
 export function createExpressPendingAttemptController(deps: ExpressPendingAttemptControllerDeps) {
   let pendingAttemptRef: StoredExpressAttemptRef | null = null
@@ -49,7 +49,6 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
   const keySeqMap = new Map<string, number>()
   const closingKeys = new Set<string>()
   const checkingSeqByKey = new Map<string, number>()
-  const committedViewByKey = new Map<string, ExpressAttemptStatusView>()
 
   const nextSeq = (attemptKey: string): number => {
     const next = (keySeqMap.get(attemptKey) ?? 0) + 1
@@ -60,8 +59,13 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
   const isLatest = (attemptKey: string, seq: number): boolean =>
     keySeqMap.get(attemptKey) === seq
 
+  const hasActiveCheck = (attemptKey: string): boolean => {
+    const checkSeq = checkingSeqByKey.get(attemptKey)
+    return checkSeq !== undefined && isLatest(attemptKey, checkSeq)
+  }
+
   const computeIsBusy = (): boolean =>
-    Boolean(activeHeadKey && (closingKeys.has(activeHeadKey) || checkingSeqByKey.has(activeHeadKey)))
+    Boolean(activeHeadKey && (closingKeys.has(activeHeadKey) || hasActiveCheck(activeHeadKey)))
 
   const emit = () => {
     deps.onStateChange({
@@ -109,8 +113,12 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
           res.attempt.status === 'expired' ||
           res.attempt.status === 'failed_before_sale')
       ) {
+        if (!isLatest(targetKey, seq)) {
+          return
+        }
         deps.removeRef(deps.storeId, targetKey, deps.getUserId())
-        committedViewByKey.delete(targetKey)
+        nextSeq(targetKey)
+        checkingSeqByKey.delete(targetKey)
         const remaining = deps.readAllRefs(deps.storeId, deps.getUserId())
         pendingAttemptsCount = remaining.length
 
@@ -118,16 +126,10 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
           const nextRef = remaining[0] ?? null
           activeHeadKey = nextRef?.attemptKey ?? null
           pendingAttemptRef = nextRef
-          pendingAttemptState =
-            nextRef && committedViewByKey.has(nextRef.attemptKey)
-              ? { attemptKey: nextRef.attemptKey, view: committedViewByKey.get(nextRef.attemptKey)! }
-              : null
+          pendingAttemptState = null
           deps.onAttemptCleared?.()
-          if (checkingSeqByKey.get(targetKey) === seq) {
-            checkingSeqByKey.delete(targetKey)
-          }
           emit()
-          if (nextRef && !closingKeys.has(nextRef.attemptKey) && !checkingSeqByKey.has(nextRef.attemptKey)) {
+          if (nextRef && !closingKeys.has(nextRef.attemptKey) && !hasActiveCheck(nextRef.attemptKey)) {
             void checkPendingAttempt(nextRef)
           }
         } else {
@@ -136,31 +138,22 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
         return
       }
 
-      if (res.success && res.attempt.status === 'committed') {
-        committedViewByKey.set(targetKey, res.attempt)
-      }
-
       if (!isLatest(targetKey, seq) || activeHeadKey !== targetKey) {
         return
       }
 
       if (!res.success) {
-        const committed = committedViewByKey.get(targetKey)
-        pendingAttemptState = committed ? { attemptKey: targetKey, view: committed } : null
+        pendingAttemptState = null
         attemptFeedback = res.message
         emit()
         return
       }
 
-      const committed = committedViewByKey.get(targetKey)
-      const resolvedView =
-        committed && res.attempt.status !== 'committed' ? committed : res.attempt
-      pendingAttemptState = { attemptKey: targetKey, view: resolvedView }
+      pendingAttemptState = { attemptKey: targetKey, view: res.attempt }
       emit()
     } catch {
       if (isLatest(targetKey, seq) && activeHeadKey === targetKey && !closingKeys.has(targetKey)) {
-        const committed = committedViewByKey.get(targetKey)
-        pendingAttemptState = committed ? { attemptKey: targetKey, view: committed } : null
+        pendingAttemptState = null
         attemptFeedback =
           'Não foi possível confirmar o estado da tentativa anterior. Tente consultar novamente.'
         emit()
@@ -187,11 +180,10 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
     }
 
     if (pendingAttemptState?.attemptKey !== head.attemptKey) {
-      const committed = committedViewByKey.get(head.attemptKey)
-      pendingAttemptState = committed ? { attemptKey: head.attemptKey, view: committed } : null
+      pendingAttemptState = null
     }
 
-    if (closingKeys.has(head.attemptKey) || checkingSeqByKey.has(head.attemptKey)) {
+    if (closingKeys.has(head.attemptKey) || hasActiveCheck(head.attemptKey)) {
       emit()
       return
     }
@@ -208,6 +200,7 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
 
     const targetKey = currentHead.attemptKey
     const seq = nextSeq(targetKey)
+    checkingSeqByKey.delete(targetKey)
     closingKeys.add(targetKey)
     attemptFeedback = null
     emit()
@@ -223,8 +216,8 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
 
       if (res.success && res.canStartNew) {
         deps.removeRef(deps.storeId, targetKey, deps.getUserId())
-        committedViewByKey.delete(targetKey)
         nextSeq(targetKey)
+        checkingSeqByKey.delete(targetKey)
         const remaining = deps.readAllRefs(deps.storeId, deps.getUserId())
         pendingAttemptsCount = remaining.length
 
@@ -232,10 +225,7 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
           const nextRef = remaining[0] ?? null
           activeHeadKey = nextRef?.attemptKey ?? null
           pendingAttemptRef = nextRef
-          pendingAttemptState =
-            nextRef && committedViewByKey.has(nextRef.attemptKey)
-              ? { attemptKey: nextRef.attemptKey, view: committedViewByKey.get(nextRef.attemptKey)! }
-              : null
+          pendingAttemptState = null
           deps.onAttemptCleared?.()
 
           if (nextRef) {
@@ -243,7 +233,7 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
               attemptFeedback =
                 'Tentativa encerrada. O encerramento da outra tentativa pendente já está em andamento.'
               emit()
-            } else if (checkingSeqByKey.has(nextRef.attemptKey)) {
+            } else if (hasActiveCheck(nextRef.attemptKey)) {
               attemptFeedback = 'Tentativa encerrada. Ainda há outra tentativa pendente em outra aba.'
               emit()
             } else {
@@ -262,8 +252,8 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
       }
 
       if (res.success && res.outcome === 'already_committed') {
-        committedViewByKey.set(targetKey, res.attempt)
         nextSeq(targetKey)
+        checkingSeqByKey.delete(targetKey)
         if (activeHeadKey === targetKey) {
           pendingAttemptState = { attemptKey: targetKey, view: res.attempt }
           attemptFeedback = 'A venda original já foi confirmada para esta chave.'
@@ -277,25 +267,24 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
       }
 
       if (!res.success) {
+        pendingAttemptState = null
         attemptFeedback = res.message
         emit()
         return
       }
 
       if (res.outcome === 'reservation_found') {
-        const committed = committedViewByKey.get(targetKey)
         pendingAttemptState = {
           attemptKey: targetKey,
-          view: committed || res.attempt,
+          view: res.attempt,
         }
-        attemptFeedback = committed
-          ? 'A venda original já foi confirmada para esta chave.'
-          : 'Reserva localizada no servidor. Retome a venda ou confirme o encerramento.'
+        attemptFeedback = 'Reserva localizada no servidor. Retome a venda ou confirme o encerramento.'
         emit()
       }
     } catch {
       closingKeys.delete(targetKey)
       if (isLatest(targetKey, seq) && activeHeadKey === targetKey) {
+        pendingAttemptState = null
         attemptFeedback =
           'A resposta do encerramento se perdeu. Consulte novamente pela mesma chave antes de tentar outra venda.'
         emit()
@@ -323,7 +312,7 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
           currentView.saleStatus === null)
       if (!isLockedOpenPix) {
         deps.removeRef(deps.storeId, keyToRemove, deps.getUserId())
-        committedViewByKey.delete(keyToRemove)
+        checkingSeqByKey.delete(keyToRemove)
         nextSeq(keyToRemove)
       }
     }
@@ -337,6 +326,6 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
     resetAttempt,
     getSnapshot,
     isClosingKey: (attemptKey: string) => closingKeys.has(attemptKey),
-    isCheckingKey: (attemptKey: string) => checkingSeqByKey.has(attemptKey),
+    isCheckingKey: (attemptKey: string) => hasActiveCheck(attemptKey),
   }
 }
