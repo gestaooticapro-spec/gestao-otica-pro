@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getAiConfigCatalogData, getAiSuggestionConfig } from '@/lib/actions/store.actions'
+import { loadStoreAiConfigCatalogDataInternal, loadStoreAiSuggestionConfigInternal } from '@/lib/server/store-ai-config.internal'
 import { sanitizeAiSuggestionConfig } from '@/lib/ai-suggestion-config'
 import type { AiSuggestionConfig } from '@/lib/types/ai-config.types'
 import type { Json } from '@/lib/database.types'
@@ -11,16 +11,11 @@ import { authorizeTowerRemoteConfigSession } from '@/lib/server/tower-remote-con
 export const dynamic = 'force-dynamic'
 
 const paramsSchema = z.object({ publicCode: z.string().regex(/^[A-Za-z0-9_-]{32}$/) })
-type StoreSettingsRow = { settings: Json | null }
-type TowerStoresApi = {
-  select: (columns: string) => {
-    eq: (column: string, value: number) => {
-      single: () => PromiseLike<{ data: StoreSettingsRow | null; error: unknown }>
-    }
-  }
-  update: (values: { settings: Json }) => {
-    eq: (column: string, value: number) => PromiseLike<{ error: unknown }>
-  }
+type TowerRpcClient = {
+  rpc: (
+    fn: string,
+    args: { p_store_id: number; p_patch: Json }
+  ) => PromiseLike<{ data: Json | null; error: { message?: string } | null }>
 }
 
 function json(payload: Record<string, unknown>, status = 200) {
@@ -40,8 +35,8 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ pu
 
   try {
     const [config, catalogData] = await Promise.all([
-      getAiSuggestionConfig(authorization.session.storeId),
-      getAiConfigCatalogData(authorization.session.storeId),
+      loadStoreAiSuggestionConfigInternal(authorization.session.storeId),
+      loadStoreAiConfigCatalogDataInternal(authorization.session.storeId),
     ])
     return json({ config, ...catalogData })
   } catch {
@@ -58,20 +53,24 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pu
 
   try {
     const nextConfig = sanitizeAiSuggestionConfig(body)
-    const stores = createAdminClient().from('stores') as unknown as TowerStoresApi
-    const { data: store, error: storeError } = await stores
-      .select('settings')
-      .eq('id', authorization.session.storeId)
-      .single()
-    if (storeError || !store) return json({ error: 'Loja da Torre indisponível.' }, 404)
-
-    const currentSettings = store.settings && typeof store.settings === 'object' && !Array.isArray(store.settings)
-      ? store.settings
-      : {}
-    const { error } = await stores
-      .update({ settings: { ...currentSettings, ai_suggestion_config: nextConfig } as unknown as Json })
-      .eq('id', authorization.session.storeId)
-    if (error) return json({ error: 'Não foi possível salvar as decisões comerciais.' }, 503)
+    const admin = createAdminClient() as unknown as TowerRpcClient
+    const { data, error } = await admin.rpc('merge_store_settings_service_atomic', {
+      p_store_id: authorization.session.storeId,
+      p_patch: { ai_suggestion_config: nextConfig } as unknown as Json,
+    })
+    if (error) {
+      const status = typeof error.message === 'string' && /nao encontrada/i.test(error.message) ? 404 : 503
+      return json(
+        {
+          error:
+            status === 404
+              ? 'Loja da Torre indisponível.'
+              : 'Não foi possível salvar as decisões comerciais.',
+        },
+        status
+      )
+    }
+    if (!data) return json({ error: 'Loja da Torre indisponível.' }, 404)
 
     revalidatePath(`/torre/${authorization.session.storeId}`)
     return json({ success: true, message: 'Decisões comerciais salvas.' })

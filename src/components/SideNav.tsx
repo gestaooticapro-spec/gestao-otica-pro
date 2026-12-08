@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useModals } from '@/lib/contexts/ModalsContext';
 import { useStoreModules } from '@/lib/contexts/StoreModulesContext';
+import { useTenantFeatures } from '@/lib/contexts/TenantFeaturesContext';
 import { logoutAndRedirect } from '@/lib/auth/logout';
 
 type Role = 'admin' | 'manager' | 'store_operator' | 'vendedor' | 'tecnico';
@@ -111,7 +112,8 @@ const MENU_STRUCTURE: MenuGroup[] = [
         allowedRoles: ['admin', 'manager', 'store_operator'],
         subItems: [
             // Separador após Livro Caixa
-            { label: 'Livro Caixa', icon: DollarSign, route: '/dashboard/loja/[id]/financeiro/caixa', allowedRoles: ['admin', 'manager', 'store_operator'], withSeparator: true },
+            { label: 'Livro Caixa', icon: DollarSign, route: '/dashboard/loja/[id]/financeiro/caixa', allowedRoles: ['admin', 'manager', 'store_operator'] },
+            { label: 'Fechamento Diário', icon: FileSpreadsheet, route: '/dashboard/loja/[id]/financeiro/fechamento-diario', allowedRoles: ['admin', 'manager', 'store_operator'], withSeparator: true },
 
             { label: 'Pós-Venda', icon: HeartHandshake, route: '/dashboard/loja/[id]/pos-venda', allowedRoles: ['admin', 'manager', 'store_operator', 'vendedor'] },
 
@@ -161,6 +163,7 @@ export default function SideNav({ userRole, storeId, storeName, logoUrl }: SideN
     const router = useRouter();
     const pathname = usePathname();
     const modules = useStoreModules();
+    const tenantFeatures = useTenantFeatures();
 
     // --- ESTADOS ---
     const [isMainCollapsed, setIsMainCollapsed] = useState(true);
@@ -234,6 +237,8 @@ export default function SideNav({ userRole, storeId, storeName, logoUrl }: SideN
                         if (sub.route.includes('/tabela-precos')) return modules.globalTables;
                         if (sub.route.includes('/catalogo-global')) return modules.globalTables;
                         if (sub.route.includes('/reports/avaliacoes')) return modules.evaluation;
+                        if (sub.route.includes('/financeiro/fechamento-diario')) return tenantFeatures.daily_closing_email_enabled;
+                        return true;
                         return true;
                     }).map(sub => {
                         let activeClass = 'bg-white/10 text-white font-bold border border-white/10 shadow-lg';

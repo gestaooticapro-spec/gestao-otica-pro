@@ -16,6 +16,7 @@ import {
 } from '@/lib/pix/sicredi-client.server'
 import { issueEmployeeAuthorization, verifyEmployeeAuthorization } from '@/lib/server/employee-authorization'
 import type { StoreSettings } from '@/lib/store-modules'
+import { extractVerifiedSicrediSettlement, formatSaoPauloDateKey } from '@/lib/pix/sicredi-settlement'
 
 export type PixSaleCharge = {
   id: number
@@ -257,7 +258,16 @@ export async function createPixSaleChargeWithExpressAuthorization(input: z.input
     })
     const result = await createPixSaleCharge({ storeId: data.storeId, vendaId: data.vendaId, amount: data.amount, authorizationToken })
     if (!result.success) {
-      await admin.from('vendas').update({ status: 'Cancelada', data_fechamento: new Date().toISOString(), valor_restante: 0 }).eq('id', data.vendaId).eq('status', 'Em Aberto')
+      const discardRes = await admin.rpc('discard_express_pix_sale_atomic', {
+        p_store_id: data.storeId,
+        p_tenant_id: profile.tenant_id,
+        p_user_id: userId,
+        p_venda_id: data.vendaId,
+        p_charge_id: null,
+      })
+      if (discardRes?.error) {
+        await admin.from('vendas').update({ status: 'Cancelada', data_fechamento: new Date().toISOString(), valor_restante: 0 }).eq('id', data.vendaId).eq('status', 'Em Aberto')
+      }
     }
     return result
   } catch (error) {
@@ -283,10 +293,15 @@ export async function refreshPixSaleCharge(input: z.input<typeof ChargeSchema>):
           : remote.status === 'REMOVIDA_PELO_USUARIO_RECEBEDOR'
             ? 'CANCELLED'
             : 'PENDING'
+        const verifiedSettlement = status === 'PAID' ? extractVerifiedSicrediSettlement(remote.raw, row.amount, row.txid) : null
         const { data: reconciled } = await table(admin)
           .update({
             status,
-            paid_at: status === 'PAID' ? row.paid_at || new Date().toISOString() : row.paid_at,
+            paid_at: status === 'PAID' ? verifiedSettlement?.settledAtIso || row.paid_at || new Date().toISOString() : row.paid_at,
+            provider_settled_at: verifiedSettlement?.settledAtIso || row.provider_settled_at || null,
+            provider_end_to_end_id: verifiedSettlement?.endToEndId || row.provider_end_to_end_id || null,
+            provider_settlement_amount: verifiedSettlement?.settlementAmount ?? row.provider_settlement_amount ?? null,
+            settlement_date_origin: verifiedSettlement?.dateOrigin || row.settlement_date_origin || null,
             cancelled_at: status === 'CANCELLED' ? row.cancelled_at || new Date().toISOString() : row.cancelled_at,
             provider_response: remote.raw,
             updated_at: new Date().toISOString(),
@@ -351,7 +366,8 @@ export async function refreshPixSaleCharge(input: z.input<typeof ChargeSchema>):
     if (row.status === 'PENDING') {
       const remote = await getSicrediImmediateCharge(row.txid)
       const status = remote.status === 'CONCLUIDA' ? 'PAID' : remote.status === 'REMOVIDA_PELO_USUARIO_RECEBEDOR' ? 'CANCELLED' : 'PENDING'
-      const { data: updated } = await table(admin).update({ status, paid_at: status === 'PAID' ? new Date().toISOString() : row.paid_at, provider_response: remote.raw, updated_at: new Date().toISOString() }).eq('id', row.id).eq('status', 'PENDING').select('*').maybeSingle()
+      const verifiedSettlement = status === 'PAID' ? extractVerifiedSicrediSettlement(remote.raw, row.amount, row.txid) : null
+      const { data: updated } = await table(admin).update({ status, paid_at: status === 'PAID' ? verifiedSettlement?.settledAtIso || new Date().toISOString() : row.paid_at, provider_settled_at: verifiedSettlement?.settledAtIso || row.provider_settled_at || null, provider_end_to_end_id: verifiedSettlement?.endToEndId || row.provider_end_to_end_id || null, provider_settlement_amount: verifiedSettlement?.settlementAmount ?? row.provider_settlement_amount ?? null, settlement_date_origin: verifiedSettlement?.dateOrigin || row.settlement_date_origin || null, provider_response: remote.raw, updated_at: new Date().toISOString() }).eq('id', row.id).eq('status', 'PENDING').select('*').maybeSingle()
       if (!updated) {
         const { data: current } = await table(admin).select('*').eq('id', row.id).maybeSingle()
         if (!current) throw new Error('Cobranca Pix nao encontrada.')
@@ -415,7 +431,11 @@ async function settleSaleCharge(admin: any, row: any) {
     forma_pagamento: 'Pix Sicredi',
     valor_pago: row.amount,
     parcelas: 1,
-    data_pagamento: new Date().toISOString().slice(0, 10),
+    data_pagamento: (() => {
+      const verified = extractVerifiedSicrediSettlement(row.provider_response, row.amount, row.txid)
+      if (verified) return verified.businessDateSaoPaulo
+      return formatSaoPauloDateKey(row.paid_at || new Date())
+    })(),
     obs,
     created_by_user_id: row.created_by_user_id,
   }).select('id').single()
@@ -457,7 +477,8 @@ export async function processSicrediPixSaleWebhook(txid: string) {
   if (!row) return false
   const remote = await getSicrediImmediateCharge(txid)
   const status = remote.status === 'CONCLUIDA' ? 'PAID' : remote.status === 'REMOVIDA_PELO_USUARIO_RECEBEDOR' ? 'CANCELLED' : row.status
-  const { data: updated } = await table(admin).update({ status, paid_at: status === 'PAID' ? row.paid_at || new Date().toISOString() : row.paid_at, provider_response: remote.raw, updated_at: new Date().toISOString() }).eq('id', row.id).select('*').single()
+  const verifiedSettlement = status === 'PAID' ? extractVerifiedSicrediSettlement(remote.raw, row.amount, row.txid) : null
+  const { data: updated } = await table(admin).update({ status, paid_at: status === 'PAID' ? verifiedSettlement?.settledAtIso || row.paid_at || new Date().toISOString() : row.paid_at, provider_settled_at: verifiedSettlement?.settledAtIso || row.provider_settled_at || null, provider_end_to_end_id: verifiedSettlement?.endToEndId || row.provider_end_to_end_id || null, provider_settlement_amount: verifiedSettlement?.settlementAmount ?? row.provider_settlement_amount ?? null, settlement_date_origin: verifiedSettlement?.dateOrigin || row.settlement_date_origin || null, provider_response: remote.raw, updated_at: new Date().toISOString() }).eq('id', row.id).select('*').single()
   if (status === 'PAID' && updated) await settleSaleCharge(admin, updated)
   return true
 }

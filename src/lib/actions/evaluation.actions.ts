@@ -7,6 +7,8 @@ import { Database } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
 import { authorizeTowerStoreAccess } from '@/lib/server/tower-device-web-session'
 import { getNewSaleBillingGuard } from '@/lib/billing/billing-guard'
+import { validateIndicatedByInput, type IndicatedByInput } from '@/lib/tenant-features'
+import { getTenantFeatureSettingsForStore } from '@/lib/actions/tenant-features.actions'
 
 type PreSaleSettings = {
   pre_sale_analysis_enabled?: boolean
@@ -272,6 +274,13 @@ const CreateSaleFromEvaluationSchema = z.object({
   finalPrice: z.coerce.number().nullable().optional(),
   commercialSummary: z.string().nullable().optional(),
   optionSnapshot: z.record(z.string(), z.unknown()).nullable().optional(),
+  indicatedBy: z
+    .object({
+      status: z.enum(['informed', 'none_explicit']),
+      name: z.string().max(120).nullable().optional(),
+    })
+    .nullable()
+    .optional(),
 })
 
 function normalizeText(value: string | null | undefined) {
@@ -1052,6 +1061,24 @@ export async function createSaleAndServiceOrderFromEvaluation(
       return { success: false, message: 'Nao foi possivel identificar o titular para criar a venda.' }
     }
 
+    let indicatedByStatus: 'informed' | 'none_explicit' | null = null
+    let indicatedByName: string | null = null
+    if (typeof getTenantFeatureSettingsForStore === 'function' && typeof validateIndicatedByInput === 'function') {
+      const featureRes = await getTenantFeatureSettingsForStore(data.storeId)
+      if (!featureRes.success) {
+        return { success: false, message: featureRes.message }
+      }
+      const indValidation = validateIndicatedByInput(
+        featureRes.data.indicated_by_enabled,
+        (data.indicatedBy as IndicatedByInput | null | undefined) ?? null
+      )
+      if (!indValidation.ok) {
+        return { success: false, message: indValidation.message }
+      }
+      indicatedByStatus = indValidation.status
+      indicatedByName = indValidation.name
+    }
+
     let tenantCommercialOffer: {
       id: string
       display_name: string | null
@@ -1087,6 +1114,7 @@ export async function createSaleAndServiceOrderFromEvaluation(
         valor_total: 0,
         valor_desconto: 0,
         valor_final: 0,
+        ...(indicatedByStatus !== null ? { indicado_por_status: indicatedByStatus, indicado_por: indicatedByName } : {}),
       })
       .select('*')
       .single()

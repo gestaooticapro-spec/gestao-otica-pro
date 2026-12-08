@@ -19,6 +19,7 @@ import type { StoreSettings } from '@/lib/store-modules'
 import { sendManualWhatsApp } from '@/lib/actions/manual-whatsapp.actions'
 import { isSicrediPilotStoreCnpj } from '@/lib/pix/sicredi-availability'
 import { verifyEmployeeAuthorization } from '@/lib/server/employee-authorization'
+import { extractVerifiedSicrediSettlement, formatSaoPauloDateKey } from '@/lib/pix/sicredi-settlement'
 
 type PixChargeStatus = 'CREATING' | 'PENDING' | 'PAID' | 'EXPIRED' | 'CANCELLED' | 'DIVERGENT' | 'ERROR'
 
@@ -242,12 +243,17 @@ async function expireLocalChargeIfNeeded(admin: any, row: any) {
 async function reconcileChargeWithSicredi(admin: any, row: any) {
   const remote = await getSicrediImmediateCharge(row.txid)
   const status = mapSicrediStatus(remote.status, row.expires_at || null, true)
+  const verifiedSettlement = status === 'PAID' ? extractVerifiedSicrediSettlement(remote.raw, row.amount, row.txid) : null
   const { data: updated, error } = await pixChargesTable(admin)
     .update({
       status,
       pix_copy_paste: remote.pixCopyPaste || row.pix_copy_paste,
       location: remote.location || row.location,
-      paid_at: status === 'PAID' ? row.paid_at || new Date().toISOString() : row.paid_at,
+      paid_at: status === 'PAID' ? verifiedSettlement?.settledAtIso || row.paid_at || new Date().toISOString() : row.paid_at,
+      provider_settled_at: verifiedSettlement?.settledAtIso || row.provider_settled_at || null,
+      provider_end_to_end_id: verifiedSettlement?.endToEndId || row.provider_end_to_end_id || null,
+      provider_settlement_amount: verifiedSettlement?.settlementAmount ?? row.provider_settlement_amount ?? null,
+      settlement_date_origin: verifiedSettlement?.dateOrigin || row.settlement_date_origin || null,
       provider_response: remote.raw,
       updated_at: new Date().toISOString(),
     })
@@ -279,7 +285,11 @@ async function settleConfirmedPixCharge(admin: any, row: any) {
     p_tenant_id: row.tenant_id,
     p_received_amount: receivedAmount,
     p_interest_amount: interestAmount,
-    p_received_on: new Date().toISOString().slice(0, 10),
+    p_received_on: (() => {
+      const verified = extractVerifiedSicrediSettlement(row.provider_response, receivedAmount, row.txid)
+      if (verified) return verified.businessDateSaoPaulo
+      return formatSaoPauloDateKey(row.paid_at || new Date())
+    })(),
     p_strategy: row.strategy,
     p_receipts: {
       idempotency_key: idempotencyKey,

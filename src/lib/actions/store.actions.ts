@@ -108,6 +108,12 @@ function hasValidImageSignature(bytes: Uint8Array, mimeType: keyof typeof STORE_
         && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP'
 }
 
+import {
+    loadStoreAiConfigCatalogDataInternal,
+    loadStoreAiSuggestionConfigInternal,
+    loadStoreRowInternal,
+} from '@/lib/server/store-ai-config.internal'
+
 export async function getStoreProfile(storeId: number): Promise<StoreRow | null> {
     if (!Number.isSafeInteger(storeId) || storeId <= 0) return null
 
@@ -115,17 +121,12 @@ export async function getStoreProfile(storeId: number): Promise<StoreRow | null>
         const { data: { user } } = await createClient().auth.getUser()
         if (!user) return null
 
-        const profile = await getProfileByAdmin(user.id) as Pick<Database['public']['Tables']['profiles']['Row'], 'role' | 'tenant_id' | 'store_id'> | null
+        const profile = await getProfileByAdmin(user.id) as ProfileRow | null
         if (!profile?.tenant_id || !profile.role || ['tower_user', 'platform_admin'].includes(profile.role)) return null
         if (profile.role !== 'admin' && profile.store_id !== storeId) return null
 
-        const { data } = await createAdminClient().from('stores')
-            .select('*')
-            .eq('id', storeId)
-            .eq('tenant_id', profile.tenant_id)
-            .single()
-
-        return data
+        const data = await loadStoreRowInternal(storeId)
+        return data?.tenant_id === profile.tenant_id ? data : null
     } catch {
         return null
     }
@@ -150,7 +151,13 @@ export async function updateStoreProfile(
     }
 
     const storeId = parseInt(formData.get('id') as string, 10)
-    if (profile.role === 'tower_user' || profile.role === 'platform_admin' || (profile.role !== 'admin' && profile.store_id !== storeId)) {
+    if (!profile.tenant_id || !Number.isSafeInteger(storeId) || storeId <= 0) {
+        return { success: false, message: 'Acesso negado.' }
+    }
+    if (profile.role !== 'admin' && profile.role !== 'manager') {
+        return { success: false, message: 'Permissão negada. Apenas gerentes alteram dados da loja.' }
+    }
+    if (profile.role !== 'admin' && profile.store_id !== storeId) {
         return { success: false, message: 'Acesso negado.' }
     }
 
@@ -196,7 +203,6 @@ export async function updateStoreProfile(
         if (!currentStore) {
             return { success: false, message: 'Loja nao encontrada.' }
         }
-        const currentSettings = ((currentStore?.settings || {}) as StoreSettings | Json) as StoreSettings
         const certFile = formData.get('certificate_file')
         const certificateFile = certFile instanceof File && certFile.size > 0 ? certFile : null
         const certificatePasswordRaw = formData.get('certificate_password')
@@ -231,8 +237,6 @@ export async function updateStoreProfile(
                 console.error('Erro na sincronização fiscal:', syncResult.results)
             }
         }
-
-        updateData.settings = currentSettings
 
         const { error: updateError } = await storesTable
             .update(updateData)
@@ -298,15 +302,21 @@ export async function updateStoreSettings(storeId: number, newSettings: Partial<
         return { success: false, message: 'Perfil não encontrado.' }
     }
 
-    if (profile.role === 'tower_user' || profile.role === 'platform_admin' || (profile.role !== 'admin' && profile.store_id !== storeId)) {
+    if (!profile.tenant_id) {
+        return { success: false, message: 'Perfil sem empresa vinculada.' }
+    }
+
+    if (profile.role !== 'admin' && profile.role !== 'manager') {
+        return { success: false, message: 'Permissão negada. Apenas gerentes alteram recursos da loja.' }
+    }
+
+    if (profile.role !== 'admin' && profile.store_id !== storeId) {
         return { success: false, message: 'Acesso negado.' }
     }
 
-    const storesTable = createAdminClient().from('stores') as unknown as StoreTableApi
-
     try {
         const currentStore = await getStoreProfile(storeId)
-        if (!currentStore) {
+        if (!currentStore || currentStore.tenant_id !== profile.tenant_id) {
             return { success: false, message: 'Loja não encontrada.' }
         }
 
@@ -314,16 +324,12 @@ export async function updateStoreSettings(storeId: number, newSettings: Partial<
             return { success: false, message: 'A integração Pix Sicredi está liberada somente para a Ótica Ocular.' }
         }
 
-        const currentSettings = ((currentStore.settings || {}) as StoreSettings | Json) as StoreSettings
-        
-        const updatedSettings = {
-            ...currentSettings,
-            ...newSettings
-        }
-
-        const { error: updateError } = await storesTable
-            .update({ settings: updatedSettings as Json })
-            .eq('id', storeId)
+        const { error: updateError } = await (createAdminClient() as any).rpc('merge_store_settings_atomic', {
+            p_user_id: user.id,
+            p_store_id: storeId,
+            p_tenant_id: profile.tenant_id,
+            p_patch: newSettings as unknown as Json,
+        })
 
         if (updateError) {
             return { success: false, message: `Erro ao salvar recursos: ${updateError.message}` }
@@ -339,181 +345,19 @@ export async function updateStoreSettings(storeId: number, newSettings: Partial<
 }
 
 import {
-    AiSuggestionConfig, AiConfigCatalogInfo, AiConfigBrandsByCategory, AiLabPreference,
-    AI_SUGGESTION_CONFIG_DEFAULTS, CLINICAL_CATEGORY_LABELS, AiStoreProfileLevel, AiStoreInvestmentProfile
+    AiSuggestionConfig, AiConfigCatalogInfo, AiConfigBrandsByCategory,
 } from '@/lib/types/ai-config.types'
 
 // ================================================================
 // AI SUGGESTION CONFIG
 // ================================================================
 
-type ActiveCatalogActivationRow = {
-    global_version_id: string | null
-}
-
-type ActiveCatalogVersionRow = {
-    id: string | null
-    laboratorio: string | null
-}
-
-type AiCatalogActivationRow = {
-    id: number | string
-    global_version_id: string | null
-}
-
-type AiCatalogVersionInfoRow = {
-    id: string
-    laboratorio: string
-    versao: string
-}
-
-type AiTenantOfferRow = {
-    global_offer_id: string | null
-}
-
-type AiLensOfferRow = {
-    family_id: string | null
-    clinical_category: string | null
-    raw_label: string | null
-    canonical_label: string | null
-}
-
-type AiLensFamilyRow = {
-    id: string
-    nome: string
-    clinical_category: string | null
-}
-
-function resolveConfigBrandLabel(family: AiLensFamilyRow, offer: AiLensOfferRow): string {
-    if (family.clinical_category !== 'mista') return family.nome
-
-    const descriptor = `${offer.raw_label || ''} ${offer.canonical_label || ''}`
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-
-    if (descriptor.includes('stellest')) return 'Stellest'
-    if (descriptor.includes('miyosmart')) return 'MiYOSMART'
-    if (descriptor.includes('miokids')) return 'MioKids'
-    if (descriptor.includes('eyezen kids')) return 'Eyezen Kids'
-    if (descriptor.includes('airwear') && descriptor.includes('kids')) return 'Airwear Kids'
-
-    return family.nome
-}
-
-async function getActiveCatalogLabPreferences(storeId: number): Promise<AiLabPreference[]> {
-    const supabaseAdmin = createAdminClient()
-
-    const { data: activations } = await supabaseAdmin
-        .from('tenant_catalog_activations')
-        .select('global_version_id')
-        .eq('store_id', storeId)
-        .eq('status', 'active')
-
-    const activeActivations = (activations || []) as ActiveCatalogActivationRow[]
-    const versionIds = [
-        ...new Set(
-            activeActivations
-                .map((activation) => activation.global_version_id)
-                .filter((versionId): versionId is string => Boolean(versionId)),
-        ),
-    ]
-    if (!versionIds.length) return []
-
-    const { data: versions } = await supabaseAdmin
-        .from('global_catalog_versions')
-        .select('id,laboratorio')
-        .in('id', versionIds)
-
-    const activeVersions = (versions || []) as ActiveCatalogVersionRow[]
-
-    return activeVersions
-        .filter((version): version is { id: string; laboratorio: string } =>
-            Boolean(version.id && version.laboratorio),
-        )
-        .map((version) => ({
-            versionId: version.id,
-            laboratorio: version.laboratorio,
-            weight: 3,
-        }))
-}
-
-function syncLabPreferencesWithActiveCatalogs(
-    savedPreferences: AiLabPreference[] = [],
-    activeCatalogs: AiLabPreference[] = [],
-): AiLabPreference[] {
-    if (!activeCatalogs.length) return savedPreferences
-
-    return activeCatalogs.map((activeCatalog) => {
-        const savedByVersion = savedPreferences.find((pref) => pref.versionId === activeCatalog.versionId)
-        const savedByLab = savedPreferences.find(
-            (pref) => pref.laboratorio?.toLowerCase() === activeCatalog.laboratorio.toLowerCase(),
-        )
-        const saved = savedByVersion || savedByLab
-
-        return {
-            versionId: activeCatalog.versionId,
-            laboratorio: activeCatalog.laboratorio,
-            weight: saved?.weight ?? 3,
-        }
-    })
-}
-
-async function fetchTenantOfferRowsByActivationIds(
-    activationIds: Array<number | string>,
-): Promise<AiTenantOfferRow[]> {
-    if (!activationIds.length) return []
-
-    const supabaseAdmin = createAdminClient()
-    const pageSize = 1000
-    const rows: AiTenantOfferRow[] = []
-
-    for (let from = 0; ; from += pageSize) {
-        const { data, error } = await supabaseAdmin
-            .from('tenant_commercial_offers')
-            .select('global_offer_id')
-            .in('activation_id', activationIds)
-            .range(from, from + pageSize - 1)
-
-        if (error) throw new Error(error.message)
-
-        const page = (data || []) as AiTenantOfferRow[]
-        rows.push(...page)
-
-        if (page.length < pageSize) break
-    }
-
-    return rows
-}
-
 export async function getAiSuggestionConfig(storeId: number): Promise<AiSuggestionConfig> {
     const store = await getStoreProfile(storeId)
-    if (!store) return { ...AI_SUGGESTION_CONFIG_DEFAULTS }
-
-    const settings = (store.settings || {}) as StoreSettings
-    const saved = settings.ai_suggestion_config as AiSuggestionConfig | undefined
-    const activeCatalogPreferences = await getActiveCatalogLabPreferences(storeId)
-
-    const legacyProfile = saved?.store_profile as Record<string, unknown> | undefined
-    const legacySensitivity = legacyProfile?.price_sensitivity as AiStoreProfileLevel | undefined
-    const legacyPremium = legacyProfile?.premium_preference as AiStoreProfileLevel | undefined
-
-    let investmentProfile: AiStoreInvestmentProfile = AI_SUGGESTION_CONFIG_DEFAULTS.store_profile.investment_profile
-    if (legacySensitivity || legacyPremium) {
-        if (legacySensitivity === 'alto') investmentProfile = 'economico'
-        if (legacyPremium === 'alto') investmentProfile = 'premium'
-        if (legacySensitivity === 'baixo' && legacyPremium === 'baixo') investmentProfile = 'equilibrado'
+    if (!store) {
+        throw new Error('Acesso negado à loja.')
     }
-
-    return {
-        lab_preferences: syncLabPreferencesWithActiveCatalogs(saved?.lab_preferences, activeCatalogPreferences),
-        store_profile: {
-            investment_profile: (legacyProfile?.investment_profile as AiStoreInvestmentProfile) || investmentProfile,
-            tech_adoption: (legacyProfile?.tech_adoption as AiStoreProfileLevel) || 'medio',
-            aesthetic_priority: (legacyProfile?.aesthetic_priority as AiStoreProfileLevel) || 'medio',
-        },
-        category_brand_preferences: saved?.category_brand_preferences ?? {},
-    }
+    return loadStoreAiSuggestionConfigInternal(storeId)
 }
 
 export async function saveAiSuggestionConfig(
@@ -533,7 +377,10 @@ export async function uploadStoreLogo(
     if (!user) return { success: false, message: 'Sem permissao.' }
 
     const profile = await getProfileByAdmin(user.id) as ProfileRow | null
-    if (!profile || profile.role === 'tower_user' || profile.role === 'platform_admin' || (profile.role !== 'admin' && profile.store_id !== storeId)) {
+    if (!profile?.tenant_id || (profile.role !== 'admin' && profile.role !== 'manager')) {
+        return { success: false, message: 'Permissão negada.' }
+    }
+    if (profile.role !== 'admin' && profile.store_id !== storeId) {
         return { success: false, message: 'Acesso negado.' }
     }
 
@@ -566,10 +413,12 @@ export async function uploadStoreLogo(
         .upload(logoPath, bytes, { contentType: mimeType, upsert: false })
     if (uploadError) return { success: false, message: `Erro ao enviar logo: ${uploadError.message}` }
 
-    const settings = ((currentStore.settings || {}) as StoreSettings | Json) as StoreSettings
-    const { error: updateError } = await (admin.from('stores') as unknown as StoreTableApi)
-        .update({ settings: { ...settings, logo: logoPath } as Json })
-        .eq('id', storeId)
+    const { error: updateError } = await (admin as any).rpc('merge_store_settings_atomic', {
+        p_user_id: user.id,
+        p_store_id: storeId,
+        p_tenant_id: profile.tenant_id,
+        p_patch: { logo: logoPath } as unknown as Json,
+    })
     if (updateError) return { success: false, message: `Erro ao salvar logo: ${updateError.message}` }
 
     revalidatePath(`/dashboard/loja/${storeId}/config`)
@@ -586,107 +435,11 @@ export async function getAiConfigCatalogData(storeId: number): Promise<{
     catalogs: AiConfigCatalogInfo[]
     brandsByCategory: AiConfigBrandsByCategory[]
 }> {
-    const supabaseAdmin = createAdminClient()
-
-    const { data: activations } = await supabaseAdmin
-        .from('tenant_catalog_activations')
-        .select('id,global_version_id')
-        .eq('store_id', storeId)
-        .eq('status', 'active')
-
-    const activeActivations = (activations || []) as AiCatalogActivationRow[]
-    if (!activeActivations.length) return { catalogs: [], brandsByCategory: [] }
-
-    const versionIds = [
-        ...new Set(
-            activeActivations
-                .map((activation) => activation.global_version_id)
-                .filter((versionId): versionId is string => Boolean(versionId)),
-        ),
-    ]
-    const { data: versions } = await supabaseAdmin
-        .from('global_catalog_versions')
-        .select('id,laboratorio,versao')
-        .in('id', versionIds)
-
-    const catalogVersions = (versions || []) as AiCatalogVersionInfoRow[]
-    const catalogs: AiConfigCatalogInfo[] = catalogVersions.map((version) => ({
-        versionId: version.id,
-        laboratorio: version.laboratorio,
-        versao: version.versao,
-    }))
-
-    const activationIds = activeActivations.map((activation) => activation.id)
-    const activeTenantOffers = await fetchTenantOfferRowsByActivationIds(activationIds)
-    const globalOfferIds = [
-        ...new Set(
-            activeTenantOffers
-                .map((offer) => offer.global_offer_id)
-                .filter((offerId): offerId is string => Boolean(offerId)),
-        ),
-    ]
-    if (!globalOfferIds.length) return { catalogs, brandsByCategory: [] }
-
-    const CHUNK = 150
-    const allOffers: AiLensOfferRow[] = []
-    for (let i = 0; i < globalOfferIds.length; i += CHUNK) {
-        const chunk = globalOfferIds.slice(i, i + CHUNK)
-        const { data } = await supabaseAdmin
-            .from('global_lens_offers')
-            .select('family_id,clinical_category,raw_label,canonical_label')
-            .in('id', chunk)
-        allOffers.push(...((data || []) as AiLensOfferRow[]))
+    const store = await getStoreProfile(storeId)
+    if (!store) {
+        throw new Error('Acesso negado à loja.')
     }
-
-    const familyIds = [
-        ...new Set(
-            allOffers
-                .map((offer) => offer.family_id)
-                .filter((familyId): familyId is string => Boolean(familyId)),
-        ),
-    ]
-    const allFamilies: AiLensFamilyRow[] = []
-    for (let i = 0; i < familyIds.length; i += CHUNK) {
-        const chunk = familyIds.slice(i, i + CHUNK)
-        const { data } = await supabaseAdmin
-            .from('global_lens_families')
-            .select('id,nome,clinical_category')
-            .in('id', chunk)
-        allFamilies.push(...((data || []) as AiLensFamilyRow[]))
-    }
-
-    const familyById = new Map(allFamilies.map((family) => [family.id, family]))
-    const brandsByCat = new Map<string, Set<string>>()
-
-    for (const offer of allOffers) {
-        if (!offer.family_id) continue
-        const family = familyById.get(offer.family_id)
-        if (!family) continue
-
-        const effectiveCategory = offer.clinical_category !== 'indefinida'
-            ? offer.clinical_category
-            : family.clinical_category !== 'mista'
-                ? family.clinical_category
-                : null
-
-        if (!effectiveCategory || effectiveCategory === 'mista' || effectiveCategory === 'indefinida') continue
-
-        if (!brandsByCat.has(effectiveCategory)) {
-            brandsByCat.set(effectiveCategory, new Set())
-        }
-        brandsByCat.get(effectiveCategory)!.add(resolveConfigBrandLabel(family, offer))
-    }
-
-    const targetCategories = ['multifocal', 'ocupacional', 'controle_miopia', 'visao_simples', 'bifocal', 'plana_solar']
-    const brandsByCategory: AiConfigBrandsByCategory[] = targetCategories
-        .filter(cat => brandsByCat.has(cat))
-        .map(cat => ({
-            category: cat,
-            categoryLabel: CLINICAL_CATEGORY_LABELS[cat] || cat,
-            brands: Array.from(brandsByCat.get(cat)!).sort(),
-        }))
-
-    return { catalogs, brandsByCategory }
+    return loadStoreAiConfigCatalogDataInternal(storeId)
 }
 
 export async function saveStoreHoursConfig(

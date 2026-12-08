@@ -8,6 +8,7 @@ import { formatCurrency } from '@/lib/utils'
 import VendasFilter from '@/components/vendas/VendasFilter'
 import { useBackgroundPreference, BackgroundToggle } from '@/components/ui/BackgroundToggle'
 import { currentPathWithSearch, withReturnTo } from '@/lib/return-navigation'
+import { formatIndicatedByForDisplay } from '@/lib/tenant-features'
 
 interface VendasListInterfaceProps {
     vendas: any[]
@@ -209,6 +210,11 @@ export default function VendasListInterface({ vendas, storeId, mode, startDate, 
                                                     </div>
                                                     {venda.customers?.full_name || 'Consumidor Final'}
                                                 </div>
+                                                {(venda.indicado_por_status || venda.indicado_por) && (
+                                                    <div className="mt-1 text-[10px] font-semibold text-cyan-300">
+                                                        Indicado por: {formatIndicatedByForDisplay(venda.indicado_por_status, venda.indicado_por, 'detail')}
+                                                    </div>
+                                                )}
                                             </td>
                                             <td className="p-3 text-center">
                                                 {getStatusBadge(venda.status)}

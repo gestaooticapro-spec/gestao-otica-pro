@@ -2130,6 +2130,11 @@ export interface Database {
           import_source_record_key: string | null
           import_batch_id: string | null
           historical_entry_amount: number
+          indicado_por_status: 'informed' | 'none_explicit' | null
+          indicado_por: string | null
+          data_fechamento: string | null
+          tenant_id: string | null
+          created_by_user_id: string | null
           created_at: string
         }
         Insert: {
@@ -2149,6 +2154,9 @@ export interface Database {
           import_source_record_key?: string | null
           import_batch_id?: string | null
           historical_entry_amount?: number
+          indicado_por_status?: 'informed' | 'none_explicit' | null
+          indicado_por?: string | null
+          data_fechamento?: string | null
           tenant_id?: string
           created_by_user_id?: string
         }
@@ -2161,6 +2169,9 @@ export interface Database {
           import_source_record_key?: string | null
           import_batch_id?: string | null
           historical_entry_amount?: number
+          indicado_por_status?: 'informed' | 'none_explicit' | null
+          indicado_por?: string | null
+          data_fechamento?: string | null
           [key: string]: any
         }
       }

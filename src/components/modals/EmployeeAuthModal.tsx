@@ -29,7 +29,7 @@ type EmployeeAuthModalProps = {
   onSuccess: (employee: AuthedEmployee) => void
   title?: string
   description?: string
-  purpose?: 'evaluation_unlink' | 'installment_receipt_reversal' | 'express_payment' | 'pix_charge_create' | 'pix_charge_cancel' | 'pix_charge_recover' | 'daily_health_access' | 'sale_return' | 'immediate_assistance'
+  purpose?: 'evaluation_unlink' | 'installment_receipt_reversal' | 'express_payment' | 'pix_charge_create' | 'pix_charge_cancel' | 'pix_charge_recover' | 'daily_health_access' | 'sale_return' | 'immediate_assistance' | 'daily_closing_access' | 'daily_closing_save' | 'daily_closing_recipient' | 'daily_closing_send'
   authorizationContext?: string
   onAuthorizeStart?: () => void
   onAuthorizeError?: () => void

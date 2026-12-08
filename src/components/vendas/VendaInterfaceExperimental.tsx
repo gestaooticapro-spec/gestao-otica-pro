@@ -34,6 +34,7 @@ import { useStoreModules } from '@/lib/contexts/StoreModulesContext'
 import { currentPathWithSearch, withReturnTo } from '@/lib/return-navigation'
 import { DegreeInput } from '@/components/ui/DegreeInput'
 import { StoreSettings } from '@/lib/store-modules'
+import { formatIndicatedByForDisplay } from '@/lib/tenant-features'
 import { getPixSaleCharge, type PixSaleCharge } from '@/lib/actions/pix-sale.actions'
 
 import { Database } from '@/lib/database.types'
@@ -1074,6 +1075,14 @@ export default function VendaInterfaceExperimental({
                         <Briefcase className="h-3.5 w-3.5 text-slate-500" />
                         <span className="truncate max-w-[120px]">{vendedorNome}</span>
                     </div>
+                    {(venda.indicado_por_status || venda.indicado_por) && (
+                        <div className="hidden md:flex items-center gap-1.5 text-cyan-200 bg-cyan-500/10 px-3 py-1.5 rounded-lg border border-cyan-500/20 backdrop-blur-md" title="Indicado por">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-cyan-400">Indicado:</span>
+                            <span className="truncate max-w-[150px] font-bold">
+                                {formatIndicatedByForDisplay(venda.indicado_por_status, venda.indicado_por, 'detail')}
+                            </span>
+                        </div>
+                    )}
                     {/* Toggle de Fundo (No Header) */}
                     <BackgroundToggle />
                 </div>

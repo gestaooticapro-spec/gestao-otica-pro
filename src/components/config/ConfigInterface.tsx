@@ -15,6 +15,8 @@ import Link from 'next/link';
 import { useBackgroundPreference, BackgroundToggle } from '@/components/ui/BackgroundToggle';
 import dynamic from 'next/dynamic';
 import { StoreSettings as SharedStoreSettings, getStoreModules } from '@/lib/store-modules';
+import { getTenantFeatureSettingsForStore, updateTenantFeatureSettingsForStore } from '@/lib/actions/tenant-features.actions';
+import { type TenantFeatureSettings } from '@/lib/tenant-features';
 import { getStoreLogoPublicUrl } from '@/lib/store-logo';
 import { isSicrediPilotStoreCnpj } from '@/lib/pix/sicredi-availability';
 import {
@@ -657,6 +659,9 @@ function ResourcesForm({ storeId }: { storeId: number }) {
     const [loading, setLoading] = useState(true)
     const [isSaving, startTransition] = useTransition()
     const [localProtocolInitialInput, setLocalProtocolInitialInput] = useState('')
+    const [tenantFeatures, setTenantFeatures] = useState<TenantFeatureSettings | null>(null)
+    const [tenantFeaturesError, setTenantFeaturesError] = useState<string | null>(null)
+    const [isSavingTenantFeatures, startTenantFeaturesTransition] = useTransition()
     const deliveryDateEnabled = data?.settings?.delivery_date_enabled !== false
     const serviceOrderMode = data?.settings?.service_order_mode === 'single' ? 'single' : 'multiple'
     const lensSaleUnitMode = data?.settings?.lens_sale_unit_mode === true
@@ -676,6 +681,38 @@ function ResourcesForm({ storeId }: { storeId: number }) {
             setLoading(false)
         })
     }, [storeId])
+
+    useEffect(() => {
+        getTenantFeatureSettingsForStore(storeId).then((tenantRes) => {
+            if (tenantRes.success) {
+                setTenantFeatures(tenantRes.data)
+                setTenantFeaturesError(null)
+            } else {
+                setTenantFeatures(null)
+                setTenantFeaturesError(tenantRes.message)
+            }
+        })
+    }, [storeId])
+
+    const handleTenantFeatureToggle = (
+        field: 'indicated_by_enabled' | 'daily_closing_email_enabled',
+        checked: boolean
+    ) => {
+        startTenantFeaturesTransition(async () => {
+            const patch =
+                field === 'daily_closing_email_enabled'
+                    ? { daily_closing_email_enabled: checked }
+                    : { indicated_by_enabled: checked }
+            const res = await updateTenantFeatureSettingsForStore(storeId, patch)
+            if (res.success) {
+                setTenantFeatures(res.data)
+                setTenantFeaturesError(null)
+                router.refresh()
+            } else {
+                alert('Erro: ' + res.message)
+            }
+        })
+    }
 
     const handleSettingChange = (
         settingName: StoreFeatureSettingKey,
@@ -845,6 +882,78 @@ function ResourcesForm({ storeId }: { storeId: number }) {
                             </label>
                         )
                     })}
+                </div>
+
+                <div className="mt-6 rounded-xl border border-amber-500/25 bg-amber-500/5 p-5">
+                    <div className="flex flex-col gap-1 border-b border-white/10 pb-3 mb-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <h4 className="text-sm font-black uppercase tracking-[0.15em] text-amber-300">
+                                Recursos da empresa
+                            </h4>
+                            <p className="text-xs text-slate-300 mt-1">
+                                Estas opções valem para todas as lojas da empresa.
+                            </p>
+                        </div>
+                        {isSavingTenantFeatures && (
+                            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-amber-300">
+                                <Loader2 className="h-3 w-3 animate-spin" /> Salvando empresa...
+                            </span>
+                        )}
+                    </div>
+
+                    {tenantFeaturesError ? (
+                        <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs font-medium text-rose-200">
+                            {tenantFeaturesError}
+                        </div>
+                    ) : tenantFeatures ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <label className="flex items-start gap-4 rounded-xl border border-white/10 bg-black/25 p-4 cursor-pointer hover:bg-white/5 transition-colors">
+                                <input
+                                    type="checkbox"
+                                    checked={tenantFeatures.indicated_by_enabled}
+                                    onChange={(e) => handleTenantFeatureToggle('indicated_by_enabled', e.target.checked)}
+                                    disabled={isSavingTenantFeatures || tenantFeatures.daily_closing_email_enabled}
+                                    className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-900 text-amber-500 focus:ring-amber-500 disabled:opacity-50"
+                                />
+                                <div className="flex-1">
+                                    <p className="text-sm font-black uppercase tracking-[0.12em] text-amber-200">
+                                        Usar o campo “Indicado por” nas vendas
+                                    </p>
+                                    <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500 mt-1">
+                                        {tenantFeatures.daily_closing_email_enabled
+                                            ? 'Obrigatório enquanto o Fechamento Diário estiver ativo'
+                                            : tenantFeatures.indicated_by_enabled
+                                                ? 'Ativado na empresa'
+                                                : 'Desativado na empresa'}
+                                    </p>
+                                    <p className="mt-2 text-xs text-slate-400 leading-relaxed">
+                                        Permite registrar quem indicou o cliente. Quando ativo, o campo aparece na Venda Expressa e no Receituário e precisa ser preenchido para salvar a venda.
+                                    </p>
+                                </div>
+                            </label>
+
+                            <label className="flex items-start gap-4 rounded-xl border border-white/10 bg-black/25 p-4 cursor-pointer hover:bg-white/5 transition-colors">
+                                <input
+                                    type="checkbox"
+                                    checked={tenantFeatures.daily_closing_email_enabled}
+                                    onChange={(e) => handleTenantFeatureToggle('daily_closing_email_enabled', e.target.checked)}
+                                    disabled={isSavingTenantFeatures}
+                                    className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-900 text-emerald-500 focus:ring-emerald-500 disabled:opacity-50"
+                                />
+                                <div className="flex-1">
+                                    <p className="text-sm font-black uppercase tracking-[0.12em] text-emerald-300">
+                                        Enviar Fechamento Diário por e-mail
+                                    </p>
+                                    <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500 mt-1">
+                                        {tenantFeatures.daily_closing_email_enabled ? 'Ativado na empresa' : 'Desativado na empresa'}
+                                    </p>
+                                    <p className="mt-2 text-xs text-slate-400 leading-relaxed">
+                                        Permite preencher e enviar o fechamento diário de cada loja por e-mail. Ao ativar esta opção, “Indicado por” também será ativado e não poderá ser desligado enquanto o fechamento diário estiver ativo.
+                                    </p>
+                                </div>
+                            </label>
+                        </div>
+                    ) : null}
                 </div>
 
                 <div className="mt-4 rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-4">

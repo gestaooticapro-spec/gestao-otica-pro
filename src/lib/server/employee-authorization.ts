@@ -14,6 +14,10 @@ export type EmployeeAuthorizationPurpose =
   | 'daily_health_access'
   | 'sale_return'
   | 'immediate_assistance'
+  | 'daily_closing_access'
+  | 'daily_closing_save'
+  | 'daily_closing_recipient'
+  | 'daily_closing_send'
 
 type EmployeeAuthorizationPayload = {
   version: 1

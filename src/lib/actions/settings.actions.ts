@@ -26,23 +26,37 @@ const DEFAULT_SETTINGS: StoreSettings = {
 
 // --- 1. BUSCAR CONFIGURAÇÕES ---
 export async function getStoreSettings(storeId: number): Promise<StoreSettings> {
+    if (!Number.isSafeInteger(storeId) || storeId <= 0) return DEFAULT_SETTINGS
+
+    const supabase = createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return DEFAULT_SETTINGS
+
+    const profile = await getProfileByAdmin(user.id) as { role?: string | null; store_id?: number | null; tenant_id?: string | null } | null
+    if (!profile?.tenant_id) return DEFAULT_SETTINGS
+    if (profile.role !== 'admin' && Number(profile.store_id) !== Number(storeId)) {
+        return DEFAULT_SETTINGS
+    }
+
     const supabaseAdmin = createAdminClient()
 
     try {
-        // CORREÇÃO: Cast 'as any' para garantir leitura da coluna settings
         const { data, error } = await (supabaseAdmin
             .from('stores') as any)
-            .select('settings')
+            .select('tenant_id, settings')
             .eq('id', storeId)
             .single()
 
-        if (error || !data) return DEFAULT_SETTINGS
+        if (error || !data || data.tenant_id !== profile.tenant_id) return DEFAULT_SETTINGS
 
-        const savedSettings = data.settings as Partial<StoreSettings> || {}
-        
+        const raw = (data.settings || {}) as Record<string, unknown>
+
         return {
-            ...DEFAULT_SETTINGS,
-            ...savedSettings
+            print_receipt_template: (raw.print_receipt_template as StoreSettings['print_receipt_template']) || DEFAULT_SETTINGS.print_receipt_template,
+            print_os_template: (raw.print_os_template as StoreSettings['print_os_template']) || DEFAULT_SETTINGS.print_os_template,
+            print_show_logo: typeof raw.print_show_logo === 'boolean' ? raw.print_show_logo : DEFAULT_SETTINGS.print_show_logo,
+            print_show_price_os: typeof raw.print_show_price_os === 'boolean' ? raw.print_show_price_os : DEFAULT_SETTINGS.print_show_price_os,
+            custom_message_receipt: typeof raw.custom_message_receipt === 'string' ? raw.custom_message_receipt : DEFAULT_SETTINGS.custom_message_receipt,
         }
 
     } catch (e) {
@@ -74,6 +88,9 @@ export async function updateStoreSettings(prevState: any, formData: FormData) {
     if (role !== 'admin' && role !== 'manager') {
         return { success: false, message: 'Permissão negada. Apenas gerentes alteram configurações.' }
     }
+    if (!profile?.tenant_id) {
+        return { success: false, message: 'Perfil sem empresa vinculada.' }
+    }
 
     // Prepara dados
     const rawData = {
@@ -92,21 +109,32 @@ export async function updateStoreSettings(prevState: any, formData: FormData) {
     }
 
     const { store_id, ...newSettings } = validated.data
+    if (role !== 'admin' && Number(profile.store_id) !== store_id) {
+        return { success: false, message: 'Acesso negado para esta loja.' }
+    }
+
     const supabaseAdmin = createAdminClient()
 
     try {
-        const current = await getStoreSettings(store_id)
-        
-        const updatedSettings = {
-            ...current,
-            ...newSettings
+        const { data: storeRow } = await (supabaseAdmin.from('stores') as any)
+            .select('id, tenant_id')
+            .eq('id', store_id)
+            .maybeSingle()
+
+        if (!storeRow || storeRow.tenant_id !== profile.tenant_id) {
+            return { success: false, message: 'Loja não encontrada nesta empresa.' }
         }
 
-        // CORREÇÃO: Cast 'as any' para update na coluna settings
-        await (supabaseAdmin
-            .from('stores') as any)
-            .update({ settings: updatedSettings })
-            .eq('id', store_id)
+        const { error: updateError } = await (supabaseAdmin as any).rpc('merge_store_settings_atomic', {
+            p_user_id: user.id,
+            p_store_id: store_id,
+            p_tenant_id: profile.tenant_id,
+            p_patch: newSettings,
+        })
+
+        if (updateError) {
+            return { success: false, message: updateError.message || 'Erro ao salvar configurações.' }
+        }
 
         revalidatePath(`/dashboard/loja/${store_id}/config`)
         revalidatePath(`/dashboard/loja/${store_id}`)

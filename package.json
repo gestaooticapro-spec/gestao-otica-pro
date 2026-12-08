@@ -34,6 +34,10 @@
     "test:sale-store-context": "node --test tests/sale-store-context.test.mjs",
     "test:delivery-nfc": "node --test tests/delivery-nfc-atomic.test.mjs",
     "test:immediate-assistance": "node --test tests/immediate-assistance.test.mjs",
+    "test:tenant-features-indication": "node --test tests/tenant-features-and-indication.test.mjs",
+    "test:express-sale-recovery": "tsx --test tests/express-sale-recovery.test.mjs",
+    "test:daily-closing-calc": "tsx --test tests/daily-closing-calculator-and-html.test.ts",
+    "test:daily-closing-email": "tsx --test tests/daily-closing-revisions-and-email.test.mjs",
     "test": "tsx --test tests/evaluation-recommendation-v2.test.ts tests/tower-contracts.test.ts tests/monthly-accountant-closing.test.ts tests/billing-status.test.ts tests/daily-store-health.test.ts tests/whatsapp-tool-agent-contract.test.ts tests/whatsapp-conversation-redesign-contract.test.ts tests/whatsapp-status-context.test.ts tests/front-lens-segmentation.test.ts tests/lens-segment-token.test.ts tests/customer-contacts-workbook.test.ts && node --test tests/tower-migration.test.mjs tests/tower-web-api-contracts.test.mjs tests/whatsapp-reconciliation-interval.test.mjs && npm run test:nfce-recipient"
   },
   "dependencies": {

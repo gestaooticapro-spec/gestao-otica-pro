@@ -3,6 +3,9 @@
 import React, { useEffect, useId, useMemo, useRef, useState, useTransition } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
+import IndicatedByField from '@/components/vendas/IndicatedByField'
+import { useTenantFeatures } from '@/lib/contexts/TenantFeaturesContext'
+import { validateIndicatedByInput, type IndicatedByInput } from '@/lib/tenant-features'
 import {
   AlertTriangle,
   Bot,
@@ -2953,6 +2956,7 @@ export default function EvaluationInterface({
   const [isSearchingCurrentLens, setIsSearchingCurrentLens] = useState(false)
   const [form, setForm] = useState(createEmptyForm())
   const [evaluationId, setEvaluationId] = useState<number | null>(null)
+  const [exportedVendaId, setExportedVendaId] = useState<number | null>(null)
   const evaluationIdRef = useRef<number | null>(null)
   const restoredHeatmapSessionRef = useRef<string | null>(null)
   const isCreatingSaleRef = useRef(false)
@@ -2965,6 +2969,9 @@ export default function EvaluationInterface({
   
   const hasAuthenticatedRef = React.useRef(false)
   const [authenticatedEmployee, setAuthenticatedEmployee] = useState<{ id: number; full_name: string; role: string } | null>(null)
+  const tenantFeatures = useTenantFeatures()
+  const [indicatedBy, setIndicatedBy] = useState<IndicatedByInput | null>(null)
+  const [indicatedByError, setIndicatedByError] = useState<string | null>(null)
 
   const [isSearching, startSearchTransition] = useTransition()
   const [isImporting, startImportTransition] = useTransition()
@@ -3011,6 +3018,7 @@ export default function EvaluationInterface({
   const setCurrentEvaluationId = (id: number | null) => {
     evaluationIdRef.current = id
     setEvaluationId(id)
+    if (id === null) setExportedVendaId(null)
   }
 
   useEffect(() => {
@@ -3163,6 +3171,7 @@ export default function EvaluationInterface({
   const handleSelectEvaluation = (ev: OpticalEvaluationListItem) => {
     // Restaurar estado da avaliação
     setCurrentEvaluationId(ev.id)
+    setExportedVendaId(ev.exported_venda_id ?? null)
     setSyncStatus('saved')
     
     // Configurar sujeito
@@ -3690,6 +3699,16 @@ export default function EvaluationInterface({
   }) => {
     if (isCreatingSaleRef.current || isCreatingVenda) return
 
+    if (!exportedVendaId && tenantFeatures.indicated_by_enabled) {
+      const indValidation = validateIndicatedByInput(true, indicatedBy)
+      if (!indValidation.ok) {
+        setIndicatedByError(indValidation.message)
+        setFormError(indValidation.message)
+        return
+      }
+    }
+    setIndicatedByError(null)
+
     isCreatingSaleRef.current = true
 
     const isDeferredLens = recommendation.source === 'deferred'
@@ -3732,6 +3751,7 @@ export default function EvaluationInterface({
           finalPrice: recommendation.finalPrice ?? null,
           commercialSummary: recommendation.commercialSummary || null,
           optionSnapshot: recommendation.optionSnapshot || null,
+          indicatedBy,
         })
 
         if (!result.success || !result.data) {
@@ -3739,6 +3759,7 @@ export default function EvaluationInterface({
           return
         }
 
+        setExportedVendaId(result.data.vendaId)
         router.push(`/dashboard/loja/${storeId}/vendas/${result.data.vendaId}/experimental`)
       } finally {
         isCreatingSaleRef.current = false
@@ -6030,6 +6051,20 @@ export default function EvaluationInterface({
                 </div>
 
                 <div className="sticky bottom-0 z-20 -mx-2 mt-4 border-t border-white/10 bg-slate-950/90 px-2 pt-4 pb-2 backdrop-blur-md">
+                  {!exportedVendaId && tenantFeatures.indicated_by_enabled && (
+                    <div className="mb-3 rounded-xl border border-white/10 bg-white/5 p-3">
+                      <IndicatedByField
+                        enabled={tenantFeatures.indicated_by_enabled}
+                        value={indicatedBy}
+                        onChange={(next) => {
+                          setIndicatedBy(next)
+                          setIndicatedByError(null)
+                        }}
+                        error={indicatedByError}
+                        compact
+                      />
+                    </div>
+                  )}
                   <div className="flex justify-end gap-3">
                   <button
                     type="button"

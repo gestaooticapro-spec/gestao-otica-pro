@@ -12,6 +12,25 @@ import {
     Trash2, ArrowRight, Package, Plus, UserCircle, AlertTriangle, SearchX
 } from 'lucide-react'
 import PaymentModal from '@/components/modals/PaymentModal'
+import IndicatedByField from '@/components/vendas/IndicatedByField'
+import { useCurrentUserId, useTenantFeatures } from '@/lib/contexts/TenantFeaturesContext'
+import { validateIndicatedByInput, type IndicatedByInput } from '@/lib/tenant-features'
+import {
+    readAllStoredExpressAttemptRefs,
+    removeStoredExpressAttemptRef,
+    type StoredExpressAttemptRef,
+} from '@/lib/express-attempt-storage'
+import {
+    createExpressPendingAttemptController,
+    type ExpressPendingAttemptSnapshot,
+} from '@/lib/express-pending-attempt-controller'
+import {
+    closeExpressSaleAttemptAction,
+    getExpressSaleAttemptStatus,
+    type ExpressAttemptStatusView,
+} from '@/lib/actions/express-attempt.actions'
+import { type NormalizedExpressBodyV2 } from '@/lib/express-attempt-body'
+import Link from 'next/link'
 
 const formatCurrency = (val: number) => val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -82,6 +101,60 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
 
     const [cartItems, setCartItems] = useState<CartItem[]>([])
     const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('')
+    const tenantFeatures = useTenantFeatures()
+    const currentUserId = useCurrentUserId()
+    const [forceIndicatedBy, setForceIndicatedBy] = useState(false)
+    const [indicatedBy, setIndicatedBy] = useState<IndicatedByInput | null>(null)
+    const [indicatedByError, setIndicatedByError] = useState<string | null>(null)
+    const [pendingAttemptRef, setPendingAttemptRef] = useState<StoredExpressAttemptRef | null>(null)
+    const [pendingAttemptsCount, setPendingAttemptsCount] = useState(0)
+    const [pendingAttemptState, setPendingAttemptState] = useState<{
+        attemptKey: string
+        view: ExpressAttemptStatusView
+    } | null>(null)
+    const [attemptFeedback, setAttemptFeedback] = useState<string | null>(null)
+    const [isCheckingAttempt, setIsCheckingAttempt] = useState(false)
+    const [activeAttemptKey, setActiveAttemptKey] = useState<string | null>(null)
+    const [resumedAttemptBody, setResumedAttemptBody] = useState<NormalizedExpressBodyV2 | null>(null)
+    const currentUserIdRef = useRef<string | null>(currentUserId)
+    currentUserIdRef.current = currentUserId
+
+    const applySnapshot = useCallback((snapshot: ExpressPendingAttemptSnapshot) => {
+        setPendingAttemptRef(snapshot.pendingAttemptRef)
+        setPendingAttemptsCount(snapshot.pendingAttemptsCount)
+        setPendingAttemptState(snapshot.pendingAttemptState)
+        setAttemptFeedback(snapshot.attemptFeedback)
+        setIsCheckingAttempt(snapshot.isCheckingAttempt)
+    }, [])
+
+    const controllerRef = useRef<ReturnType<typeof createExpressPendingAttemptController> | null>(null)
+    const controllerStoreIdRef = useRef<number>(storeId)
+    const getController = useCallback(() => {
+        if (!controllerRef.current || controllerStoreIdRef.current !== storeId) {
+            controllerStoreIdRef.current = storeId
+            controllerRef.current = createExpressPendingAttemptController({
+                storeId,
+                getUserId: () => currentUserIdRef.current,
+                readAllRefs: (sid, uid) => readAllStoredExpressAttemptRefs(sid, undefined, uid),
+                removeRef: (sid, key, uid) => removeStoredExpressAttemptRef(sid, key, undefined, uid),
+                getAttemptStatus: (sid, key) => getExpressSaleAttemptStatus(sid, key),
+                closeAttempt: (inp) => closeExpressSaleAttemptAction(inp),
+                onStateChange: applySnapshot,
+                onAttemptCleared: () => {
+                    setActiveAttemptKey(null)
+                    setResumedAttemptBody(null)
+                },
+            })
+        }
+        return controllerRef.current
+    }, [storeId, applySnapshot])
+
+    const pendingAttemptView =
+        pendingAttemptRef && pendingAttemptState?.attemptKey === pendingAttemptRef.attemptKey
+            ? pendingAttemptState.view
+            : null
+
+    const isIndicatedByActive = tenantFeatures.indicated_by_enabled || forceIndicatedBy
 
     // Busca
     const [query, setQuery] = useState('')
@@ -94,6 +167,67 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
 
     useEffect(() => { searchInputRef.current?.focus() }, [])
+
+    const checkPendingAttempt = useCallback(async (ref: StoredExpressAttemptRef) => {
+        await getController().checkPendingAttempt(ref)
+    }, [getController])
+
+    const refreshStoredAttempts = useCallback((restartActiveCheck = false) => {
+        getController().refreshStoredAttempts(restartActiveCheck)
+    }, [getController])
+
+    useEffect(() => {
+        refreshStoredAttempts()
+        const onStorage = (e: StorageEvent) => {
+            if (!e.key || e.key.startsWith(`mb_optical_express_attempt_v1:${storeId}`)) {
+                refreshStoredAttempts(true)
+            }
+        }
+        const onFocus = () => {
+            refreshStoredAttempts(true)
+        }
+        const onVisibilityChange = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+                refreshStoredAttempts(true)
+            }
+        }
+        window.addEventListener('storage', onStorage)
+        window.addEventListener('focus', onFocus)
+        document.addEventListener('visibilitychange', onVisibilityChange)
+        return () => {
+            window.removeEventListener('storage', onStorage)
+            window.removeEventListener('focus', onFocus)
+            document.removeEventListener('visibilitychange', onVisibilityChange)
+        }
+    }, [storeId, refreshStoredAttempts])
+
+    const handleClosePendingAttempt = async (closeExistingReservation = false) => {
+        await getController().handleClosePendingAttempt(closeExistingReservation)
+    }
+
+    const handleResumeReservedAttempt = () => {
+        if (!pendingAttemptRef || !pendingAttemptView?.normalizedBody) return
+        const body = pendingAttemptView.normalizedBody
+        setSelectedEmployeeId(String(body.employeeId))
+        setCartItems(
+            body.items.map((item, index) => ({
+                tempId: `resumed-${index}-${item.originalId}`,
+                originalId: item.originalId,
+                type: item.type,
+                description: item.description,
+                price: item.priceCents / 100,
+                quantity: item.quantity,
+            }))
+        )
+        if (body.indicatedByStatus === 'informed' && body.indicatedByName) {
+            setIndicatedBy({ status: 'informed', name: body.indicatedByName })
+        } else if (body.indicatedByStatus === 'none_explicit') {
+            setIndicatedBy({ status: 'none_explicit', name: null })
+        }
+        setActiveAttemptKey(pendingAttemptRef.attemptKey)
+        setResumedAttemptBody(body)
+        setIsPaymentModalOpen(true)
+    }
 
     const valorTotal = cartItems.reduce((acc, item) => acc + (item.price * item.quantity), 0)
 
@@ -148,20 +282,46 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
     }
 
     const handleFinalizar = useCallback(() => {
+        const liveRefs = readAllStoredExpressAttemptRefs(storeId, undefined, currentUserId)
+        if (pendingAttemptRef || liveRefs.length > 0) {
+            if (!pendingAttemptRef && liveRefs.length > 0) {
+                refreshStoredAttempts()
+            }
+            alert('Existe uma tentativa anterior da Venda Expressa pendente. Retome ou encerre a tentativa no banner acima antes de iniciar outra venda.')
+            return
+        }
         if (cartItems.length === 0) return alert("Carrinho vazio!")
         if (!selectedEmployeeId) {
             alert("Selecione o Vendedor antes de pagar.")
             return
         }
+        if (isIndicatedByActive) {
+            const indValidation = validateIndicatedByInput(true, indicatedBy)
+            if (!indValidation.ok) {
+                setIndicatedByError(indValidation.message)
+                alert(indValidation.message)
+                return
+            }
+        }
+        setIndicatedByError(null)
+        setActiveAttemptKey(null)
+        setResumedAttemptBody(null)
         setIsPaymentModalOpen(true)
-    }, [cartItems.length, selectedEmployeeId])
+    }, [storeId, currentUserId, pendingAttemptRef, refreshStoredAttempts, cartItems.length, selectedEmployeeId, isIndicatedByActive, indicatedBy])
 
-    const handleReset = () => {
+    const handleReset = async (attemptKey?: string) => {
+        if (attemptKey && !(await getController().resetAttempt(attemptKey))) return
+        if (!attemptKey) refreshStoredAttempts()
         setIsPaymentModalOpen(false)
         setCartItems([])
         setQuery('')
         setHasSearched(false)
         setSelectedEmployeeId('')
+        setIndicatedBy(null)
+        setIndicatedByError(null)
+        setForceIndicatedBy(false)
+        setActiveAttemptKey(null)
+        setResumedAttemptBody(null)
         searchInputRef.current?.focus()
     }
 
@@ -181,6 +341,122 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
 
     return (
         <div className="flex flex-col h-full bg-transparent overflow-hidden relative">
+            {pendingAttemptRef && (
+                <div className="relative z-20 mb-4 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-5 py-4 text-sm text-amber-100 backdrop-blur-md">
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                        <div className="space-y-1">
+                            <p className="text-xs font-black uppercase tracking-[0.15em] text-amber-300">
+                                Tentativa anterior da Venda Expressa ({pendingAttemptRef.modality})
+                                {pendingAttemptsCount > 1 ? ` • ${pendingAttemptsCount} chaves pendentes` : ''}
+                            </p>
+                            {pendingAttemptView?.status === 'committed' && pendingAttemptView.saleId ? (
+                                <p className="text-xs text-amber-100">
+                                    Venda #{pendingAttemptView.saleId} já confirmada para esta chave.
+                                    {pendingAttemptRef.modality === 'pix'
+                                        ? pendingAttemptView.saleStatus === 'Em Aberto' || pendingAttemptView.pixChargeStatus === 'PENDING'
+                                            ? ' Esta venda Pix segue em aberto no servidor. Concilie ou cancele/descarte a cobrança antes de iniciar nova venda.'
+                                            : ' Abra a venda para conferir a conciliação Pix.'
+                                        : pendingAttemptRef.modality === 'carne'
+                                            ? ' Abra a venda para concluir a formalização do carnê.'
+                                            : ' Abra a venda original para conferir recibo e pagamento.'}
+                                </p>
+                            ) : pendingAttemptView?.status === 'reserved' ? (
+                                <p className="text-xs text-amber-100">
+                                    Reserva ativa localizada no servidor. Retome com os dados salvos ou encerre para iniciar uma nova venda.
+                                </p>
+                            ) : (
+                                <p className="text-xs text-amber-100">
+                                    A chave local foi encontrada, mas nenhuma reserva visível foi localizada até o momento. Consulte novamente ou encerre a tentativa antes de começar outra venda.
+                                </p>
+                            )}
+                            {attemptFeedback ? <p className="text-xs font-semibold text-amber-200">{attemptFeedback}</p> : null}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                            {pendingAttemptView?.status === 'committed' && pendingAttemptView.saleId ? (
+                                <>
+                                    <Link
+                                        href={`/dashboard/loja/${storeId}/vendas/${pendingAttemptView.saleId}/experimental`}
+                                        className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-black uppercase tracking-wider text-emerald-950 hover:bg-emerald-400"
+                                    >
+                                        {pendingAttemptRef.modality === 'pix'
+                                            ? `Abrir e conciliar Pix (#${pendingAttemptView.saleId})`
+                                            : pendingAttemptRef.modality === 'carne'
+                                                ? `Formalizar carnê (#${pendingAttemptView.saleId})`
+                                                : `Abrir venda #${pendingAttemptView.saleId}`}
+                                    </Link>
+                                    {pendingAttemptRef.modality === 'pix' &&
+                                    (pendingAttemptView.saleStatus === 'Em Aberto' ||
+                                        pendingAttemptView.pixChargeStatus === 'PENDING' ||
+                                        pendingAttemptView.saleStatus === null) ? (
+                                        <button
+                                            type="button"
+                                            disabled={isCheckingAttempt}
+                                            onClick={() => void checkPendingAttempt(pendingAttemptRef)}
+                                            className="rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/20 disabled:opacity-50"
+                                        >
+                                            Consultar novamente
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleReset(pendingAttemptRef.attemptKey)}
+                                            disabled={isCheckingAttempt}
+                                            className="rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/20 disabled:opacity-50"
+                                        >
+                                            Começar nova venda
+                                        </button>
+                                    )}
+                                </>
+                            ) : pendingAttemptView?.status === 'reserved' ? (
+                                <>
+                                    <button
+                                        type="button"
+                                        disabled={isCheckingAttempt}
+                                        onClick={handleResumeReservedAttempt}
+                                        className="rounded-xl bg-cyan-500 px-4 py-2 text-xs font-black uppercase tracking-wider text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+                                    >
+                                        Retomar reserva
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={isCheckingAttempt}
+                                        onClick={() => void handleClosePendingAttempt(true)}
+                                        className="rounded-xl border border-amber-400/40 bg-amber-500/20 px-4 py-2 text-xs font-bold text-amber-100 hover:bg-amber-500/30 disabled:opacity-50"
+                                    >
+                                        Encerrar tentativa
+                                    </button>
+                                </>
+                            ) : (
+                                <>
+                                    <button
+                                        type="button"
+                                        disabled={isCheckingAttempt}
+                                        onClick={() => void checkPendingAttempt(pendingAttemptRef)}
+                                        className="rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/20 disabled:opacity-50"
+                                    >
+                                        Consultar novamente
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={isCheckingAttempt}
+                                        onClick={() => void handleClosePendingAttempt(false)}
+                                        className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-black uppercase tracking-wider text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+                                    >
+                                        Encerrar tentativa
+                                    </button>
+                                </>
+                            )}
+                            <Link
+                                href={`/dashboard/loja/${storeId}/consultas`}
+                                className="rounded-xl border border-white/10 px-3 py-2 text-xs font-bold text-slate-300 hover:text-white"
+                            >
+                                Conferir na Busca
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 overflow-hidden min-h-0 relative z-10">
 
@@ -213,6 +489,16 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                                     </select>
                                 </div>
                             </div>
+                            <IndicatedByField
+                                enabled={isIndicatedByActive}
+                                value={indicatedBy}
+                                onChange={(next) => {
+                                    setIndicatedBy(next)
+                                    setIndicatedByError(null)
+                                }}
+                                error={indicatedByError}
+                                compact
+                            />
                             <div>
                                 <label className={labelStyle}>Adicionar Produto</label>
                                 <div className="relative">
@@ -347,9 +633,9 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                             <div className="w-full md:w-auto flex flex-col items-center gap-3">
                                 <button
                                     onClick={handleFinalizar}
-                                    disabled={cartItems.length === 0}
+                                    disabled={cartItems.length === 0 || Boolean(pendingAttemptRef)}
                                     className={`w-full md:w-80 h-16 rounded-[1.25rem] shadow-2xl flex items-center justify-center gap-3 transition-all active:scale-95 text-base font-black uppercase tracking-[0.1em]
-                                        ${!selectedEmployeeId
+                                        ${!selectedEmployeeId || Boolean(pendingAttemptRef)
                                             ? 'bg-white/5 text-slate-600 border border-white/5 cursor-not-allowed'
                                             : 'bg-emerald-500 hover:bg-emerald-400 text-emerald-950 shadow-emerald-500/20 hover:shadow-emerald-500/40'
                                         }`}
@@ -357,7 +643,11 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                                     <span>PAGAR AGORA</span>
                                     <ArrowRight className="h-5 w-5" />
                                 </button>
-                                {!selectedEmployeeId ? (
+                                {pendingAttemptRef ? (
+                                    <p className="text-center text-[10px] text-amber-300 font-black uppercase tracking-widest flex items-center gap-2">
+                                        <AlertTriangle className="h-3 w-3" /> Resolva ou encerre a tentativa anterior
+                                    </p>
+                                ) : !selectedEmployeeId ? (
                                     <p className="text-center text-[10px] text-red-400 font-black uppercase tracking-widest animate-pulse flex items-center gap-2">
                                         <AlertTriangle className="h-3 w-3" /> Selecione o Vendedor
                                     </p>
@@ -375,12 +665,26 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
             {isPaymentModalOpen && (
                 <PaymentModal
                     isOpen={isPaymentModalOpen}
-                    onClose={() => setIsPaymentModalOpen(false)}
-                    onReset={handleReset}
+                    onClose={() => {
+                        setIsPaymentModalOpen(false)
+                        setActiveAttemptKey(null)
+                        setResumedAttemptBody(null)
+                        refreshStoredAttempts()
+                    }}
+                    onReset={() => handleReset()}
                     storeId={storeId}
                     employeeId={selectedEmployeeId ? parseInt(selectedEmployeeId) : 0}
                     valorTotal={valorTotal}
                     cartItems={cartItems}
+                    indicatedBy={indicatedBy}
+                    initialAttemptKey={activeAttemptKey}
+                    initialAttemptBody={resumedAttemptBody}
+                    onIndicatedByRequired={() => {
+                        setForceIndicatedBy(true)
+                        setIndicatedByError('Informe quem indicou ou marque “Não houve indicação” para salvar a venda.')
+                        setIsPaymentModalOpen(false)
+                        refreshStoredAttempts()
+                    }}
                 />
             )}
         </div>

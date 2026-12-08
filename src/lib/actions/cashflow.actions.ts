@@ -245,7 +245,10 @@ export async function abrirCaixa(prevState: any, formData: FormData) {
                 fechado_por_id: user.id,
                 saldo_final: saldoFinalInformado,
                 quebra_caixa: quebra,
-                obs: 'AUTO_CLOSED_ON_OPENING'
+                obs: 'AUTO_CLOSED_ON_OPENING',
+                closing_count_source: 'auto_closed_on_opening',
+                closing_counted_at: null,
+                closing_counted_by_user_id: null,
             }).eq('id', cx.id)
         }
     }
@@ -413,30 +416,50 @@ export async function fecharCaixa(prevState: any, formData: FormData) {
     if (!user) return { success: false, message: 'Sessão expirada.' }
 
     const caixaId = Number(formData.get('caixa_id'))
-    const saldoFinal = Number(formData.get('saldo_final'))
-    if (!caixaId || Number.isNaN(saldoFinal)) return { success: false, message: 'Dados inválidos.' }
+    const saldoRaw = formData.get('saldo_final')
+    if (saldoRaw === null || String(saldoRaw).trim() === '') {
+        return { success: false, message: 'Informe o saldo contado para fechar o caixa.' }
+    }
+    const saldoFinal = Number(saldoRaw)
+    if (!caixaId || !Number.isFinite(saldoFinal) || saldoFinal < 0) {
+        return { success: false, message: 'Dados inválidos.' }
+    }
 
     const supabaseAdmin = createAdminClient()
 
+    const profile = await getProfileByAdmin(user.id) as { tenant_id?: string | null; store_id?: number | null; role?: string | null } | null
+    if (!profile?.tenant_id) return { success: false, message: 'Perfil sem empresa vinculada.' }
+
     const { data: caixa } = await (supabaseAdmin.from('caixa_diario') as any)
-        .select('id, store_id, data_abertura, saldo_inicial')
+        .select('id, store_id, tenant_id, data_abertura, saldo_inicial')
         .eq('id', caixaId)
         .maybeSingle()
 
-    if (!caixa) return { success: false, message: 'Caixa não encontrado.' }
+    if (!caixa || caixa.tenant_id !== profile.tenant_id) return { success: false, message: 'Caixa não encontrado.' }
+    if (profile.role !== 'admin' && Number(profile.store_id) !== Number(caixa.store_id)) {
+        return { success: false, message: 'Acesso negado para fechar este caixa.' }
+    }
 
     const dataCaixa = getStoreDateKey(caixa.data_abertura)
     const resumoAtual = await getResumoCaixaPorData(caixa.store_id, dataCaixa)
     const saldoEsperadoAtual = resumoAtual?.totais.saldo_esperado_dinheiro ?? Number(caixa.saldo_inicial || 0)
     const diff = saldoFinal - saldoEsperadoAtual
+    const nowIso = new Date().toISOString()
 
-    await (supabaseAdmin.from('caixa_diario') as any).update({
+    const { error: closeError } = await (supabaseAdmin.from('caixa_diario') as any).update({
         saldo_final: saldoFinal,
         quebra_caixa: diff,
-        data_fechamento: new Date().toISOString(),
+        data_fechamento: nowIso,
         fechado_por_id: user.id,
-        status: 'Fechado'
+        status: 'Fechado',
+        closing_count_source: 'manual_count',
+        closing_counted_at: nowIso,
+        closing_counted_by_user_id: user.id,
     }).eq('id', caixaId)
+
+    if (closeError) {
+        return { success: false, message: closeError.message || 'Erro ao fechar o caixa.' }
+    }
 
     revalidatePath(`/dashboard/loja/${caixa.store_id}/financeiro/caixa`)
     return { success: true, message: 'Fechado.' }
@@ -1021,7 +1044,11 @@ export async function getResumoCaixa(storeId: number): Promise<ResumoCaixa | nul
 // ============================================================================
 // 7. AUDITORIA: RESUMO POR DATA ESPECÍFICA (READ-ONLY)
 // ============================================================================
-export async function getResumoCaixaPorData(storeId: number, dataISO: string): Promise<ResumoCaixa | null> {
+export async function getResumoCaixaPorData(
+    storeId: number,
+    dataISO: string,
+    options?: { requireReceipts?: boolean }
+): Promise<ResumoCaixa | null> {
     const supabaseAdmin = createAdminClient()
 
     const { startIso, endIso } = getStoreDayRange(dataISO)
@@ -1039,12 +1066,13 @@ export async function getResumoCaixaPorData(storeId: number, dataISO: string): P
         .maybeSingle() as any)
 
     // 4. PAGAMENTOS do dia
-    const { data: pagamentosVendas } = await supabaseAdmin
+    const { data: pagamentosVendas, error: pagamentosError } = await supabaseAdmin
         .from('pagamentos')
         .select(`id, valor_pago, forma_pagamento, created_at, venda_id, obs, employee_id, parcelas, vendas (customer_id, customers (full_name))`)
         .eq('store_id', storeId)
         .gte('created_at', dataRef.toISOString())
         .lte('created_at', dataFim.toISOString())
+    if (options?.requireReceipts && pagamentosError) throw pagamentosError
     const listaPagamentos = pagamentosVendas || []
     const alteredByPaymentId = await getPaymentChangeAuthorNames(
         supabaseAdmin,
@@ -1052,13 +1080,14 @@ export async function getResumoCaixaPorData(storeId: number, dataISO: string): P
     )
 
     // 5. PARCELAS do dia
-    const { data: parcelasPagas } = await supabaseAdmin
+    const { data: parcelasPagas, error: parcelasError } = await supabaseAdmin
         .from('financiamento_parcelas')
         .select(`id, numero_parcela, valor_parcela, data_pagamento, customer_id, customers (full_name), financiamento_loja(venda_id)`)
         .eq('store_id', storeId)
         .eq('status', 'Pago')
         .gte('data_pagamento', dataISO)
         .lte('data_pagamento', dataISO)
+    if (options?.requireReceipts && parcelasError) throw parcelasError
     const listaParcelas = parcelasPagas || []
     const pagamentosProcessados = new Set<string>()
 

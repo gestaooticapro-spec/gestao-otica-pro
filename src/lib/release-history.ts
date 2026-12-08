@@ -11,6 +11,10 @@ export const PENDING_RELEASE_CHANGES: readonly string[] = [
   'Corrigido o bloqueio de vendas Experimental e Expressa quando a indicação não foi preenchida.',
   'O pré-atendimento do Portal da Torre usa a mesma digitação de graus das ordens de serviço e mostra o resultado junto do botão de envio.',
   'O Portal da Torre permite consultar atendimentos, acessar as medidas do cliente e preparar no computador atendimentos para a Torre.',
+  'Criadas as opções por empresa para ativar o campo Indicado por e o módulo de Fechamento Diário (desligadas por padrão), com dependência automática entre os recursos e controle restrito a gerentes de loja e administradores.',
+  'Adicionado o campo Indicado por com opção explícita de não indicação em todos os fluxos de venda (PDV Expressa direta, Pix Sicredi, carnê e Experimental pelo Receituário, Catálogo e Avaliação), além de exibição nos detalhes, listagens e relatórios preservando o histórico anterior.',
+  'A Venda Expressa registra a tentativa antes da confirmação e permite retomá-la ou encerrá-la após recarregar a tela. Ao começar uma nova venda, o PDV consulta novamente a venda Pix anterior para preservar o acesso se ela tiver sido reaberta.',
+  'Fechamento Diário com o padrão visual do Financeiro, vendas do dia e do mês por condição de pagamento, considerando fechamentos e reaberturas, recibos de vendas e de parcelas com total por grupo, caixa do dia e do mês detalhado por forma de pagamento conforme o Livro Caixa, registro de retiradas, gastos, depósitos, garantias e vendas perdidas, identificação do revisor, edição após salvar, prévia do relatório formatado e envio pelo sistema por e-mail para o destinatário configurado no cabeçalho.',
 ]
 
 const RELEASE_10209_CHANGES: readonly string[] = [

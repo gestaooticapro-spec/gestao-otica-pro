@@ -88,6 +88,12 @@ export default function TabelaVendas({ data, storeId }: { data: VendaRelatorioIt
       size: 120,
     }),
 
+    columnHelper.accessor('indicado_por', {
+      header: 'Indicado por',
+      cell: (info) => <span className="truncate block text-cyan-200">{info.getValue()}</span>,
+      size: 140,
+    }),
+
     columnHelper.accessor('medico', {
       header: 'Médico',
       cell: (info) => {

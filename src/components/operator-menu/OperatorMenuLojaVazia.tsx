@@ -12,6 +12,7 @@ import { getWhatsAppLink } from '@/lib/utils';
 import { sendManualWhatsAppFromClient } from '@/lib/whatsapp/manual-client';
 import Link from 'next/link';
 import { useStoreModules } from '@/lib/contexts/StoreModulesContext';
+import { useTenantFeatures } from '@/lib/contexts/TenantFeaturesContext';
 import {
     clearOperatorWhatsAppWakePingAudit,
     OPERATOR_WHATSAPP_WAKE_PING_AUDIT_EVENT,
@@ -151,6 +152,7 @@ export default function OperatorMenuLojaVazia({
 }: OperatorMenuLojaVaziaProps) {
     const { preference } = useBackgroundPreference();
     const modules = useStoreModules();
+    const tenantFeatures = useTenantFeatures();
 
     const [tooltip, setTooltip] = useState<{ visible: boolean, x: number, y: number, text: string }>({ visible: false, x: 0, y: 0, text: '' });
     const [sendingWhatsAppKey, setSendingWhatsAppKey] = useState<string | null>(null);
@@ -568,6 +570,24 @@ export default function OperatorMenuLojaVazia({
                                                 <span className="text-slate-500 text-[10px] uppercase font-bold group-hover:text-amber-200/70 transition-colors">Movimento Diário</span>
                                             </div>
                                         </button>
+                                        {/* Fechamento Diário */}
+                                        {tenantFeatures.daily_closing_email_enabled && (
+                                            <button
+                                                onClick={() => onNavigate(`/dashboard/loja/${storeId}/financeiro/fechamento-diario?origem=loja-vazia`)}
+                                                onMouseEnter={(e) => handleHover(e, "Conferência do fechamento diário da loja, confronto com o Livro Caixa, registro de compras perdidas e envio manual por e-mail.")}
+                                                onMouseMove={handleMove}
+                                                onMouseLeave={handleLeave}
+                                                className="group bg-gradient-to-br from-amber-600/12 via-orange-900/25 to-slate-900/60 hover:from-amber-500/22 hover:via-orange-800/35 hover:to-slate-900/70 rounded-xl flex items-center gap-4 px-4 py-4 border border-white/10 hover:border-amber-400/35 transition-all duration-300 cursor-pointer backdrop-blur-md hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(245,158,11,0.18)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+                                            >
+                                                <div className="p-2.5 rounded-lg bg-amber-500/20 text-amber-300 group-hover:bg-amber-500 group-hover:text-white transition-colors shadow-[0_0_15px_rgba(245,158,11,0.2)]">
+                                                    <FileSpreadsheet className="w-6 h-6" strokeWidth={1.5} />
+                                                </div>
+                                                <div className="text-left">
+                                                    <span className="text-slate-200 text-base font-bold block group-hover:text-white transition-colors">Fechamento Diário</span>
+                                                    <span className="text-slate-500 text-[10px] uppercase font-bold group-hover:text-amber-200/70 transition-colors">Resumo & E-mail</span>
+                                                </div>
+                                            </button>
+                                        )}
                                         {/* Cobrança */}
                                         {modules.installments && <button onClick={() => onNavigate(`/dashboard/loja/${storeId}/cobranca`)} onMouseEnter={(e) => handleHover(e, "Acompanhe clientes com parcelas em atraso na loja. Filtre por período, envie mensagens via WhatsApp com um clique e registre promessas de pagamento para acompanhamento futuro.")} onMouseMove={handleMove} onMouseLeave={handleLeave} className="group bg-gradient-to-br from-amber-600/12 via-orange-900/25 to-slate-900/60 hover:from-amber-500/22 hover:via-orange-800/35 hover:to-slate-900/70 rounded-xl flex items-center gap-4 px-4 py-4 border border-white/10 hover:border-amber-400/35 transition-all duration-300 cursor-pointer backdrop-blur-md hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(245,158,11,0.18)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40">
                                             <div className="p-2.5 rounded-lg bg-amber-500/20 text-amber-300 group-hover:bg-amber-500 group-hover:text-white transition-colors shadow-[0_0_15px_rgba(245,158,11,0.2)]">
