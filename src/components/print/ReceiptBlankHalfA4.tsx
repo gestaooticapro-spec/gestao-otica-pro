@@ -8,6 +8,7 @@ type Item = Database['public']['Tables']['venda_itens']['Row']
 type Store = Database['public']['Tables']['stores']['Row']
 
 export interface ReceiptDataBlank {
+    charges?: string
     pagamentos: Pagamento[]
     venda: Venda
     cliente: Cliente | null
@@ -141,7 +142,7 @@ function Via({ data, label, isRight }: { data: ReceiptDataBlank, label: string, 
                 <div style={{ marginBottom: '10px', fontSize: '9px', flex: 1 }}>
                     <div style={{ fontWeight: 'bold', marginBottom: '3px', borderBottom: '1px dashed #ccc', paddingBottom: '2px' }}>Resumo:</div>
                     <div style={{ color: '#222', lineHeight: '1.3' }}>
-                        {resumoItens}
+                        {resumoItens}{data.charges && <div>Recebimento completo · {data.charges}</div>}
                     </div>
                 </div>
 

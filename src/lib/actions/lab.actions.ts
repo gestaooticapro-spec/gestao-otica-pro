@@ -1,5 +1,7 @@
 // ARQUIVO: src/lib/actions/lab.actions.ts
 'use server'
+import { operationalAccess } from '@/lib/server/operational-store'
+
 
 import { createAdminClient, getProfileByAdmin } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
@@ -41,7 +43,7 @@ export type NfcTagResult = {
 }
 
 export async function getNfcTagsForLab(storeId: number): Promise<NfcTagResult[]> {
-    const supabase = createAdminClient()
+    const { db: supabase } = await operationalAccess({storeId})
     const { data, error } = await (supabase.from('nfc_trays') as any)
         .select('id, current_service_order_id, status')
         .eq('store_id', storeId)
@@ -57,7 +59,7 @@ export async function getNfcTagsForLab(storeId: number): Promise<NfcTagResult[]>
 
 // 0. BUSCAR FUNCIONÁRIOS
 export async function getEmployees(storeId: number): Promise<EmployeeSimple[]> {
-    const supabase = createAdminClient()
+    const { db: supabase } = await operationalAccess({storeId})
     const { data } = await supabase
         .from('employees')
         .select('id, full_name')
@@ -73,7 +75,7 @@ export async function getEmployees(storeId: number): Promise<EmployeeSimple[]> {
 
 // 1. BUSCAR OS PARA RASTREIO
 export async function searchOSForLab(storeId: number, query: string): Promise<LabOSResult[]> {
-    const supabase = createAdminClient()
+    const { db: supabase } = await operationalAccess({storeId})
     const cleanQuery = query.trim()
 
     let results: any[] = []
@@ -186,7 +188,7 @@ export async function searchOSForLab(storeId: number, query: string): Promise<La
 
 // 2. LISTAR OS PRONTAS PARA ENTREGA
 export async function getReadyOSForDelivery(storeId: number): Promise<LabOSResult[]> {
-    const supabase = createAdminClient()
+    const { db: supabase } = await operationalAccess({storeId})
 
     const { data, error } = await (supabase.from('service_orders') as any)
         .select(`
@@ -201,14 +203,14 @@ export async function getReadyOSForDelivery(storeId: number): Promise<LabOSResul
             dt_montado_no_lab,
             dt_recebido_na_loja,
             dt_entregue_em,
-            lab_nome,
+            os_enviada_ao_lab, armacao_com_cliente, lab_nome,
             lab_pedido_por_id,
             customers ( full_name, fone_movel, phone ),
             dependentes ( full_name ),
             vendas!inner ( status )
         `)
         .eq('store_id', storeId)
-        .not('dt_montado_em', 'is', null)
+        .or('and(os_enviada_ao_lab.not.is.true,dt_montado_em.not.is.null),and(os_enviada_ao_lab.eq.true,dt_recebido_na_loja.not.is.null)')
         .is('dt_entregue_em', null)
         .is('lab_encerrada_em', null)
         .not('vendas.status', 'in', '("Cancelada","Devolvida")')
@@ -235,6 +237,7 @@ export async function getReadyOSForDelivery(storeId: number): Promise<LabOSResul
         dt_montado_no_lab: os.dt_montado_no_lab,
         dt_recebido_na_loja: os.dt_recebido_na_loja,
         dt_entregue_em: os.dt_entregue_em,
+        os_enviada_ao_lab: os.os_enviada_ao_lab, armacao_com_cliente: os.armacao_com_cliente,
         lab_nome: os.lab_nome,
         lab_pedido_por_id: os.lab_pedido_por_id
     }))
@@ -242,7 +245,7 @@ export async function getReadyOSForDelivery(storeId: number): Promise<LabOSResul
 
 // 3. LISTAR TODAS AS OS ABERTAS DO LABORATORIO
 export async function getOpenLabOS(storeId: number): Promise<LabOSResult[]> {
-    const supabase = createAdminClient()
+    const { db: supabase } = await operationalAccess({storeId})
 
     const { data, error } = await (supabase.from('service_orders') as any)
         .select(`
@@ -305,60 +308,56 @@ export async function toggleLabBoolean(
     field: 'armacao_com_cliente' | 'os_enviada_ao_lab',
     value: boolean
 ): Promise<{ ok: boolean }> {
-    const supabase = createAdminClient()
+    const { db: supabase } = await operationalAccess({table: 'service_orders', id: osId})
+    if (!['armacao_com_cliente','os_enviada_ao_lab'].includes(field) || typeof value !== 'boolean') return {ok:false}
     const { error } = await (supabase.from('service_orders') as any)
         .update({ [field]: value })
         .eq('id', osId)
     return { ok: !error }
 }
 
-// 4. AVANÇAR ETAPA DO LABORATÓRIO
-export async function advanceLabStage(
-    osId: number,
-    storeId: number,
-    stage: 'dt_pedido_em' | 'dt_lente_chegou' | 'dt_montado_em' | 'dt_montado_no_lab'
-) {
-    const supabase = createAdminClient()
-    const now = new Date().toISOString()
+const trackingDates = ['dt_pedido_em', 'dt_lente_chegou', 'dt_montado_em', 'dt_montado_no_lab', 'dt_recebido_na_loja'] as const
+type TrackingDate = typeof trackingDates[number]
 
-    const { error } = await (supabase.from('service_orders') as any)
-        .update({ [stage]: now })
+async function moveLabStage(osId: number, storeId: number, field: TrackingDate, value: string | null) {
+    const { data: { user } } = await createClient().auth.getUser()
+    const profile = (user ? await getProfileByAdmin(user.id) : null) as
+        { tenant_id: string; role: string; store_id: number | null } | null
+    if (!trackingDates.includes(field) || !profile?.tenant_id || ['tower_user','platform_admin'].includes(profile.role) || (profile.role !== 'admin' && Number(profile.store_id) !== storeId)) {
+        return { success: false, message: 'Etapa inválida ou loja sem acesso.' }
+    }
+
+    const supabase = createAdminClient()
+    const updates = field === 'dt_recebido_na_loja'
+        ? { dt_recebido_na_loja: value, dt_montado_em: value }
+        : { [field]: value }
+    let query = (supabase.from('service_orders') as any)
+        .update(updates)
         .eq('id', osId)
         .eq('store_id', storeId)
-
-    if (error) {
-        console.error("Erro ao avançar etapa do laboratório:", error)
-        return { success: false, message: 'Erro ao mover etapa do laboratório.' }
+        .eq('tenant_id', profile.tenant_id)
+        .is('dt_entregue_em', null)
+        .is('lab_encerrada_em', null)
+    if (field === 'dt_montado_em') query = query.not('os_enviada_ao_lab','is',true)
+    if (field === 'dt_recebido_na_loja' || field === 'dt_montado_no_lab') {
+        query = query.eq('os_enviada_ao_lab', true)
+        if (field === 'dt_recebido_na_loja' && value) query = query.not('dt_montado_no_lab', 'is', null)
     }
+    const { data, error } = await query.select('id').maybeSingle()
+    if (error || !data) return { success: false, message: 'Não foi possível mover a OS. Confira a etapa atual.' }
 
     revalidatePath(`/dashboard/loja/${storeId}`)
     revalidatePath(`/dashboard/loja/${storeId}/laboratorio`)
     revalidatePath(`/dashboard/loja/${storeId}/entrega`)
-    return { success: true, message: 'Etapa atualizada.' }
+    return { success: true, message: value ? 'Etapa atualizada.' : 'Etapa revertida.' }
 }
 
-// 4B. REGREDIR ETAPA DO LABORATÓRIO (desfazer lançamento errado)
-export async function regressLabStage(
-    osId: number,
-    storeId: number,
-    field: 'dt_pedido_em' | 'dt_lente_chegou' | 'dt_montado_em' | 'dt_montado_no_lab'
-) {
-    const supabase = createAdminClient()
+export async function advanceLabStage(osId: number, storeId: number, field: TrackingDate) {
+    return moveLabStage(osId, storeId, field, new Date().toISOString())
+}
 
-    const { error } = await (supabase.from('service_orders') as any)
-        .update({ [field]: null })
-        .eq('id', osId)
-        .eq('store_id', storeId)
-
-    if (error) {
-        console.error("Erro ao regredir etapa do laboratório:", error)
-        return { success: false, message: 'Erro ao voltar etapa do laboratório.' }
-    }
-
-    revalidatePath(`/dashboard/loja/${storeId}`)
-    revalidatePath(`/dashboard/loja/${storeId}/laboratorio`)
-    revalidatePath(`/dashboard/loja/${storeId}/entrega`)
-    return { success: true, message: 'Etapa revertida.' }
+export async function regressLabStage(osId: number, storeId: number, field: TrackingDate) {
+    return moveLabStage(osId, storeId, field, null)
 }
 
 // 7. BUSCAR PRODUTOS COM GRADE CADASTRADA
@@ -368,7 +367,7 @@ export type LensProductSimple = {
 }
 
 export async function getLensProductsWithGrade(storeId: number): Promise<LensProductSimple[]> {
-    const supabase = createAdminClient()
+    const { db: supabase } = await operationalAccess({storeId})
 
     // Passo 1: buscar product_ids distintos que têm grade cadastrada
     const { data: variantRows } = await (supabase.from('product_variants') as any)
@@ -402,7 +401,7 @@ export type LensVariantGrade = {
 }
 
 export async function getLensGradeVariants(productId: number, storeId: number): Promise<LensVariantGrade[]> {
-    const supabase = createAdminClient()
+    const { db: supabase } = await operationalAccess({storeId})
 
     const { data } = await (supabase.from('product_variants') as any)
         .select('id, esferico, cilindrico, estoque_atual')
@@ -421,7 +420,7 @@ export async function updateLabTracking(osId: number, storeId: number, formData:
     const supabase = createAdminClient()
     const { data: { user } } = await createClient().auth.getUser()
     const profile = user ? await getProfileByAdmin(user.id) as any : null
-    if (!profile?.tenant_id || !Number.isSafeInteger(osId) || osId <= 0 ||
+    if (!profile?.tenant_id || ['tower_user','platform_admin'].includes(profile.role) || !Number.isSafeInteger(osId) || osId <= 0 ||
         !Number.isSafeInteger(storeId) || storeId <= 0 ||
         (profile.role !== 'admin' && Number(profile.store_id) !== storeId)) {
         return { success: false, message: 'Sem acesso a esta loja.' }
@@ -439,13 +438,19 @@ export async function updateLabTracking(osId: number, storeId: number, formData:
         return parsedDate.toISOString()
     }
 
+    const {data: current} = await (supabase.from('service_orders') as any).select('os_enviada_ao_lab,dt_montado_no_lab,dt_recebido_na_loja').eq('id',osId).eq('store_id',storeId).eq('tenant_id',profile.tenant_id).maybeSingle()
+    if (!current) return {success:false, message:'OS não encontrada.'}
+    const returned = formData.has('dt_recebido_na_loja') ? toIsoOrNull('dt_recebido_na_loja') : current.dt_recebido_na_loja
+    const assembled = formData.has('dt_montado_no_lab') ? toIsoOrNull('dt_montado_no_lab') : current.dt_montado_no_lab
+    if (current.os_enviada_ao_lab && returned && !assembled) return {success:false, message:'Confirme a montagem no laboratório antes do retorno.'}
+    if (current.os_enviada_ao_lab && !returned && toIsoOrNull('dt_entregue_em')) return {success:false, message:'Confirme o retorno à loja antes da entrega.'}
     const updates = {
         dt_pedido_em: toIsoOrNull('dt_pedido_em'),
         lab_nome: formData.get('lab_nome')?.toString() || null,
         dt_lente_chegou: toIsoOrNull('dt_lente_chegou'),
-        dt_montado_em: toIsoOrNull('dt_montado_em'),
-        dt_montado_no_lab: toIsoOrNull('dt_montado_no_lab'),
-        dt_recebido_na_loja: toIsoOrNull('dt_recebido_na_loja'),
+        dt_montado_em: current.os_enviada_ao_lab ? returned : toIsoOrNull('dt_montado_em'),
+        ...(formData.has('dt_montado_no_lab') ? { dt_montado_no_lab: toIsoOrNull('dt_montado_no_lab') } : {}),
+        ...(formData.has('dt_recebido_na_loja') ? { dt_recebido_na_loja: toIsoOrNull('dt_recebido_na_loja') } : {}),
         dt_entregue_em: toIsoOrNull('dt_entregue_em'),
         lab_pedido_por_id: formData.get('lab_pedido_por_id') ? Number(formData.get('lab_pedido_por_id')) : null
     }
@@ -473,7 +478,7 @@ export async function updateLabTracking(osId: number, storeId: number, formData:
 
 // 6. ATUALIZAR TELEFONE DO CLIENTE
 export async function updateCustomerPhone(customerId: number, storeId: number, phone: string) {
-    const supabase = createAdminClient()
+    const { db: supabase } = await operationalAccess({storeId})
 
     const { error } = await (supabase.from('customers') as any)
         .update({ fone_movel: phone })

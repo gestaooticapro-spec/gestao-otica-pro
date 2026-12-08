@@ -319,7 +319,7 @@ export function NfcTrayClient({
             disabled={loading}
             onClick={() =>
               handleAction(
-                () => advanceOsStatus(trayId, storeId, 'MONTAGEM_CONCLUIDA'),
+                () => advanceOsStatus(trayId, storeId, 'RECEBER_NA_LOJA'),
                 `OS ${osContext?.id} - pronto para entrega`,
                 { offerReadyPickupWhatsApp: true }
               )

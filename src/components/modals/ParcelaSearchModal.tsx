@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { X, Search, Calendar, Loader2, Wallet, ArrowLeft, ShoppingBag, CheckCircle2, AlertTriangle, ArrowDownCircle, Printer, MessageCircle, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { receberParcela } from '@/lib/actions/vendas.actions'
+import { InstallmentLateCharges } from '@/components/financeiro/InstallmentLateCharges'
 import { getLocalDateKey } from '@/lib/financing-dates'
 import { searchPendenciasCliente, getPendenciasClienteById, type ReceivableSearchCursor } from '@/lib/actions/receivable-search.actions'
 import { sendInstallmentReceiptWhatsApp } from '@/lib/actions/manual-whatsapp.actions'
@@ -133,6 +134,7 @@ export default function ParcelaSearchModal({
     const [paidReceiptOperationId, setPaidReceiptOperationId] = useState<number | null>(null)
 
     const [valorTotalPagoStr, setValorTotalPagoStr] = useState('')
+    const [quoteReady, setQuoteReady] = useState(false)
     const [valorJurosStr, setValorJurosStr] = useState('0,00')
     const [recebimentos, setRecebimentos] = useState([{ forma_pagamento: 'PIX Remoto', valor: '' }])
     const [estrategia, setEstrategia] = useState<'baixa_parcial' | 'somar_proxima'>('baixa_parcial')
@@ -150,8 +152,6 @@ export default function ParcelaSearchModal({
     const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const loadMorePendingRef = useRef(false)
     const receiptAttemptRef = useRef<{ signature: string; key: string } | null>(null)
-    const receiptWindowRef = useRef<Window | null>(null)
-    const receiptWindowHeldRef = useRef(false)
 
     const valorTotalRecebido = parseMoney(valorTotalPagoStr)
     const totalFormasRecebimento = recebimentos.reduce(
@@ -356,7 +356,7 @@ export default function ParcelaSearchModal({
             return
         }
 
-        if (!formasRecebimentoCompletas) {
+        if (!quoteReady || !formasRecebimentoCompletas) {
             console.log("[DEBUG] Abortando: formas de recebimento não completam o total")
             return
         }
@@ -368,7 +368,6 @@ export default function ParcelaSearchModal({
     // --- PONTO CRÍTICO 2: Retorno da Senha ---
     const handleAuthSuccess = (employee: { id: number }) => {
         console.log("[DEBUG] 2. Autenticação SUCESSO. Funcionario ID:", employee.id)
-        receiptWindowHeldRef.current = true
 
         setIsAuthOpen(false)
         if (!selectedParcela) {
@@ -452,36 +451,17 @@ export default function ParcelaSearchModal({
                     router.refresh()
                     window.dispatchEvent(new Event('installment-payment-recorded'))
                     setIsPrinting(true)
-                    const receiptUrl = paymentIds.length > 0
-                        ? `/print/recibo/${paymentIds.join('-')}?t=${Date.now()}`
-                        : ''
-                    const receiptWindow = receiptWindowRef.current
-                    receiptWindowHeldRef.current = true
-                    if (receiptUrl) {
-                        if (receiptWindow && !receiptWindow.closed) {
-                            receiptWindow.location.href = receiptUrl
-                            receiptWindow.focus()
-                        } else {
-                            window.open(receiptUrl, '_blank')
-                        }
-                    } else {
-                        receiptWindow?.close()
-                        receiptWindowRef.current = null
-                        // Compatibilidade com baixas antigas que nao retornam os IDs.
-                        printParcela(parcelaId).catch(console.error)
-                    }
-                    setIsPrinting(false)
+                    void printParcela(parcelaId, paymentIds)
+                        .catch((error) => {
+                            console.error(error)
+                            alert('O pagamento foi confirmado, mas não foi possível abrir a impressão do recibo. Use Reimprimir Recibo para tentar novamente.')
+                        })
+                        .finally(() => setIsPrinting(false))
                 } else {
-                    receiptWindowRef.current?.close()
-                    receiptWindowRef.current = null
-                    receiptWindowHeldRef.current = false
                     console.error("[DEBUG] Erro retornado pelo servidor:", res.message)
                     alert(`Erro: ${res.message}`)
                 }
             } catch (err) {
-                receiptWindowRef.current?.close()
-                receiptWindowRef.current = null
-                receiptWindowHeldRef.current = false
                 console.error("[DEBUG] CRITICAL ERROR na chamada da Server Action:", err)
                 alert("Erro crítico ao processar pagamento. Verifique o console.")
             }
@@ -707,6 +687,17 @@ export default function ParcelaSearchModal({
                                     </p>
                                 </div>
 
+                                <InstallmentLateCharges key={selectedParcela.id} storeId={storeId} installmentId={selectedParcela.id} day={getToday()}
+                                    onChange={(net, ready) => {
+                                        setQuoteReady(ready)
+                                        const delta = net - parseMoney(valorJurosStr)
+                                        const format = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                                        setValorJurosStr(format(net))
+                                        if (delta) {
+                                            setValorTotalPagoStr(format(Math.max(0, valorTotalRecebido + delta)))
+                                            if (recebimentos.length === 1) setRecebimentos([{ ...recebimentos[0], valor: format(Math.max(0, totalFormasRecebimento + delta)) }])
+                                        }
+                                    }}>
                                 {new Date(selectedParcela.data_vencimento) < new Date(getToday()) && (
                                     <div className="bg-red-500/10 p-4 rounded-xl border border-red-500/20">
                                         <label className="block text-[10px] font-bold text-red-400 mb-1.5 uppercase flex items-center gap-2">
@@ -724,6 +715,7 @@ export default function ParcelaSearchModal({
                                         <p className="text-[10px] text-red-400/70 mt-2">Este valor não abate a dívida.</p>
                                     </div>
                                 )}
+                                </InstallmentLateCharges>
 
                                 {(() => {
                                     const vOrig = getSaldoParcela(selectedParcela)
@@ -770,7 +762,7 @@ export default function ParcelaSearchModal({
 
                                 <button
                                     onClick={handlePreConfirm}
-                                    disabled={isProcessing || !formasRecebimentoCompletas}
+                                    disabled={isProcessing || !quoteReady || !formasRecebimentoCompletas}
                                     className="w-full py-4 rounded-xl bg-amber-600 text-white font-bold hover:bg-amber-500 shadow-lg shadow-amber-900/20 flex items-center justify-center gap-2 transition-all active:scale-95 text-lg uppercase tracking-wide disabled:bg-slate-800 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed disabled:active:scale-100"
                                 >
                                     {isProcessing ? <Loader2 className="h-6 w-6 animate-spin" /> : <CheckCircle2 className="h-6 w-6" />}
@@ -808,7 +800,15 @@ export default function ParcelaSearchModal({
                                                 {isSendingReceipt ? 'Enviando PDF...' : receiptSent ? 'Recibo enviado' : 'Enviar recibo por WhatsApp'}
                                             </button>
                                             <button
-                                                onClick={() => { setIsPrinting(true); printParcela(paidParcelaIds[0], paidPaymentIds, { reprint: true }).catch(console.error).finally(() => setIsPrinting(false)) }}
+                                                onClick={() => {
+                                                    setIsPrinting(true)
+                                                    void printParcela(paidParcelaIds[0], paidPaymentIds, { reprint: true })
+                                                        .catch((error) => {
+                                                            console.error(error)
+                                                            alert('Não foi possível abrir a impressão do recibo.')
+                                                        })
+                                                        .finally(() => setIsPrinting(false))
+                                                }}
                                                 disabled={isPrinting || isSendingReceipt}
                                                 className="w-full py-3 text-slate-500 font-bold hover:bg-white/5 hover:text-slate-300 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
                                             >
@@ -828,25 +828,7 @@ export default function ParcelaSearchModal({
                 <EmployeeAuthModal
                     storeId={storeId}
                     isOpen={isAuthOpen}
-                    onClose={() => {
-                        console.log("[DEBUG] Modal de Auth fechado pelo usuário");
-                        if (!receiptWindowHeldRef.current) {
-                            receiptWindowRef.current?.close()
-                            receiptWindowRef.current = null
-                        }
-                        setIsAuthOpen(false);
-                    }}
-                    onAuthorizeStart={() => {
-                        receiptWindowHeldRef.current = false
-                        if (!receiptWindowRef.current || receiptWindowRef.current.closed) {
-                            receiptWindowRef.current = window.open('', '_blank')
-                        }
-                    }}
-                    onAuthorizeError={() => {
-                        if (receiptWindowHeldRef.current) return
-                        receiptWindowRef.current?.close()
-                        receiptWindowRef.current = null
-                    }}
+                    onClose={() => setIsAuthOpen(false)}
                     onSuccess={handleAuthSuccess}
                     title="Autorizar Pagamento"
                     description="Insira seu PIN para confirmar."

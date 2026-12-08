@@ -1,5 +1,6 @@
 'use client'
 
+import { installmentLateNotice } from '@/lib/installment-late-notice'
 import { Database } from '@/lib/database.types'
 
 type Financiamento = Database['public']['Tables']['financiamento_loja']['Row']
@@ -9,6 +10,8 @@ type Store = Database['public']['Tables']['stores']['Row']
 
 type PromissoriaPhantomProps = {
     financiamento: Financiamento & {
+        late_fine_rate?: number | null
+        late_monthly_rate?: number | null
         financiamento_parcelas: FinanciamentoParcela[]
         customers: Customer | null
         store: Store | null
@@ -16,6 +19,7 @@ type PromissoriaPhantomProps = {
 }
 
 export default function PromissoriaPhantom({ financiamento }: PromissoriaPhantomProps) {
+    const lateNotice = installmentLateNotice(Number(financiamento.late_fine_rate || 0), Number(financiamento.late_monthly_rate || 0))
     const customer = financiamento.customers
     const store = financiamento.store
     const parcelas = [...financiamento.financiamento_parcelas].sort((a, b) => {
@@ -119,6 +123,7 @@ export default function PromissoriaPhantom({ financiamento }: PromissoriaPhantom
                         </p>
                     </div>
 
+                    {lateNotice && <p className="mb-2 text-xs">{lateNotice}</p>}
                     {/* TABELA DE PARCELAS (DUAS COLUNAS) */}
                     <div className="mb-4 flex gap-4 items-start">
                         <div className="flex-1">

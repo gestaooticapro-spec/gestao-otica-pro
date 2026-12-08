@@ -309,6 +309,11 @@ export default function ComissoesInterface({
                                                     <td className="px-5 py-3 text-slate-500 font-mono text-xs">{formatDate(det.data)}</td>
                                                     <td className={`px-5 py-3 font-bold text-xs ${det.type === 'global_store' ? 'text-indigo-600' : 'text-blue-600'}`}>
                                                         {det.type === 'global_store' ? 'Faturamento Global' : `#${det.venda_id}`}
+                                                        {det.collection_operation_id != null && (
+                                                            <div className="mt-1 text-xs font-normal">{det.type === 'global_collection' ? 'Comissão global · Recebimento' : 'Recebimento'} #{det.collection_operation_id}
+                                                                {det.reversal_reason && det.status === 'Pago' && ' · Estornado após pagamento da comissão. Conferir acerto.'}
+                                                            </div>
+                                                        )}
                                                         {det.commission_stage === 'provisional' && (
                                                             <span className="ml-2 text-[9px] font-black uppercase text-amber-700 bg-amber-50 border border-amber-100 rounded-full px-2 py-0.5">
                                                                 Provisoria

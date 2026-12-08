@@ -1,5 +1,6 @@
 'use client'
 
+import { formatLabDate, serializeLabDates } from '@/lib/lab-input-date'
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -36,7 +37,7 @@ import { currentPathWithSearch, withReturnTo } from '@/lib/return-navigation'
 
 function formatForInput(isoString: string | null) {
     if (!isoString) return ''
-    return new Date(isoString).toISOString().slice(0, 16)
+    return formatLabDate(isoString)
 }
 
 function getDaysWaiting(dateString: string | null) {
@@ -87,6 +88,31 @@ export default function EntregaPage() {
         }
     }, [storeId])
 
+    useEffect(() => {
+        if (!Number.isSafeInteger(storeId)) return
+        let active = true
+        let refreshing = false
+        const refreshCards = async () => {
+            if (document.hidden || refreshing || selectedOS || isPending) return
+            refreshing = true
+            try {
+                const updated = await getReadyOSForDelivery(storeId)
+                if (active) setItems(updated)
+            } catch (error) {
+                console.error('Erro ao atualizar cartões da loja:', error)
+            } finally {
+                refreshing = false
+            }
+        }
+        const timer = window.setInterval(refreshCards, 30000)
+        window.addEventListener('focus', refreshCards)
+        return () => {
+            active = false
+            window.clearInterval(timer)
+            window.removeEventListener('focus', refreshCards)
+        }
+    }, [storeId, selectedOS, isPending])
+
     const filteredItems = useMemo(() => {
         const term = search.trim().toLowerCase()
         if (!term) return items
@@ -121,7 +147,7 @@ export default function EntregaPage() {
         if (!selectedOS) return
 
         startTransition(async () => {
-            const result = await updateLabTracking(selectedOS.id, storeId, formData)
+            const result = await updateLabTracking(selectedOS.id, storeId, serializeLabDates(formData))
             if (!result.success) {
                 toast.error(result.message || 'Erro ao confirmar entrega.')
                 return
@@ -234,7 +260,8 @@ export default function EntregaPage() {
                                 </div>
                             ) : (
                                 filteredItems.map((item) => {
-                                    const diasEspera = getDaysWaiting(item.dt_montado_em)
+                                    const readyDate = item.dt_recebido_na_loja || item.dt_montado_em
+                                    const diasEspera = getDaysWaiting(readyDate)
                                     const isAtrasado = diasEspera > 7
                                     const isOpenSale = item.status === 'Em Aberto'
                                     const patientName = item.dependente_name || item.customer_name || 'Consumidor'
@@ -276,7 +303,7 @@ export default function EntregaPage() {
                                                         </p>
                                                     )}
                                                     <p className="text-xs text-slate-500 pl-7 mt-1">
-                                                        Montado em: {item.dt_montado_em ? new Date(item.dt_montado_em).toLocaleDateString('pt-BR') : 'N/A'}
+                                                        Pronto em: {readyDate ? new Date(readyDate).toLocaleDateString('pt-BR') : 'N/A'}
                                                     </p>
                                                     {item.protocolo_fisico && (
                                                         <p className="text-[10px] text-amber-300/80 pl-7 mt-1 font-mono uppercase tracking-widest">
@@ -429,6 +456,7 @@ export default function EntregaPage() {
                                                 <input
                                                     type="datetime-local"
                                                     name="dt_montado_em"
+                                                    disabled={!!selectedOS.os_enviada_ao_lab}
                                                     defaultValue={formatForInput(selectedOS.dt_montado_em)}
                                                     className="w-full bg-emerald-950/40 border border-emerald-500/20 rounded-xl px-3 py-2 text-sm font-bold text-emerald-100 shadow-sm focus:border-emerald-400/50 outline-none"
                                                 />

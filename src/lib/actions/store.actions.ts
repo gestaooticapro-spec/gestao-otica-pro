@@ -320,6 +320,12 @@ export async function updateStoreSettings(storeId: number, newSettings: Partial<
             return { success: false, message: 'Loja não encontrada.' }
         }
 
+        if ('installment_late_rates' in newSettings && !z.object({
+            fine: z.number().finite().min(0).max(2).multipleOf(0.01),
+            monthly: z.number().finite().min(0).max(1).multipleOf(0.01),
+        }).strict().safeParse(newSettings.installment_late_rates).success) {
+            return { success: false, message: 'Informe multa de 0 a 2% e juros mensais de 0 a 1%, com até duas casas decimais.' }
+        }
         if (newSettings.pix_provider === 'sicredi' && !isSicrediPilotStoreCnpj(currentStore.cnpj)) {
             return { success: false, message: 'A integração Pix Sicredi está liberada somente para a Ótica Ocular.' }
         }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useTransition } from 'react';
+import { useState, useEffect, useId, useTransition } from 'react';
 import {
     Users, Plus, Save, Power, Loader2, Lock, User, KeyRound, Eye, EyeOff, Mail,
     ShieldCheck, Briefcase, Wrench, BadgeCheck, Percent, CheckCircle2,
@@ -97,6 +97,7 @@ const EMPTY_EMPLOYEE_FORM = {
     pin: '',
     role: 'vendedor' as 'vendedor' | 'gerente' | 'tecnico',
     comm_rate_guaranteed: 0,
+    commission_on_collection: false,
     comm_rate_store_credit: 0,
     comm_rate_store_total: 0,
     comm_rate_received: 0,
@@ -655,6 +656,7 @@ function StoreDataForm({ storeId }: { storeId: number }) {
 // --- SUB-COMPONENTE: RECURSOS ---
 function ResourcesForm({ storeId }: { storeId: number }) {
     const router = useRouter()
+    const lateChargesId = useId()
     const [data, setData] = useState<StoreData | null>(null)
     const [loading, setLoading] = useState(true)
     const [isSaving, startTransition] = useTransition()
@@ -760,6 +762,33 @@ function ResourcesForm({ storeId }: { storeId: number }) {
 
     return (
         <div className="max-w-4xl mx-auto space-y-6 animate-in fade-in">
+            <form className={cardStyle} aria-labelledby={lateChargesId} onSubmit={event => {
+                event.preventDefault()
+                const fields = new FormData(event.currentTarget)
+                handleSettingChange('installment_late_rates', { fine: Number(fields.get('fine')), monthly: Number(fields.get('monthly')) })
+            }}>
+                <div aria-hidden="true" className="absolute top-0 left-0 w-1 h-full bg-amber-500" />
+                <h3 id={lateChargesId} className="text-sm font-bold text-amber-300 mb-4 flex items-center gap-2 border-b border-white/10 pb-2">
+                    <Percent aria-hidden="true" className="h-4 w-4 shrink-0 text-amber-400" /> Encargos de atraso do carnê
+                </h3>
+                <p className="text-sm text-slate-300 mb-4">Aplicados aos novos carnês. Use zero para dispensar o encargo.</p>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label className={`${labelStyle} !text-slate-200`} htmlFor={`${lateChargesId}-fine`}>Multa única (%)</label>
+                        <input id={`${lateChargesId}-fine`} className={`${inputStyle} !border-slate-500 focus:!border-indigo-300`} name="fine" type="number" required min="0" max="2" step="0.01" defaultValue={data.settings?.installment_late_rates?.fine ?? 0} />
+                    </div>
+                    <div>
+                        <label className={`${labelStyle} !text-slate-200`} htmlFor={`${lateChargesId}-monthly`}>Juros simples ao mês (%)</label>
+                        <input id={`${lateChargesId}-monthly`} className={`${inputStyle} !border-slate-500 focus:!border-indigo-300`} name="monthly" type="number" required min="0" max="1" step="0.01" defaultValue={data.settings?.installment_late_rates?.monthly ?? 0} />
+                    </div>
+                </div>
+                <div className="flex justify-end mt-4 pt-4 border-t border-white/10">
+                    <button type="submit" disabled={isSaving} className="w-full justify-center sm:w-auto px-6 py-2 bg-indigo-700 hover:bg-indigo-800 text-white rounded-lg font-bold text-xs shadow-lg shadow-indigo-500/20 transition-colors flex items-center gap-2 disabled:opacity-50 border border-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-300">
+                        {isSaving ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : <Save aria-hidden="true" className="h-4 w-4" />}
+                        {isSaving ? 'Salvando...' : 'Salvar encargos'}
+                    </button>
+                </div>
+            </form>
             <div className={cardStyle}>
                 <div className="absolute top-0 left-0 w-1 h-full bg-cyan-500"></div>
                 <div className="flex items-center justify-between border-b border-white/10 pb-2 mb-4">
@@ -1307,6 +1336,7 @@ function TeamManagement({ storeId }: { storeId: number }) {
                 pin: emp.pin || '',
                 role: (emp.role || 'vendedor') as EmployeeRole,
                 comm_rate_guaranteed: emp.comm_rate_guaranteed || 0,
+                commission_on_collection: Boolean(emp.commission_on_collection),
                 comm_rate_store_credit: emp.comm_rate_store_credit || 0,
                 comm_rate_store_total: emp.comm_rate_store_total || 0,
             comm_rate_received: emp.comm_rate_received || 0,
@@ -1330,11 +1360,13 @@ function TeamManagement({ storeId }: { storeId: number }) {
         e.preventDefault();
         const payload = new FormData();
         if (selectedId) payload.append('id', selectedId.toString());
+        payload.append('store_id', String(storeId));
         payload.append('full_name', formData.full_name);
         payload.append('pin', formData.pin);
         payload.append('role', formData.role);
 
         payload.append('comm_rate_guaranteed', formData.comm_rate_guaranteed.toString());
+        payload.append('commission_on_collection', String(formData.commission_on_collection));
         payload.append('comm_rate_store_credit', formData.comm_rate_store_credit.toString());
         payload.append('comm_rate_store_total', formData.comm_rate_store_total.toString());
         payload.append('comm_rate_received', formData.comm_rate_received.toString());
@@ -1482,6 +1514,14 @@ function TeamManagement({ storeId }: { storeId: number }) {
                                 <Percent className="h-4 w-4" /> Comissões (%)
                             </h3>
                             
+                            <label className="mb-4 flex items-start gap-3 text-sm text-slate-200">
+                                <input type="checkbox" checked={formData.commission_on_collection} disabled={isSaving}
+                                    onChange={e => setFormData({ ...formData, commission_on_collection: e.target.checked })}
+                                    className="mt-1 accent-emerald-500" />
+                                <span>Comissão da carteira no recebimento da parcela
+                                    <small className="block text-slate-300">Nas vendas novas, o principal recebido usa a taxa Garantida nas vendas próprias. Para comissão global, valem as taxas globais configuradas.</small>
+                                </span>
+                            </label>
                             {/* ALERTA DE EXCLUSIVIDADE */}
                             {((formData.comm_rate_guaranteed || 0) > 0 || (formData.comm_rate_store_credit || 0) > 0) && ((formData.comm_rate_store_total || 0) > 0 || (formData.comm_rate_received || 0) > 0 || (formData.comm_rate_profit || 0) > 0) && (
                                 <div className="col-span-full mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-xs text-red-400 font-bold flex items-center gap-2">

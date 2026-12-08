@@ -1,5 +1,6 @@
 'use client'
 
+import { serializeLabDates } from '@/lib/lab-input-date'
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -40,7 +41,7 @@ import {
 } from '@/lib/actions/lab.actions'
 import LensGradeMonitorModal from '@/components/modals/LensGradeMonitorModal'
 
-type LabStage = 'falta_pedir' | 'lentes_pedidas' | 'lentes_chegaram' | 'oculos_montado'
+import { getLabStage, getLabDropDestinations, getAutoAdvanceField, getRegressField, STAGE_ORDER, type LabStage } from '@/lib/lab-stages'
 
 const STAGE_META: Record<LabStage, { title: string, subtitle: string, color: string, border: string, badge: string }> = {
     falta_pedir: {
@@ -64,6 +65,20 @@ const STAGE_META: Record<LabStage, { title: string, subtitle: string, color: str
         border: 'border-sky-500/25',
         badge: 'bg-sky-500/15 text-sky-200 border-sky-500/20'
     },
+    montagem_externa: {
+        title: 'Em montagem no laboratório',
+        subtitle: 'Aguardando conclusão da montagem',
+        color: 'text-indigo-300',
+        border: 'border-indigo-500/25',
+        badge: 'bg-indigo-500/15 text-indigo-200 border-indigo-500/20'
+    },
+    aguardando_retorno: {
+        title: 'Aguardando retorno',
+        subtitle: 'Montagem concluída no laboratório',
+        color: 'text-violet-300',
+        border: 'border-violet-500/25',
+        badge: 'bg-violet-500/15 text-violet-200 border-violet-500/20'
+    },
     oculos_montado: {
         title: 'Óculos Montado',
         subtitle: 'Pronto para retirada',
@@ -73,21 +88,11 @@ const STAGE_META: Record<LabStage, { title: string, subtitle: string, color: str
     }
 }
 
-const STAGE_ORDER: LabStage[] = ['falta_pedir', 'lentes_pedidas', 'lentes_chegaram', 'oculos_montado']
-
 function formatForInput(isoString: string | null) {
     if (!isoString) return ''
     const date = new Date(isoString)
     const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
     return localDate.toISOString().slice(0, 16)
-}
-
-function getLabStage(item: LabOSResult): LabStage {
-    if (!item.dt_pedido_em) return 'falta_pedir'
-    if (!item.dt_lente_chegou) return 'lentes_pedidas'
-    if (item.os_enviada_ao_lab && item.dt_montado_no_lab) return 'oculos_montado'
-    if (!item.dt_montado_em) return 'lentes_chegaram'
-    return 'oculos_montado'
 }
 
 function formatDateTime(isoString: string | null) {
@@ -115,32 +120,6 @@ function formatStageElapsed(dateString: string | null) {
 
     const days = Math.max(1, Math.floor(diffMs / (1000 * 60 * 60 * 24)))
     return `${days} dia${days !== 1 ? 's' : ''}`
-}
-
-function getNextStage(currentStage: LabStage): LabStage | null {
-    const currentIndex = STAGE_ORDER.indexOf(currentStage)
-    return STAGE_ORDER[currentIndex + 1] || null
-}
-
-function getPrevStage(currentStage: LabStage): LabStage | null {
-    const currentIndex = STAGE_ORDER.indexOf(currentStage)
-    return STAGE_ORDER[currentIndex - 1] || null
-}
-
-function getAutoAdvanceField(currentStage: LabStage, item?: LabOSResult): 'dt_pedido_em' | 'dt_lente_chegou' | 'dt_montado_em' | 'dt_montado_no_lab' | null {
-    if (currentStage === 'falta_pedir') return 'dt_pedido_em'
-    if (currentStage === 'lentes_pedidas') return 'dt_lente_chegou'
-    if (currentStage === 'lentes_chegaram' && item?.os_enviada_ao_lab) return 'dt_montado_no_lab'
-    if (currentStage === 'lentes_chegaram') return 'dt_montado_em'
-    return null
-}
-
-function getRegressField(currentStage: LabStage, item?: LabOSResult): 'dt_pedido_em' | 'dt_lente_chegou' | 'dt_montado_em' | 'dt_montado_no_lab' | null {
-    if (currentStage === 'lentes_pedidas') return 'dt_pedido_em'
-    if (currentStage === 'lentes_chegaram') return 'dt_lente_chegou'
-    if (currentStage === 'oculos_montado' && item?.os_enviada_ao_lab && !item.dt_montado_em) return 'dt_montado_no_lab'
-    if (currentStage === 'oculos_montado') return 'dt_montado_em'
-    return null
 }
 
 export default function LaboratorioPage() {
@@ -190,6 +169,31 @@ export default function LaboratorioPage() {
         }
     }, [storeId])
 
+    useEffect(() => {
+        if (!Number.isSafeInteger(storeId)) return
+        let active = true
+        let refreshing = false
+        const refreshCards = async () => {
+            if (document.hidden || refreshing || selectedOS || isPending) return
+            refreshing = true
+            try {
+                const updated = await getOpenLabOS(storeId)
+                if (active) setItems(updated)
+            } catch (error) {
+                console.error('Erro ao atualizar cartões da loja:', error)
+            } finally {
+                refreshing = false
+            }
+        }
+        const timer = window.setInterval(refreshCards, 30000)
+        window.addEventListener('focus', refreshCards)
+        return () => {
+            active = false
+            window.clearInterval(timer)
+            window.removeEventListener('focus', refreshCards)
+        }
+    }, [storeId, selectedOS, isPending])
+
     const filteredItems = useMemo(() => {
         const term = search.trim().toLowerCase()
         if (!term) return items
@@ -215,6 +219,8 @@ export default function LaboratorioPage() {
             falta_pedir: [] as LabOSResult[],
             lentes_pedidas: [] as LabOSResult[],
             lentes_chegaram: [] as LabOSResult[],
+            montagem_externa: [] as LabOSResult[],
+            aguardando_retorno: [] as LabOSResult[],
             oculos_montado: [] as LabOSResult[]
         })
     }, [filteredItems])
@@ -243,7 +249,7 @@ export default function LaboratorioPage() {
         if (!selectedOS) return
 
         startTransition(async () => {
-            const result = await updateLabTracking(selectedOS.id, storeId, formData)
+            const result = await updateLabTracking(selectedOS.id, storeId, serializeLabDates(formData))
             if (!result.success) {
                 toast.error(result.message || 'Erro ao salvar laboratório.')
                 return
@@ -254,20 +260,17 @@ export default function LaboratorioPage() {
         })
     }
 
+    const draggedItem = items.find((item) => item.id === draggedId)
+    const dropDestinations = draggedItem && getLabDropDestinations(draggedItem)
+
     const handleDrop = (targetStage: LabStage) => {
-        if (!draggedId) return
-        const draggedItem = items.find((item) => item.id === draggedId)
-        if (!draggedItem) return
-
-        const currentStage = getLabStage(draggedItem)
-        const nextStage = getNextStage(currentStage)
-        const prevStage = getPrevStage(currentStage)
-
         setDropStage(null)
         setDraggedId(null)
+        if (!draggedItem || !dropDestinations || targetStage === dropDestinations.current) return
 
-        if (targetStage === nextStage) {
-            const field = getAutoAdvanceField(currentStage, draggedItem)
+        const { current, next, previous, arrivalAlias } = dropDestinations
+        if (targetStage === next || targetStage === arrivalAlias) {
+            const field = getAutoAdvanceField(current)
             if (!field) return
             startTransition(async () => {
                 const result = await advanceLabStage(draggedItem.id, storeId, field)
@@ -275,14 +278,16 @@ export default function LaboratorioPage() {
                     toast.error(result.message)
                     return
                 }
-                toast.success(result.message)
+                toast.success(arrivalAlias
+                    ? 'Chegada registrada. A OS está em montagem no laboratório.'
+                    : result.message)
                 await loadData()
             })
             return
         }
 
-        if (targetStage === prevStage) {
-            const field = getRegressField(currentStage, draggedItem)
+        if (targetStage === previous) {
+            const field = getRegressField(current, draggedItem)
             if (!field) return
             startTransition(async () => {
                 const result = await regressLabStage(draggedItem.id, storeId, field)
@@ -296,7 +301,10 @@ export default function LaboratorioPage() {
             return
         }
 
-        toast.error('Arraste apenas para a coluna anterior ou a próxima.')
+        const availableStages = [next, arrivalAlias, previous]
+            .filter((stage): stage is LabStage => stage !== undefined)
+            .map(stage => STAGE_META[stage].title)
+        toast.error(`Para esta OS, arraste para ${availableStages.join(' ou ')}.`)
     }
 
     const sendLabWhatsApp = async (input: {
@@ -492,18 +500,22 @@ export default function LaboratorioPage() {
                     </div>
                 ) : (
                     <div className={`grid gap-6 ${selectedOS ? '2xl:grid-cols-[minmax(0,1fr)_420px]' : 'grid-cols-1'}`}>
-                        <div className="grid grid-cols-1 xl:grid-cols-4 gap-5 items-stretch">
+                        <div className="grid grid-cols-1 xl:grid-cols-3 2xl:grid-cols-6 gap-5 items-stretch">
                             {STAGE_ORDER.map((stage) => {
                                 const meta = STAGE_META[stage]
                                 const stageItems = itemsByStage[stage]
-                                const isDropActive = dropStage === stage
+                                const canDrop = dropDestinations && [
+                                    dropDestinations.next, dropDestinations.previous, dropDestinations.arrivalAlias
+                                ].includes(stage)
+                                const isDropActive = canDrop && dropStage === stage
 
                                 return (
                                     <div
                                         key={stage}
                                         onDragOver={(event) => {
+                                            if (!draggedItem) return
                                             event.preventDefault()
-                                            setDropStage(stage)
+                                            setDropStage(canDrop ? stage : null)
                                         }}
                                         onDragLeave={() => setDropStage((current) => current === stage ? null : current)}
                                         onDrop={(event) => {
@@ -539,16 +551,16 @@ export default function LaboratorioPage() {
                                                     const currentStage = getLabStage(item)
                                                     const canDrag = true
                                                     const isSelected = selectedOS?.id === item.id
-                                                            const waitDate =
+                                                    const waitDate =
                                                         currentStage === 'falta_pedir'
                                                             ? item.created_at
                                                             : currentStage === 'lentes_pedidas'
                                                                 ? item.dt_pedido_em
-                                                                : currentStage === 'lentes_chegaram'
+                                                                : currentStage === 'lentes_chegaram' || currentStage === 'montagem_externa'
                                                                     ? item.dt_lente_chegou
-                                                                    : item.os_enviada_ao_lab && item.dt_montado_no_lab && !item.dt_montado_em
+                                                                    : currentStage === 'aguardando_retorno'
                                                                         ? item.dt_montado_no_lab
-                                                                        : item.dt_montado_em
+                                                                        : item.dt_recebido_na_loja || item.dt_montado_em
                                                     const waitingLabel = formatStageElapsed(waitDate)
                                                     const whatsappMessage = `Olá! Tudo bem? Aqui é da Ótica. Os óculos de ${patientName} ficaram prontos! Quando puder, passe aqui para retirar e ajustar.`
                                                     const whatsappMsgArmacao = `Olá ${customerName.split(' ')[0]}! Tudo bem? Aqui é da Ótica. As lentes de *${patientName}* chegaram. Quando puder, traga a armação para realizarmos a montagem.`
@@ -613,7 +625,7 @@ export default function LaboratorioPage() {
                                                                             ✓ Enviada p/ montagem
                                                                         </span>
                                                                     )}
-                                                                    {item.os_enviada_ao_lab && item.dt_montado_no_lab && !item.dt_montado_em && (
+                                                                    {currentStage === 'aguardando_retorno' && (
                                                                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-violet-500/20 text-violet-300 border-violet-500/30">
                                                                             Montado no laboratório · aguardando retorno
                                                                         </span>
@@ -625,6 +637,11 @@ export default function LaboratorioPage() {
                                                                     )}
                                                                 </div>
 
+                                                                {item.os_enviada_ao_lab && currentStage === 'lentes_pedidas' && (
+                                                                    <p className="text-[11px] text-sky-200">
+                                                                        Ao registrar a chegada, a OS segue para montagem no laboratório.
+                                                                    </p>
+                                                                )}
                                                                 {item.os_enviada_ao_lab && item.dt_lente_chegou && (
                                                                     <p className="text-[11px] text-sky-300/80">
                                                                         Chegou ao laboratório: {formatDateTime(item.dt_lente_chegou)}
@@ -795,6 +812,7 @@ export default function LaboratorioPage() {
                                                 <input
                                                     type="datetime-local"
                                                     name="dt_montado_em"
+                                                    disabled={!!selectedOS.os_enviada_ao_lab}
                                                     defaultValue={formatForInput(selectedOS.dt_montado_em)}
                                                     className="w-full bg-sky-950/40 border border-sky-500/20 rounded-xl px-3 py-2 text-sm font-bold text-sky-100 shadow-sm focus:border-sky-400/50 outline-none"
                                                 />

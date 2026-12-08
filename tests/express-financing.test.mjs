@@ -81,13 +81,14 @@ test('fechar depois de criar a venda retoma o mesmo registro e consome a cesta',
   assert.deepEqual(h.counters(),{resets:1,closed:0})
 })
 
-function financingHarness(cust,renegotiating=false){
+async function financingHarness(cust,renegotiating=false){
   const h=hooks(),payloads=[],alerts=[];let added=0
   const Component=load('src/components/vendas/FinanciamentoBox.tsx',{
     react:h.react,'react-dom':{useFormState:()=>[{success:false,message:''},()=>{}]},
     'react/jsx-runtime':{jsx,jsxs:jsx},
     '@/lib/contexts/StoreModulesContext':{useStoreModules:()=>({installments:true})},
     '@/components/modals/EmployeeAuthModal':{default:'auth'},
+    '@/lib/actions/installment-late-charges.actions':{getNewInstallmentLateNotice:async()=>''},
     '@/components/modals/UpdateCpfModal':{default:'complete-customer'},
     '@/lib/installment-balance':load('src/lib/installment-balance.ts'),
     '@/lib/pix/installment-charge-presentation':{getPixInstallmentActionLabel:()=> 'Receber',shouldOpenExistingPixInstallmentCharge:()=>false},
@@ -99,7 +100,7 @@ function financingHarness(cust,renegotiating=false){
     id:8,numero_parcela:1,valor_parcela:100,valor_pago:0,status:'Pendente',data_vencimento:'2026-12-07'}]}:null
   const render=()=>h.render(()=>Component({financiamento:financing,vendaId:42,customerId:cust.id,customer:cust,
     storeId:1,employeeId:5,valorRestante:100,onFinanceAdded:async()=>{added++},disabled:false,isModal:true}))
-  render();if(!renegotiating)h.effects()
+  render();if(!renegotiating){h.effects();await Promise.resolve()}
   const button=label=>nodes(render()).find(n=>n.type==='button'&&text(n).trim()===label)
   if(renegotiating)button('RENEGOCIAR').props.onClick()
   button('Calcular').props.onClick()
@@ -107,7 +108,7 @@ function financingHarness(cust,renegotiating=false){
 }
 for(const cust of [customer,{...customer,person_type:'PJ',cpf:null,cnpj:'12345678000199'}])
 test(`cliente ${cust.person_type} completo chega ao PIN e envia cliente/venda corretos`,async()=>{
-  const h=financingHarness(cust)
+  const h=await financingHarness(cust)
   assert.equal(h.button('GERAR CARNÊ').props.disabled,false)
   h.button('GERAR CARNÊ').props.onClick()
   assert.ok(!nodes(h.render()).some(n=>n.type==='complete-customer'))
@@ -117,8 +118,8 @@ test(`cliente ${cust.person_type} completo chega ao PIN e envia cliente/venda co
   assert.equal(h.payloads[0].venda_id,42);assert.equal(h.payloads[0].employee_id,9)
   assert.equal(h.added(),1)
 })
-for(const missing of ['cpf','fone_movel'])test(`cliente sem ${missing} abre complemento e depois PIN`,()=>{
-  const h=financingHarness({...customer,[missing]:null})
+for(const missing of ['cpf','fone_movel'])test(`cliente sem ${missing} abre complemento e depois PIN`,async()=>{
+  const h=await financingHarness({...customer,[missing]:null})
   h.button('GERAR CARNÊ').props.onClick()
   const modal=nodes(h.render()).find(n=>n.type==='complete-customer')
   assert.equal(modal.props.customerId,20)
@@ -128,7 +129,7 @@ for(const missing of ['cpf','fone_movel'])test(`cliente sem ${missing} abre comp
   assert.equal(h.payloads.length,0)
 })
 test('formulário compartilhado envia a observação da renegociação após o PIN',async()=>{
-  const h=financingHarness(customer,true)
+  const h=await financingHarness(customer,true)
   const input=nodes(h.render()).find(n=>n.type==='input'&&n.props.placeholder==='Opcional...')
   assert.equal(input.props.maxLength,2000)
   input.props.onChange({target:{value:'Combinado novo vencimento'}})

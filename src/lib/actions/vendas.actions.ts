@@ -1,12 +1,14 @@
 
 'use server'
+import { operationalAccess } from '@/lib/server/operational-store'
+
 
 import { createClient } from '@/lib/supabase/server'
 import { Database } from '@/lib/database.types'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createAdminClient, getProfileByAdmin } from '@/lib/supabase/admin'
-import { calcularERegistrarComissao, cancelarComissao, calcularComissaoMedico } from './commission.actions'
+import { calcularERegistrarComissao, cancelarComissao, calcularComissaoMedico } from '@/lib/server/commission-calculation'
 import { checkLensStock, confirmReservations, cancelReservations, getLensReservationForOsSlot, releaseReservationsForServiceOrder, reopenReservations, reserveLensByAdmin, type LensReservationSlot } from './stock.actions'
 import { isStoreModuleEnabledForStore } from '@/lib/store-modules.server'
 import { getNewSaleBillingGuard } from '@/lib/billing/billing-guard'
@@ -3054,7 +3056,7 @@ export async function saveFinanciamentoLoja(...args: any[]) {
 }
 
 export async function getFinanciamentoById(id: number) {
-  const supabase = createAdminClient();
+  const { db: supabase } = await operationalAccess({table: 'financiamento_loja', id});
   const { data, error } = await supabase
     .from('financiamento_loja')
     .select(`

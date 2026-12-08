@@ -1,5 +1,6 @@
 'use client'
 
+import { formatLabDate, serializeLabDates } from '@/lib/lab-input-date'
 import { useState, useEffect, useTransition } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
@@ -75,7 +76,7 @@ export default function EntregaModal({ isOpen, onClose, storeId }: Props) {
     const handleSave = async (formData: FormData) => {
         if (!selectedOS) return
         startTransition(async () => {
-            const res = await updateLabTracking(selectedOS.id, storeId, formData)
+            const res = await updateLabTracking(selectedOS.id, storeId, serializeLabDates(formData))
             if (res.success) {
                 onClose()
             } else {
@@ -86,7 +87,7 @@ export default function EntregaModal({ isOpen, onClose, storeId }: Props) {
 
     const formatForInput = (isoString: string | null) => {
         if (!isoString) return ''
-        return new Date(isoString).toISOString().slice(0, 16)
+        return formatLabDate(isoString)
     }
 
     if (!mounted || !isOpen) return null
@@ -278,6 +279,7 @@ export default function EntregaModal({ isOpen, onClose, storeId }: Props) {
                                         <input
                                             type="datetime-local"
                                             name="dt_montado_em"
+                                            disabled={!!selectedOS.os_enviada_ao_lab}
                                             defaultValue={formatForInput(selectedOS.dt_montado_em)}
                                             className="w-full bg-emerald-950/40 border border-emerald-500/20 rounded-lg px-3 py-2 text-xs font-bold text-emerald-100 shadow-sm outline-none focus:border-emerald-400/50"
                                         />

@@ -7,6 +7,7 @@ type Cliente = Database['public']['Tables']['customers']['Row']
 type Item = Database['public']['Tables']['venda_itens']['Row']
 
 interface ReceiptData {
+    charges?: string
     pagamentos: Pagamento[]
     venda: Venda
     cliente: Cliente | null
@@ -158,7 +159,7 @@ function Via({ data, isSegundaVia }: { data: ReceiptData, isSegundaVia: boolean 
 
             {/* 5. OBSERVAÇÕES */}
             <div style={getStyle(carneSummary ? OBS_Y + 20 : OBS_Y, OBS_X, { width: '45mm', fontSize: '13px', lineHeight: '1.2' })}>
-                {obsTexto}
+                {obsTexto}{data.charges && <div>Recebimento completo · {data.charges}</div>}
                 {hasInstallmentAmounts && (
                     <div style={{ marginTop: '2mm' }}>{rastreabilidadeTexto}</div>
                 )}

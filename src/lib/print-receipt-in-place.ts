@@ -1,4 +1,4 @@
-export function printReceiptInPlace(url: string): Promise<void> {
+export function printReceiptInPlace(url: string, pdf = false, release?: () => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const previouslyFocused = document.activeElement
     const frame = document.createElement('iframe')
@@ -7,9 +7,15 @@ export function printReceiptInPlace(url: string): Promise<void> {
     frame.setAttribute('aria-hidden', 'true')
     frame.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;border:0'
 
-    const cleanup = () => {
+    let timer: number
+    let finished = false
+    const cleanup = (restoreFocus = true) => {
+      if (finished) return
+      finished = true
+      clearTimeout(timer)
       frame.remove()
-      if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
+      release?.()
+      if (restoreFocus && previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
         previouslyFocused.focus({ preventScroll: true })
       }
     }
@@ -24,10 +30,12 @@ export function printReceiptInPlace(url: string): Promise<void> {
       clearTimeout(loadTimeout)
       try {
         const receiptWindow = frame.contentWindow
-        if (!receiptWindow || !frame.contentDocument?.getElementById('receipt-print-ready')) {
+        if (!receiptWindow || (!pdf && !frame.contentDocument?.getElementById('receipt-print-ready'))) {
           throw new Error('Não foi possível carregar o recibo.')
         }
-        receiptWindow.addEventListener('afterprint', cleanup, { once: true })
+        // Keep the document alive for asynchronous PDF preview. Cleanup never gates the caller.
+        timer = window.setTimeout(() => cleanup(false), 120000)
+        receiptWindow.addEventListener('afterprint', () => cleanup(), { once: true })
         receiptWindow.print()
         resolve()
       } catch (error) {

@@ -40,6 +40,9 @@ beforeEach(async()=>{
   await db.exec(read('supabase/migrations/20260828193000_exclude_installment_payments_from_sale_balance.sql'))
   await db.exec(read('supabase/migrations/20261006120000_open_sale_financing_reduction.sql'))
   await db.exec(migration)
+  const corrected=read('supabase/migrations/20261208190000_audit_wallet_and_lab.sql')
+  await db.exec('alter table pagamentos add column receipt_operation_id bigint')
+  await db.exec(corrected.slice(corrected.indexOf('create or replace function public.renegotiate_'),corrected.indexOf('create or replace function public.quote_')))
 })
 const installments=amount=>[{data_vencimento:'2027-02-07',valor_parcela:amount}]
 const reneg=(note='Acordo anotado',amount=100,who=user)=>db.query(
@@ -66,6 +69,11 @@ test('redução do saldo conserva recebimentos e grava observação no mesmo aco
   assert.equal(s.financiamento_loja[0].valor_total_financiado,80)
   assert.equal(s.vendas[0].valor_restante,20)
   assert.equal(s.installment_renegotiations[0].note,'Entrada posterior combinada')
+})
+test('renegociação conserva principal após pagamento com encargos',async()=>{
+  await db.exec("update financiamento_parcelas set valor_pago=20 where numero_parcela=1; insert into pagamentos values(30,10,1,25,'2026-11-07',55)")
+  await reneg('saldo correto',80)
+  assert.equal((await state()).financiamento_loja[0].valor_total_financiado,100)
 })
 test('nota longa e usuário inválido não iniciam renegociação',async()=>{
   const before=await state();await assert.rejects(reneg('x'.repeat(2001)),/2000/)

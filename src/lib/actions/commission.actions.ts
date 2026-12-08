@@ -1,5 +1,8 @@
 // Caminho: src/lib/actions/commission.actions.ts
 'use server'
+import { collectsOnReceipt, commissionSaleBase } from '@/lib/commission-base'
+import { operationalAccess } from '@/lib/server/operational-store'
+
 
 import { createAdminClient } from '@/lib/supabase/admin'
 import { revalidatePath } from 'next/cache'
@@ -50,173 +53,6 @@ async function getCommissionGenerationMode(storeId: number): Promise<CommissionG
 //   comm_rate_profit        → % sobre o LUCRO BRUTO da venda (valor_final - custo dos produtos)
 // ================================================================
 
-export async function calcularERegistrarComissao(vendaId: number) {
-    const supabase = createAdminClient()
-
-    try {
-        const { data: venda, error } = await (supabase
-            .from('vendas') as any)
-            .select(`
-                *,
-                venda_itens ( valor_total_item, quantidade, detalhes_avulsos, product_id, produtos:products(preco_custo) ),
-                pagamentos ( valor_pago, forma_pagamento, parcela_id ),
-                employees ( 
-                    id, 
-                    comm_rate_guaranteed, 
-                    comm_rate_store_credit,
-                    comm_rate_store_total,
-                    comm_rate_received,
-                    comm_rate_profit 
-                )
-            `)
-            .eq('id', vendaId)
-            .single()
-
-        if (error || !venda || !venda.employee_id || !venda.employees) {
-            return
-        }
-
-        if (venda.is_historical_import === true) {
-            await cancelarComissao(vendaId)
-            return
-        }
-
-        // Só gera comissão para vendas efetivamente fechadas
-        const commissionMode = await getCommissionGenerationMode(venda.store_id)
-        const isOpenCommissionAllowed = commissionMode === 'open_or_closed'
-        const isCommissionableStatus = venda.status === 'Fechada' || (isOpenCommissionAllowed && venda.status === 'Em Aberto')
-
-        if (!isCommissionableStatus) {
-            await cancelarComissao(vendaId)
-            return
-        }
-
-        const emp = venda.employees as any
-        const valorVenda = venda.valor_final || 0
-        const commissionStage: CommissionStage = venda.status === 'Fechada' ? 'final' : 'provisional'
-
-        // Extrai todas as taxas
-        const rateGuaranteed = emp.comm_rate_guaranteed || 0
-        const rateCredit = emp.comm_rate_store_credit || 0
-        const rateStoreTotal = emp.comm_rate_store_total || 0
-        const rateReceived = emp.comm_rate_received || 0
-        const rateProfit = emp.comm_rate_profit || 0
-
-        // Se todas as INDIVIDUAIS forem zero, não há o que calcular
-        if (rateGuaranteed === 0 && rateCredit === 0) {
-            await (supabase.from('commissions') as any)
-                .delete()
-                .eq('venda_id', vendaId)
-                .eq('type', 'individual')
-                .eq('status', 'Pendente')
-            return
-        }
-
-        let comissaoTotal = 0
-
-        // -------------------------------------------------------
-        // A. VENDAS PRÓPRIAS - GARANTIDA + RISCO
-        // -------------------------------------------------------
-        // Garantida = Dinheiro, Pix, Cartão, Débito (formas de baixo risco)
-        // Risco = Carnê, Crédito Loja (o vendedor recebe mesmo se o cliente não pagar)
-        const totalPagoGarantido = venda.pagamentos?.reduce((acc: number, pg: any) => {
-            if (pg.parcela_id != null) return acc
-            const forma = (pg.forma_pagamento || '').toLowerCase()
-            if (forma.includes('pix') || forma.includes('dinheiro') || forma.includes('cart') || forma.includes('débito') || forma.includes('debito')) {
-                return acc + (pg.valor_pago || 0)
-            }
-            return acc
-        }, 0) || 0
-
-        const totalRisco = Math.max(0, valorVenda - totalPagoGarantido)
-
-        if (totalPagoGarantido > 0 && rateGuaranteed > 0) {
-            comissaoTotal += totalPagoGarantido * (rateGuaranteed / 100)
-        }
-
-        if (totalRisco > 0 && rateCredit > 0) {
-            comissaoTotal += totalRisco * (rateCredit / 100)
-        }
-
-        // As taxas globais (rateStoreTotal, rateReceived, rateProfit) foram movidas 
-        // para calcularComissoesGlobais (por período).
-
-        // -------------------------------------------------------
-        // GRAVAÇÃO
-        // -------------------------------------------------------
-        const { data: paidCommission } = await (supabase.from('commissions') as any)
-            .select('id')
-            .eq('venda_id', vendaId)
-            .eq('type', 'individual')
-            .eq('status', 'Pago')
-            .limit(1)
-
-        if (paidCommission && paidCommission.length > 0) {
-            if (commissionStage === 'final') {
-                await (supabase.from('commissions') as any)
-                    .update({
-                        commission_stage: 'final',
-                        updated_at: new Date().toISOString()
-                    })
-                    .eq('venda_id', vendaId)
-                    .eq('type', 'individual')
-                    .eq('status', 'Pago')
-            }
-            return
-        }
-
-        if (comissaoTotal <= 0) {
-            await (supabase.from('commissions') as any).delete()
-                .eq('venda_id', vendaId)
-                .eq('type', 'individual')
-                .eq('status', 'Pendente')
-            return
-        }
-
-        if (comissaoTotal > 0) {
-            // Remove comissão individual anterior (caso de reprocessamento)
-            await (supabase.from('commissions') as any).delete()
-                .eq('venda_id', vendaId)
-                .eq('type', 'individual') // Garante que só deleta as individuais
-                .eq('status', 'Pendente')
-
-            // Usa a data original da venda como referência temporal da comissão individual.
-            const dataComissao = commissionStage === 'provisional'
-                ? (venda.created_at || new Date().toISOString())
-                : (venda.created_at || venda.data_fechamento || new Date().toISOString())
-
-            await (supabase.from('commissions') as any).insert({
-                tenant_id: venda.tenant_id,
-                store_id: venda.store_id,
-                employee_id: venda.employee_id,
-                venda_id: vendaId,
-                type: 'individual',
-                amount: parseFloat(comissaoTotal.toFixed(2)),
-                commission_stage: commissionStage,
-                status: 'Pendente',
-                created_at: dataComissao
-            })
-        }
-
-    } catch (e: any) {
-        console.error("Erro silencioso ao calcular comissão:", e)
-    }
-}
-
-export async function cancelarComissao(vendaId: number) {
-    const supabase = createAdminClient()
-    try {
-        await (supabase
-            .from('commissions') as any)
-            .update({ status: 'Cancelado', reversal_reason: 'Venda Cancelada' })
-            .eq('venda_id', vendaId)
-            .neq('status', 'Pago')
-    } catch (e) {
-        console.error("Erro silencioso ao cancelar comissão:", e)
-    }
-}
-
-// ================================================================
 // RELATÓRIOS E PAGAMENTO
 // ================================================================
 
@@ -240,6 +76,69 @@ type GlobalOriginBaseItem = {
     protocolo_labels: string[]
 }
 
+async function commissionPages(build: () => any) {
+    const rows: any[] = []
+    for (let offset = 0; ; offset += 500) {
+        const { data, error } = await build().order('id').range(offset, offset + 499)
+        if (error) throw error
+        rows.push(...data)
+        if (data.length < 500) return rows
+    }
+}
+
+async function loadGlobalCommissionSource(storeId: number, start: string, end: string, mode: CommissionGenerationMode) {
+    const db = createAdminClient()
+    const open = mode === 'open_or_closed'
+    const date = open ? 'created_at' : 'data_fechamento'
+    const [sales, payments] = await Promise.all([
+        commissionPages(() => (db.from('vendas') as any)
+            .select(`id, valor_final, created_at, data_fechamento, sale_collection_policies(employee_id),
+                pagamentos(valor_pago, parcela_id), service_orders(id, protocolo_fisico),
+                venda_itens(quantidade, detalhes_avulsos, produtos:products(preco_custo))`)
+            .eq('store_id', storeId).eq('is_historical_import', false)
+            .in('status', open ? ['Em Aberto','Fechada'] : ['Fechada'])
+            .gte(date, start).lte(date, end)),
+        commissionPages(() => (db.from('pagamentos') as any)
+            .select('id,venda_id,valor_pago,parcela_id,vendas!inner(is_historical_import,sale_collection_policies(employee_id))')
+            .eq('store_id', storeId).eq('vendas.is_historical_import', false)
+            .gte('created_at', start).lte('created_at', end))
+    ])
+    return { sales, payments, date }
+}
+
+function globalCommissionItems(source: Awaited<ReturnType<typeof loadGlobalCommissionSource>>, employeeId: number) {
+    const items = new Map<number, GlobalOriginBaseItem>()
+    function item(id: number) {
+        let row = items.get(id)
+        if (!row) {
+            row = { venda_id: id, venda_label: `#${id}`, data_venda: null, valor_venda: 0,
+                valor_recebido: 0, valor_lucro: 0, os_labels: [], protocolo_labels: [] }
+            items.set(id, row)
+        }
+        return row
+    }
+    for (const sale of source.sales) {
+        const row = item(sale.id)
+        const total = Number(sale.valor_final || 0)
+        row.valor_venda = commissionSaleBase(sale, employeeId)
+        const cost = (sale.venda_itens || []).reduce((sum: number, i: any) =>
+            sum + Number(i.produtos?.preco_custo || 0) * getCommercialCostQuantity(i), 0)
+        row.valor_lucro = collectsOnReceipt(sale, employeeId)
+            ? (total > 0 ? Math.max(0, total - cost) * row.valor_venda / total : 0)
+            : total - cost
+        row.data_venda = sale[source.date]
+        for (const os of sale.service_orders || []) {
+            row.os_labels.push(`#${os.id}`)
+            if (os.protocolo_fisico) row.protocolo_labels.push(os.protocolo_fisico)
+        }
+    }
+    for (const p of source.payments) {
+        if (p.parcela_id != null && collectsOnReceipt(p.vendas, employeeId)) continue
+        item(p.venda_id).valor_recebido += Number(p.valor_pago || 0)
+    }
+    return Array.from(items.values())
+}
+
 function formatDateOnly(date: Date) {
     return date.toISOString().split('T')[0]
 }
@@ -256,7 +155,7 @@ function isCurrentMonthlyPeriod(inicio: string, fim: string) {
 // COMISSÕES GLOBAIS (DA LOJA INTEIRA POR PERÍODO)
 // ================================================================
 export async function calcularComissoesGlobais(storeId: number, inicio: string, fim: string) {
-    const supabase = createAdminClient()
+    const {db: supabase} = await operationalAccess({storeId}, true)
     const { startIso: dataInicio } = getStoreDayRangeFromKey(inicio)
     const { endIso: dataFim } = getStoreDayRangeFromKey(fim)
     const periodRef = `${inicio}_${fim}`
@@ -278,51 +177,7 @@ export async function calcularComissoesGlobais(storeId: number, inicio: string, 
 
         if (globalEmployees.length === 0) return
 
-        // 2. Busca totais da loja no período
-        const commissionMode = await getCommissionGenerationMode(storeId)
-        let vendasQuery = (supabase.from('vendas') as any)
-            .select(`
-                id, valor_final, created_at, data_fechamento, status,
-                venda_itens ( quantidade, detalhes_avulsos, product_id, produtos:products(preco_custo) )
-            `)
-            .eq('store_id', storeId)
-            .eq('is_historical_import', false)
-
-        if (commissionMode === 'open_or_closed') {
-            // Mantem a venda no mes de criacao durante todo o ciclo. Assim uma
-            // venda aberta em um mes e fechada no seguinte nao entra duas vezes.
-            vendasQuery = vendasQuery
-                .in('status', ['Em Aberto', 'Fechada'])
-                .gte('created_at', dataInicio)
-                .lte('created_at', dataFim)
-        } else {
-            vendasQuery = vendasQuery
-                .eq('status', 'Fechada')
-                .gte('data_fechamento', dataInicio)
-                .lte('data_fechamento', dataFim)
-        }
-
-        const { data: vendas, error: vendasError } = await vendasQuery
-        if (vendasError) throw vendasError
-
-        const { data: pagamentos } = await (supabase.from('pagamentos') as any)
-            .select('valor_pago, created_at, vendas!inner(is_historical_import)')
-            .eq('store_id', storeId)
-            .eq('vendas.is_historical_import', false)
-            .gte('created_at', dataInicio)
-            .lte('created_at', dataFim)
-
-        const totalVendido = (vendas || []).reduce((acc: number, v: any) => acc + (v.valor_final || 0), 0)
-        const totalRecebido = (pagamentos || []).reduce((acc: number, p: any) => acc + (p.valor_pago || 0), 0)
-        
-        let totalCusto = 0
-        ;(vendas || []).forEach((v: any) => {
-            (v.venda_itens || []).forEach((item: any) => {
-                const custoUnit = item.produtos?.preco_custo || 0
-                totalCusto += custoUnit * getCommercialCostQuantity(item)
-            })
-        })
-        const totalLucro = Math.max(0, totalVendido - totalCusto)
+        const source = await loadGlobalCommissionSource(storeId, dataInicio, dataFim, await getCommissionGenerationMode(storeId))
 
         // 3. Preserva parcelas pagas e mantem apenas o saldo atual como pendente.
         for (const emp of globalEmployees) {
@@ -336,6 +191,10 @@ export async function calcularComissoesGlobais(storeId: number, inicio: string, 
             if (existingError) throw existingError
 
             const currentCommissions = (existingCommissions || []) as ExistingGlobalCommission[]
+            const items = globalCommissionItems(source, emp.id)
+            const totalVendido = items.reduce((n, item) => n + item.valor_venda, 0)
+            const totalRecebido = items.reduce((n, item) => n + item.valor_recebido, 0)
+            const totalLucro = Math.max(0, items.reduce((n, item) => n + item.valor_lucro, 0))
             const cTotal = totalVendido * ((emp.comm_rate_store_total || 0) / 100)
             const cRec = totalRecebido * ((emp.comm_rate_received || 0) / 100)
             const cProf = totalLucro * ((emp.comm_rate_profit || 0) / 100)
@@ -398,7 +257,7 @@ export async function calcularComissoesGlobais(storeId: number, inicio: string, 
 }
 
 export async function getRelatorioComissoes(storeId: number, inicio: string, fim: string) {
-    const supabase = createAdminClient()
+    const { db: supabase } = await operationalAccess({storeId}, true)
 
     // Ajusta datas para cobrir o período completo
     const { startIso: dataInicio } = getStoreDayRangeFromKey(inicio)
@@ -415,90 +274,15 @@ export async function getRelatorioComissoes(storeId: number, inicio: string, fim
     const commissionMode = await getCommissionGenerationMode(storeId)
 
     try {
-        let globalVendasQuery = (supabase.from('vendas') as any)
-            .select(`
-                id, valor_final, created_at, data_fechamento, status,
-                venda_itens ( quantidade, detalhes_avulsos, product_id, produtos:products(preco_custo) ),
-                service_orders ( id, protocolo_fisico )
-            `)
-            .eq('store_id', storeId)
-
-        if (commissionMode === 'open_or_closed') {
-            globalVendasQuery = globalVendasQuery
-                .in('status', ['Em Aberto', 'Fechada'])
-                .gte('created_at', dataInicio)
-                .lte('created_at', dataFim)
-        } else {
-            globalVendasQuery = globalVendasQuery
-                .eq('status', 'Fechada')
-                .gte('data_fechamento', dataInicio)
-                .lte('data_fechamento', dataFim)
-        }
-
-        const { data: globalVendas, error: globalVendasError } = await globalVendasQuery
-        if (globalVendasError) throw globalVendasError
-
-        const { data: pagamentosDoPeriodo, error: pagamentosPeriodoError } = await (supabase.from('pagamentos') as any)
-            .select('venda_id, valor_pago')
-            .eq('store_id', storeId)
-            .gte('created_at', dataInicio)
-            .lte('created_at', dataFim)
-
-        if (pagamentosPeriodoError) throw pagamentosPeriodoError
-
-        const totalRecebidoPorVenda = new Map<number, number>()
-        ;(pagamentosDoPeriodo || []).forEach((pagamento: any) => {
-            if (typeof pagamento?.venda_id !== 'number') return
-            const atual = totalRecebidoPorVenda.get(pagamento.venda_id) || 0
-            totalRecebidoPorVenda.set(pagamento.venda_id, atual + Number(pagamento.valor_pago || 0))
-        })
-
-        const globalOriginBaseItems: GlobalOriginBaseItem[] = (globalVendas || []).map((v: any) => {
-            const serviceOrders = Array.isArray(v?.service_orders) ? v.service_orders : []
-            const osLabels = Array.from(
-                new Set(
-                    serviceOrders
-                        .map((os: any) => (typeof os?.id === 'number' ? `#${os.id}` : null))
-                        .filter(Boolean)
-                )
-            ) as string[]
-            const protocolLabels = Array.from(
-                new Set(
-                    serviceOrders
-                        .map((os: any) => ((os?.protocolo_fisico || '').trim() || null))
-                        .filter(Boolean)
-                )
-            ) as string[]
-            let custoVenda = 0
-            ;(Array.isArray(v?.venda_itens) ? v.venda_itens : []).forEach((item: any) => {
-                const custoUnit = Number(item?.produtos?.preco_custo || 0)
-                const quantidade = getCommercialCostQuantity(item)
-                custoVenda += custoUnit * quantidade
-            })
-            const valorVenda = Number(v?.valor_final || 0)
-            const lucroVenda = Math.max(0, valorVenda - custoVenda)
-            const valorRecebido = totalRecebidoPorVenda.get(Number(v?.id || 0)) || 0
-
-            return {
-                venda_id: typeof v?.id === 'number' ? v.id : null,
-                venda_label: typeof v?.id === 'number' ? `#${v.id}` : '-',
-                data_venda: commissionMode === 'open_or_closed'
-                    ? (v?.created_at || null)
-                    : (v?.data_fechamento || v?.created_at || null),
-                valor_venda: valorVenda,
-                valor_recebido: valorRecebido,
-                valor_lucro: lucroVenda,
-                os_labels: osLabels,
-                protocolo_labels: protocolLabels,
-            }
-        })
+        const source = await loadGlobalCommissionSource(storeId, dataInicio, dataFim, commissionMode)
 
         // Busca comissões e filtra pela data operacional da venda nos itens individuais.
         // Globais continuam usando a referência consolidada do período.
-        const { data: comissoes, error } = await (supabase
+        const comissoes = await commissionPages(() => (supabase
             .from('commissions') as any)
             .select(`
                 id, amount, status, created_at, venda_id, type, period_ref, commission_stage,
+                collection_operation_id, collection_principal, reversal_reason,
                 employees (
                     id,
                     full_name,
@@ -507,7 +291,7 @@ export async function getRelatorioComissoes(storeId: number, inicio: string, fim
                     comm_rate_profit
                 ),
                 vendas (
-                    valor_final,
+                    valor_final, sale_collection_policies(employee_id), pagamentos(valor_pago, parcela_id),
                     created_at,
                     data_fechamento,
                     service_orders ( id, protocolo_fisico )
@@ -516,9 +300,7 @@ export async function getRelatorioComissoes(storeId: number, inicio: string, fim
             .eq('store_id', storeId)
             .not('employee_id', 'is', null)
             .not('status', 'in', '("Cancelado","Estornado")')
-            .order('created_at', { ascending: false })
-
-        if (error) throw error
+            .order('created_at', { ascending: false }))
 
         // Filtra no lado do client pela data original da venda
         // (Supabase não suporta filtros em colunas de tabelas relacionadas via .gte/.lte)
@@ -528,7 +310,7 @@ export async function getRelatorioComissoes(storeId: number, inicio: string, fim
             // Compara por timestamp para respeitar o intervalo local da loja.
             const isGlobalStore = (c.type || 'individual') === 'global_store'
             const dataRef = (
-                isGlobalStore
+                isGlobalStore || c.collection_operation_id != null
                     ? c.created_at
                     : (c.vendas?.created_at || c.created_at)
             ) || ''
@@ -574,7 +356,7 @@ export async function getRelatorioComissoes(storeId: number, inicio: string, fim
                 ? Array.from(new Set(protocolos)).join(', ')
                 : null
             const globalOriginItems = isGlobalStore
-                ? globalOriginBaseItems.map((item: GlobalOriginBaseItem) => {
+                ? globalCommissionItems(source, empId).map((item: GlobalOriginBaseItem) => {
                     const rateStoreTotal = Number(c.employees?.comm_rate_store_total || 0)
                     const rateReceived = Number(c.employees?.comm_rate_received || 0)
                     const rateProfit = Number(c.employees?.comm_rate_profit || 0)
@@ -593,14 +375,17 @@ export async function getRelatorioComissoes(storeId: number, inicio: string, fim
             if (isPago) resumo.comissao_paga += valor
             else resumo.comissao_pendente += valor
 
-            resumo.total_vendas += (c.vendas?.valor_final || 0)
+            const base = c.collection_principal ?? (c.vendas ? commissionSaleBase(c.vendas, empId) : 0)
+            if (c.type !== 'global_collection') resumo.total_vendas += base
 
             resumo.detalhes.push({
                 id: c.id,
                 // Mostra a data original da venda ou do período (para global)
-                data: isGlobalStore ? c.created_at : (c.vendas?.created_at || c.created_at),
+                data: isGlobalStore || c.collection_operation_id != null ? c.created_at : (c.vendas?.created_at || c.created_at),
                 venda_id: c.venda_id,
-                valor_venda: c.vendas?.valor_final || 0,
+                valor_venda: base,
+                collection_operation_id: c.collection_operation_id,
+                reversal_reason: c.reversal_reason,
                 valor_comissao: valor,
                 status: c.status,
                 type: c.type || 'individual',
@@ -624,7 +409,7 @@ export async function pagarComissoesEmLote(
     employeeId: number,
     idsComissoes: number[]
 ) {
-    const supabase = createAdminClient()
+    const { db: supabase } = await operationalAccess({storeId}, true)
 
     try {
         const { error } = await (supabase
@@ -634,6 +419,8 @@ export async function pagarComissoesEmLote(
                 updated_at: new Date().toISOString()
             })
             .in('id', idsComissoes)
+            .eq('store_id', storeId)
+            .eq('employee_id', employeeId)
             .eq('status', 'Pendente')
 
         if (error) throw error
@@ -649,65 +436,6 @@ export async function pagarComissoesEmLote(
 // ================================================================
 // COMISSÃO DE MÉDICOS PARCEIROS
 // ================================================================
-
-export async function calcularComissaoMedico(vendaId: number) {
-    const supabase = createAdminClient()
-
-    try {
-        // Busca a venda com suas OS vinculadas
-        const { data: venda, error } = await (supabase
-            .from('vendas') as any)
-            .select(`
-                id, valor_final, store_id, tenant_id, data_fechamento, status, is_historical_import,
-                service_orders ( oftalmologista_id ),
-                customers ( full_name )
-            `)
-            .eq('id', vendaId)
-            .single()
-
-        if (error || !venda || venda.is_historical_import === true) return
-
-        if (venda.status !== 'Fechada') return
-
-        // Pega o primeiro oftalmologista_id das OS da venda
-        const oss = venda.service_orders || []
-        const oftalmoId = oss.find((os: any) => os.oftalmologista_id)?.oftalmologista_id
-        if (!oftalmoId) return
-
-        // Busca a taxa de comissão do médico
-        const { data: medico } = await (supabase
-            .from('oftalmologistas') as any)
-            .select('id, comissao')
-            .eq('id', oftalmoId)
-            .single()
-
-        if (!medico || !medico.comissao || medico.comissao <= 0) return
-
-        const valorComissao = parseFloat((venda.valor_final * (medico.comissao / 100)).toFixed(2))
-        if (valorComissao <= 0) return
-
-        // Remove comissão anterior do médico para esta venda (reprocessamento)
-        await (supabase.from('commissions') as any)
-            .delete()
-            .eq('venda_id', vendaId)
-            .eq('oftalmologista_id', oftalmoId)
-
-        const dataComissao = venda.data_fechamento || new Date().toISOString()
-
-        await (supabase.from('commissions') as any).insert({
-            tenant_id: venda.tenant_id,
-            store_id: venda.store_id,
-            oftalmologista_id: oftalmoId,
-            venda_id: vendaId,
-            amount: valorComissao,
-            status: 'Pendente',
-            created_at: dataComissao
-        })
-
-    } catch (e: any) {
-        console.error("[calcularComissaoMedico] Erro silencioso:", e)
-    }
-}
 
 export type ResumoComissaoMedico = {
     oftalmologista_id: number
@@ -727,7 +455,7 @@ export type ResumoComissaoMedico = {
 }
 
 export async function getRelatorioComissoesMedicos(storeId: number, inicio: string, fim: string) {
-    const supabase = createAdminClient()
+    const { db: supabase } = await operationalAccess({storeId}, true)
 
     const dataInicio = `${inicio}T00:00:00`
     const dataFim = `${fim}T23:59:59`
@@ -803,7 +531,7 @@ export async function pagarComissoesMedicoEmLote(
     oftalmoId: number,
     idsComissoes: number[]
 ) {
-    const supabase = createAdminClient()
+    const { db: supabase } = await operationalAccess({storeId}, true)
 
     try {
         const { error } = await (supabase
@@ -812,7 +540,7 @@ export async function pagarComissoesMedicoEmLote(
                 status: 'Pago',
                 updated_at: new Date().toISOString()
             })
-            .in('id', idsComissoes)
+            .in('id', idsComissoes).eq('store_id',storeId).eq('oftalmologista_id',oftalmoId)
             .eq('status', 'Pendente')
 
         if (error) throw error

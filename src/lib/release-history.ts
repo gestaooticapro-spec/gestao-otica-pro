@@ -8,6 +8,12 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
+  'A impressão libera os controles do recibo, a montagem externa informa quando aguarda retorno e o fechamento finaliza a identificação das comissões da carteira já pagas.',
+  'Corrigidos o retorno da montagem externa, a comissão provisória, os encargos na renegociação e a conferência dos valores do recibo.',
+  'Cada colaborador pode receber a comissão da carteira conforme a baixa das parcelas. Nas vendas próprias, o principal recebido usa a taxa Garantida. Na comissão global, valem as taxas globais do colaborador.',
+  'Cada loja pode configurar multa e juros de mora para novos carnês em um card com o padrão visual de Configurações. As condições aparecem na duplicata e o recebimento calcula os encargos com opção de desconto.',
+  'O kanban aceita registrar a chegada das lentes na coluna Lentes chegaram e encaminha a OS de montagem externa para o laboratório. A OS fica disponível para entrega ao confirmar o recebimento na loja.',
+  'A impressão e a reimpressão de recibos de parcelas abrem sobre a tela do programa e retornam a ela ao imprimir ou cancelar.',
   'O pré-atendimento do Portal da Torre usa a mesma digitação de graus das ordens de serviço e mostra o resultado junto do botão de envio.',
   'O Portal da Torre permite consultar atendimentos, acessar as medidas do cliente e preparar no computador atendimentos para a Torre.',
   'Criadas as opções por empresa para ativar o campo Indicado por e o módulo de Fechamento Diário (desligadas por padrão), com dependência automática entre os recursos e controle restrito a gerentes de loja e administradores.',

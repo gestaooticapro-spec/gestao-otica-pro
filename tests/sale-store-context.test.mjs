@@ -34,7 +34,7 @@ function harness(){
     '@/lib/supabase/server':{createClient:()=>client},
     '@/lib/supabase/admin':{createAdminClient:()=>client,getProfileByAdmin:async()=>profile},
     '@/lib/billing/billing-guard':{getNewSaleBillingGuard:async id=>{billing.push(id);return {blocked,message:'billing blocked'}}},
-    './commission.actions':{calcularERegistrarComissao:async()=>{}},
+    '@/lib/server/commission-calculation':{calcularERegistrarComissao:async()=>{}},
     'next/cache':{revalidatePath:path=>invalidations.push(path)},
   }
   const module={exports:{}},native=createRequire(import.meta.url)

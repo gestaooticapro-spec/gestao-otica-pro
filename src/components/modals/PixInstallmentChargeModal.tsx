@@ -1,5 +1,7 @@
 'use client'
 
+import { InstallmentLateCharges } from '@/components/financeiro/InstallmentLateCharges'
+import { getLocalDateKey } from '@/lib/financing-dates'
 import { printReceiptInPlace } from '@/lib/print-receipt-in-place'
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
@@ -76,6 +78,7 @@ export default function PixInstallmentChargeModal({
   const [mounted, setMounted] = useState(false)
   const [charge, setCharge] = useState<PixInstallmentCharge | null>(initialChargeForModal)
   const [amountText, setAmountText] = useState(money(outstanding))
+  const [quoteReady, setQuoteReady] = useState(false)
   const [interestText, setInterestText] = useState('0,00')
   const [strategy, setStrategy] = useState<'baixa_parcial' | 'somar_proxima'>(() => getDefaultPartialReceiptStrategy(hasNextInstallment))
   const [pendingOperation, setPendingOperation] = useState<PendingOperation>(null)
@@ -98,7 +101,7 @@ export default function PixInstallmentChargeModal({
   const interest = parseMoney(interestText)
   const preview = getInstallmentReceiptPreview({ outstanding, receivedAmount: amount, interestAmount: interest })
   const { principalAmount: principal, difference, isPartial, isOverpayment } = preview
-  const canGenerate = amount > 0 && principal > 0 && (!isOverpayment || hasNextInstallment)
+  const canGenerate = quoteReady && amount > 0 && principal > 0 && (!isOverpayment || hasNextInstallment)
 
   const expiresAt = useMemo(() => charge?.expiresAt ? new Date(charge.expiresAt).toLocaleString('pt-BR') : null, [charge?.expiresAt])
 
@@ -387,7 +390,13 @@ export default function PixInstallmentChargeModal({
                 <div className="text-center"><p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Saldo atual da parcela</p><p className="mt-1 text-4xl font-black text-white">R$ {money(outstanding)}</p></div>
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block text-xs font-bold text-slate-300">Valor a cobrar<input value={amountText} onChange={(event) => setAmountText(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-white/10 bg-white/5 px-3 text-right text-lg font-bold text-emerald-300 outline-none focus:border-emerald-500/50" /></label>
+                  <InstallmentLateCharges storeId={storeId} installmentId={installment.id} day={getLocalDateKey()} onChange={(net, ready) => {
+                    setQuoteReady(ready)
+                    setAmountText(money(Math.max(0, amount - interest + net)))
+                    setInterestText(money(net))
+                  }}>
                   <label className="block text-xs font-bold text-slate-300">Juros / multa<input value={interestText} onChange={(event) => setInterestText(event.target.value)} className="mt-1 h-11 w-full rounded-lg border border-white/10 bg-white/5 px-3 text-right text-lg font-bold text-amber-300 outline-none focus:border-amber-500/50" /></label>
+                  </InstallmentLateCharges>
                 </div>
 
                 {isPartial ? <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-4"><div className="flex items-center gap-2 text-sm font-bold text-amber-200"><AlertTriangle className="h-4 w-4" /> Restarão R$ {money(difference)} da dívida</div><label className="mt-3 flex gap-2 text-xs text-slate-300"><input type="radio" checked={strategy === 'baixa_parcial'} onChange={() => setStrategy('baixa_parcial')} /> Manter o restante nesta parcela</label><label className={`mt-2 flex gap-2 text-xs ${hasNextInstallment ? 'text-slate-300' : 'text-slate-600'}`}><input type="radio" disabled={!hasNextInstallment} checked={strategy === 'somar_proxima'} onChange={() => setStrategy('somar_proxima')} /> Transferir o restante para a próxima parcela</label></div> : null}

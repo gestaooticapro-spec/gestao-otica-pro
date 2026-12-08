@@ -5,6 +5,8 @@ import { createClient } from '../supabase/server'
 import { isStoreModuleEnabledForStore } from '../store-modules.server'
 import { verifyEmployeeAuthorization } from '../server/employee-authorization'
 import { getReceiptReversalMetadata } from '../installment-reversal.server'
+import { operationalAccess } from '../server/operational-store'
+import { receiptChargesText } from '../receipt-charges'
 import { revalidatePath } from 'next/cache'
 import { getInstallmentOutstanding } from '../installment-balance'
 
@@ -73,7 +75,7 @@ async function adicionarTotaisPagamentos(supabaseAdmin: any, parcelas: any[]) {
     ))
     const reversalMetadata = await getReceiptReversalMetadata(supabaseAdmin, financiamentoIds)
     const { data: receiptOperations } = await (supabaseAdmin.from('installment_receipt_operations') as any)
-        .select('id, origin_installment_id, received_amount, received_on, state, reversed_at, installments_before')
+        .select('id, origin_installment_id, received_amount, interest_amount, late_fine, late_interest, late_discount, received_on, state, reversed_at, installments_before')
         .in('financiamento_id', financiamentoIds)
         .eq('state', 'completed')
         .is('reversed_at', null)
@@ -99,6 +101,7 @@ async function adicionarTotaisPagamentos(supabaseAdmin: any, parcelas: any[]) {
             valor_pago_relatorio: resumo?.total || 0,
             data_pagamento_relatorio: resumo?.ultimaData || null,
             valor_a_receber_relatorio: valorAReceber,
+            encargos_relatorio: receiptChargesText(operations),
             valor_recebido_relatorio: operations.length
                 ? operations.reduce((total, operation) => total + Number(operation.received_amount || 0), 0)
                 : null,
@@ -267,7 +270,7 @@ export async function getContratosQuitados(storeId: number, filtros: ContratoQui
     if (!enabled) return { success: false, message: 'Módulo de parcelamento desativado', data: [] as ContratoQuitado[] }
 
     try {
-        const supabaseAdmin = createAdminClient()
+        const {db: supabaseAdmin} = await operationalAccess({storeId})
         const { data, error } = await (supabaseAdmin.from('financiamento_parcelas') as any)
             .select(`
                 financiamento_id,
@@ -337,7 +340,7 @@ export async function getParcelasFiltradas(storeId: number, filtros: ParcelaFilt
     }
 
     try {
-        const supabaseAdmin = createAdminClient()
+        const {db: supabaseAdmin} = await operationalAccess({storeId})
         let query = (supabaseAdmin
             .from('financiamento_parcelas') as any)
             .select(`
@@ -511,7 +514,7 @@ export async function getCustomerParcelasFiltradas(storeId: number, customerId: 
     }
 
     try {
-        const supabaseAdmin = createAdminClient()
+        const {db: supabaseAdmin} = await operationalAccess({storeId})
         let query = (supabaseAdmin
             .from('financiamento_parcelas') as any)
             .select(`

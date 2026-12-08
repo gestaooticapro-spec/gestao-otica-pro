@@ -26,6 +26,8 @@ import { Calendar, ClipboardList, AlertTriangle, CheckCircle2, Wallet, DollarSig
 import EmployeeAuthModal from '@/components/modals/EmployeeAuthModal'
 import UpdateCpfModal from '@/components/modals/UpdateCpfModal'
 import CollapsibleBox from './CollapsibleBox'
+import { getNewInstallmentLateNotice } from '@/lib/actions/installment-late-charges.actions'
+import { InstallmentLateCharges } from '@/components/financeiro/InstallmentLateCharges'
 import { useStoreModules } from '@/lib/contexts/StoreModulesContext'
 import { toast } from 'sonner'
 import { getLocalDateKey, getSuggestedFirstDueDate } from '@/lib/financing-dates'
@@ -163,13 +165,17 @@ function RecebimentoModal({
     const [isAuthOpen, setIsAuthOpen] = useState(false)
     const [dadosParaEnviar, setDadosParaEnviar] = useState<any>(null)
 
+    const [lateCharges, setLateCharges] = useState(0)
+    const [quoteReady, setQuoteReady] = useState(false)
     const valorOriginal = saldoParcela
     const valorPago = parseLocaleFloat(valorPagoStr)
-    const { difference: diferenca, isPartial: isParcial } = getInstallmentReceiptPreview({ outstanding: valorOriginal, receivedAmount: valorPago })
+    const { difference: diferenca, isPartial: isParcial } = getInstallmentReceiptPreview({ outstanding: valorOriginal, receivedAmount: valorPago, interestAmount: lateCharges })
 
     const handlePreConfirm = (e: React.FormEvent) => {
         e.preventDefault()
+        if (!quoteReady) return
         setDadosParaEnviar({
+            valor_juros: lateCharges,
             parcela_id: parcela.id,
             valor_pago_total: valorPago,
             forma_pagamento: forma,
@@ -210,6 +216,11 @@ function RecebimentoModal({
                             </select>
                         </div>
                     </div>
+                    <InstallmentLateCharges storeId={storeId} installmentId={parcela.id} day={dataPagto} onChange={(net, ready) => {
+                        setQuoteReady(ready)
+                        setValorPagoStr(formatCurrency(Math.max(0, valorPago - lateCharges + net)))
+                        setLateCharges(net)
+                    }}>{null}</InstallmentLateCharges>
                     {isParcial && (
                         <div className="bg-red-50 p-4 rounded-xl border border-red-100 animate-in slide-in-from-top-2">
                             <div className="flex items-center gap-2 text-red-700 font-bold text-sm mb-3">
@@ -227,7 +238,7 @@ function RecebimentoModal({
                             </div>
                         </div>
                     )}
-                    <button type="submit" className="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl shadow-md transition-transform active:scale-95">CONFIRMAR RECEBIMENTO</button>
+                    <button type="submit" disabled={!quoteReady} className="w-full disabled:opacity-50 bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl shadow-md transition-transform active:scale-95">CONFIRMAR RECEBIMENTO</button>
                 </form>
                 {isAuthOpen && (<EmployeeAuthModal storeId={storeId} isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} onSuccess={handleAuthSuccess} title="Autorizar Baixa" description="Insira seu PIN." />)}
             </div>
@@ -254,6 +265,17 @@ export default function FinanciamentoBox({
     pagamentos = [],
 }: FinanciamentoBoxProps) {
 
+    const [noticeFailed, setNoticeFailed] = useState(false)
+    const [noticeAttempt, setNoticeAttempt] = useState(0)
+    const [lateNotice, setLateNotice] = useState<string | null>(null)
+    useEffect(() => {
+        let current = true
+        setLateNotice(null)
+        setNoticeFailed(false)
+        getNewInstallmentLateNotice(storeId).then(text => { if (current) setLateNotice(text) })
+            .catch(() => { if (current) setNoticeFailed(true) })
+        return () => { current = false }
+    }, [storeId, noticeAttempt])
     const modules = useStoreModules()
     const formRef = useRef<HTMLFormElement>(null)
 
@@ -716,6 +738,9 @@ export default function FinanciamentoBox({
                         </div>
                     )}
 
+                    {!isRenegotiating && noticeFailed && <button type="button" onClick={() => setNoticeAttempt(value => value + 1)}>Falha ao carregar as condições. Tentar novamente</button>}
+                    {!isRenegotiating && !noticeFailed && lateNotice !== '' && <p className="mb-2 text-sm text-amber-200">{lateNotice ?? 'Consultando condições do carnê…'}</p>}
+
                     {/* CRIAÇÃO MANUAL (SEM FORMULÁRIO HTML) */}
                     {(() => {
                         // Cálculo da soma das parcelas editadas
@@ -726,7 +751,7 @@ export default function FinanciamentoBox({
                             ? Math.round(somaParcelasEditadas * 100) === Math.round(valorTotalEsperado * 100)
                             : diferencaSoma < 0.02;
                         const parcelasValidas = parcelasGrid.every(p => Number.isFinite(p.valor_parcela) && p.valor_parcela > 0);
-                        const podeConfirmar = parcelasGrid.length > 0 && somaValida && parcelasValidas
+                        const podeConfirmar = (isRenegotiating || lateNotice !== null) && parcelasGrid.length > 0 && somaValida && parcelasValidas
                             && (!isRenegotiating || valorRenegociacaoValido);
 
                         const handleCriarCarneManual = async (empIdOverride?: number) => {

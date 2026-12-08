@@ -1,6 +1,6 @@
 # Base de conhecimento do MB Optical
 
-Referência para conhecer o produto, apoiar futuras peças de apresentação e orientar investigações sobre o uso do sistema. Levantamento realizado em 30/10/2026 a partir do README e do código local. A presença de uma função no código não comprova, por si só, que ela esteja publicada, configurada ou homologada em todas as lojas.
+Referência para conhecer o produto, apoiar futuras peças de apresentação e orientar investigações sobre o uso do sistema. Base revisada em 08/12/2026 a partir do README e do código local. A presença de uma função no código não comprova, por si só, que ela esteja publicada, configurada ou homologada em todas as lojas.
 
 ## Escopo e leitura da base
 
@@ -59,12 +59,45 @@ Os endereços abaixo são **modelos de rota**, não links prontos: `{storeId}` r
 | Importação XML | **Loja Vazia → XML** | `/dashboard/loja/{storeId}/importacao` | Conforme o acesso da pessoa. |
 | Etiquetas | **Loja Vazia → Etiquetas** | `/dashboard/loja/{storeId}/estoque/etiquetas` | Módulo de etiquetas e acesso permitido. |
 | Livro caixa | **Loja Vazia → Caixa** | `/dashboard/loja/{storeId}/financeiro/caixa` | Conforme o acesso da pessoa e a situação do caixa. |
+| Fechamento Diário | **Loja Vazia → Fechamento Diário**, no grupo Financeiro | A tela está em `/dashboard/loja/{storeId}/financeiro/fechamento-diario`. O atalho direto na resposta da IA ainda não está disponível. | Recurso da empresa ativado e acesso de administrador, gerente ou operador da loja. |
 | Contas a pagar | **Gerência → Contas a Pagar** | `/dashboard/loja/{storeId}/financeiro/contas` | Acesso gerencial. |
 | Comissões | **Gerência → Comissões** | `/dashboard/loja/{storeId}/financeiro/comissoes` | Acesso gerencial. |
 | Relatórios | **Gerência → Central de Relatórios** | `/dashboard/loja/{storeId}/reports` | Acesso gerencial; alguns relatórios dependem de módulos. |
 | Configurações | **Gerência → Configuração** | `/dashboard/loja/{storeId}/config` | Acesso gerencial. |
 
 Uma venda específica é aberta na rota `/dashboard/loja/{storeId}/vendas/{vendaId}/experimental` depois de identificada em uma busca, histórico ou outro fluxo válido. Nunca orientar pela antiga página de venda. As rotas da tabela foram conferidas em `src/components/operator-menu/OperatorMenuAtendimento.tsx`, `src/components/operator-menu/OperatorMenuLojaVazia.tsx` e `src/components/manager-menu/ManagerLayout.tsx`.
+
+### Como usar o Fechamento Diário?
+
+O Fechamento Diário é um informe operacional da loja. Para acessá-lo, entre em **Loja Vazia → Fechamento Diário**, no grupo Financeiro. O acesso exige o recurso da empresa habilitado e perfil de administrador, gerente ou operador autorizado. Se não aparecer, um gerente ou administrador pode verificar **Configurações → Recursos da empresa**. A configuração é por empresa e vale para suas lojas.
+
+1. Escolha **Data do Fechamento** e clique em **Buscar**. A tela carrega o fechamento daquela loja e data. Se houver alterações não salvas, confirme antes de descartá-las para trocar de data.
+2. Em **Dados Gerados pelo Sistema**, consulte **Caixa do Dia**, **Caixa do Mês**, **Vendas do Dia** e **Vendas do Mês**. Clique no cartão para ver o detalhamento. O acumulado mensal vai do primeiro dia do mês até a data escolhida.
+3. Em **Resumo por Venda**, consulte as vendas disponíveis. **Recibos de vendas** e **Recibos de parcelas** têm listas e totais separados. **Duplicatas** lista vendas com componente financiado em carnê. Os números são gerados pelo sistema.
+4. Em **Lançamentos Operacionais**, informe as retiradas e suas observações, pequenos gastos, depósitos em dinheiro e cheque, quem depositou, valores em dinheiro e cheque que ficaram no caixa, quem cobriu o almoço, garantia e observações relevantes. Esses lançamentos são preenchidos pela equipe conforme a realidade do dia.
+5. Em **Vendas Perdidas**, use **Adicionar** e preencha os dados conhecidos, como status do cliente, quem abordou, receita ou situação, lentes solicitada e oferecida, valor ofertado e estratégias. É possível remover um registro.
+6. Informe **Relatório Revisado Por** e clique em **Salvar Fechamento**. Um fechamento salvo pode ser buscado, alterado e salvo novamente. Se outra pessoa alterou o mesmo dia, a tela pede para buscar a data novamente.
+7. **Visualizar Relatório** mostra a prévia formatada do e-mail com os dados atuais da tela. Para enviar, salve as alterações e confira o destinatário no cabeçalho. O botão **Enviar por E-mail** envia pelo sistema para o endereço configurado, usando o servidor de e-mail. A mensagem de aceite pelo servidor não confirma a leitura do destinatário.
+
+Para alterar o endereço, edite **E-mail do destinatário**, clique em **Salvar e-mail** e conclua a autorização por PIN de funcionário ativo na janela do sistema. O endereço é configurado por loja. Se o endereço foi alterado na tela, salve-o antes de enviar. A ajuda nunca pede PIN na conversa.
+
+O caixa informa recebimentos e pode incluir parcelas de vendas anteriores. Vendas do dia refletem os eventos de fechamento, reabertura e novo fechamento na data de cada evento. Uma venda aberta não soma como fechada. A reabertura no mesmo dia desconta o fechamento daquele dia. Se ocorrer em outro dia, o desconto aparece no dia da reabertura; um novo fechamento soma na data em que acontecer. **Sem dados** ou **Parcial** pode indicar histórico insuficiente ou não certificado. Não afirme que significa ausência de vendas e não invente valores.
+
+Fontes: `src/components/financeiro/FechamentoDiarioInterface.tsx`, `src/lib/actions/daily-closing.actions.ts`, `src/lib/daily-closing/calculator.ts`, `src/components/config/ConfigInterface.tsx`.
+
+### Como registrar quem indicou o cliente?
+
+Em **Configurações → Recursos da empresa**, um gerente ou administrador pode ativar **Usar o campo “Indicado por” nas vendas**. Essa opção é da empresa, compartilhada pelas lojas vinculadas. Ao ativar **Enviar Fechamento Diário por e-mail**, a indicação também é ativada e permanece ligada enquanto o fechamento estiver ativo.
+
+Quando a indicação estiver ativa, no início da venda pelo **Receituário**, **Venda Rápida**, **Tabela de Preços** ou **Avaliação**, informe quem indicou ou marque **Não houve indicação**. A indicação é informada antes de criar ou confirmar a venda no fluxo correspondente. Na Venda de Receituário já aberta, a indicação registrada aparece no cabeçalho quando disponível. Vendas antigas podem não ter essa informação. Se a opção estiver desligada, a equipe não precisa preencher o campo.
+
+Fontes: `src/components/vendas/IndicatedByField.tsx`, `src/components/vendas/PdvExpressInterface.tsx`, `src/app/dashboard/loja/[storeId]/atendimento/page.tsx`, `src/components/catalog/CatalogLensSaleActions.tsx`, `src/components/evaluation/EvaluationInterface.tsx`, `src/components/config/ConfigInterface.tsx`.
+
+### Como funciona o Portal da Torre?
+
+O **Portal da Torre** oferece no computador a consulta de atendimentos e medidas e a preparação de pré-atendimentos para a Torre. No portal, use **Pré-atendimentos** para preparar os dados e enviar. A digitação dos graus segue o padrão da ficha de OS, e o resultado do envio aparece junto do botão. O portal tem acesso e habilitação próprios por loja. A Torre Neosmart continua sendo um produto separado, integrado ao MB Optical.
+
+Fontes: `src/components/tower-portal/TowerPortalWorkspace.tsx`, `src/components/tower-portal/TowerPreAttendanceTab.tsx`, `src/lib/auth/tower-portal.ts`.
 
 ### Como localizar ou cadastrar um cliente?
 
@@ -500,6 +533,7 @@ O sistema trabalha com contexto de loja. Configurações e módulos podem mudar 
 
 | Recurso ou configuração | Efeito no atendimento e na gestão |
 | --- | --- |
+| Indicado por e Fechamento Diário | Configurações por empresa, compartilhadas pelas lojas. Fechamento ativo exige indicação ativa. |
 | Venda rápida | Pode habilitar ou ocultar a entrada do PDV Express. |
 | Parcelamento | Controla acesso a funções de carnê, parcelas, cobrança e relatórios relacionados. |
 | Pós-venda | Controla a entrada e relatórios relacionados ao acompanhamento. |
@@ -513,6 +547,8 @@ O sistema trabalha com contexto de loja. Configurações e módulos podem mudar 
 | Comissões | A loja configura taxas e o momento de geração das comissões. |
 | Pix | O provedor é configurado por loja; a geração de cobrança integrada exige o provedor correspondente e sua configuração. |
 | WhatsApp | Canal, automações, tipos de acompanhamento e horários dependem da configuração e dos serviços necessários. Há regras específicas de piloto. |
+
+Em **Configurações → Equipe & Acesso**, selecione o colaborador e marque **Comissão da carteira no recebimento da parcela** para aplicar essa regra às vendas novas. Faça a escolha separadamente para o vendedor e para cada gerente com comissão global. Para o vendedor que ativou a opção, o principal recebido usa a taxa **Garantida** registrada na criação da venda. Para o gerente, valem as taxas globais configuradas. A entrada entra na base usual. O principal de cada parcela recebida aparece em **Gerência → Comissões**, com a data e o número do recebimento. Multas e juros ficam fora da base. Se o recebimento for estornado depois de a comissão ter sido paga, consulte o aviso na linha da comissão para conferir o acerto.
 
 Fontes: `src/lib/store-modules.ts`, `src/lib/store-modules.server.ts`, `src/components/config/ConfigInterface.tsx`, `src/components/config/WhatsAppChannelPanel.tsx`.
 

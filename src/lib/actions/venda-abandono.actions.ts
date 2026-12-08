@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { cancelarComissao } from '@/lib/actions/commission.actions'
+import { cancelarComissao } from '@/lib/server/commission-calculation'
 import { atualizarRankingCliente } from '@/lib/actions/vendas.actions'
 import { createAdminClient, getProfileByAdmin } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'

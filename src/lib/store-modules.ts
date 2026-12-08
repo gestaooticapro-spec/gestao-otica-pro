@@ -97,6 +97,7 @@ export type StoreModuleKey =
 export type StoreModules = Record<StoreModuleKey, boolean>
 
 export type StoreSettings = {
+  installment_late_rates?: { fine: number; monthly: number }
   logo?: string
   receipt_type?: 'pre_printed' | 'half_a4'
   os_print_type?: 'pre_printed' | 'half_a4'

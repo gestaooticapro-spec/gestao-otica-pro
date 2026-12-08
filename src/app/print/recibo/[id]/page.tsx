@@ -1,5 +1,6 @@
 // ARQUIVO: src/app/print/recibo/[id]/page.tsx
 
+import { receiptChargesText } from '@/lib/receipt-charges'
 import { notFound, redirect } from 'next/navigation'
 import { createAdminClient, getProfileByAdmin } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
@@ -29,7 +30,7 @@ export default async function PrintReciboPage(
     if (!user) redirect('/login')
 
     const profile = await getProfileByAdmin(user.id) as { tenant_id?: string | null; role?: string | null; store_id?: number | null } | null
-    if (!profile?.tenant_id) return notFound()
+    if (!profile?.tenant_id || ['tower_user','platform_admin'].includes(profile.role || '')) return notFound()
 
     const supabase = createAdminClient()
 
@@ -47,6 +48,7 @@ export default async function PrintReciboPage(
 
     if (pagamentosError || !pagamentos || pagamentos.length !== ids.length) return notFound()
 
+    if (pagamentos.some((p: any) => p.venda_id !== pagamentos[0].venda_id || p.store_id !== pagamentos[0].store_id)) return notFound()
     const vendaId = pagamentos[0].venda_id
 
     // 2. Busca a Venda e Cliente
@@ -134,13 +136,15 @@ export default async function PrintReciboPage(
     let paidAt = pagamentos.reduce((latest: string, pagamento: any) => {
         return new Date(pagamento.created_at) > new Date(latest) ? pagamento.created_at : latest
     }, pagamentos[0].created_at)
+    let charges = ''
     if (operationIds.length > 0) {
         const { data: operations, error: operationsError } = await (supabase
             .from('installment_receipt_operations') as any)
-            .select('created_at')
+            .select('created_at,received_amount,interest_amount,late_fine,late_interest,late_discount')
             .in('id', operationIds)
             .eq('store_id', pagamentos[0].store_id)
         if (operationsError) throw operationsError
+        charges = receiptChargesText(operations || [])
         const operationPaidAt = (operations || []).reduce((latest: string | null, operation: any) => {
             if (!operation.created_at) return latest
             if (!latest || new Date(operation.created_at) > new Date(latest)) return operation.created_at
@@ -158,7 +162,7 @@ export default async function PrintReciboPage(
         isReprint,
         parcelaInfo,
         carneSummary,
-        paidAt,
+        paidAt, charges,
         // A primeira emissão de uma parcela é um recibo normal. A mensagem
         // serve apenas para identificar uma segunda via/reimpressão.
         hasInstallmentAmounts: isExperimentalInstallmentReceipt

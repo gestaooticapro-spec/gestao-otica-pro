@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Printer, Loader2 } from 'lucide-react'
 import jsPDF from 'jspdf'
 import { getDadosReciboParcela, getReceiptPrintPaymentIds } from '@/lib/actions/parcela-print.actions'
+import { printReceiptInPlace } from '@/lib/print-receipt-in-place'
 
 const COORDS = {
   NOME: { x: 144, y: 56 },
@@ -25,7 +26,7 @@ export async function printParcela(parcelaId: number, knownPaymentIds?: number[]
 
   if (paymentIds.length > 0) {
     const reprintParam = reprint ? '&reprint=true' : ''
-    window.open(`/print/recibo/${paymentIds.join('-')}?t=${Date.now()}${reprintParam}`, '_blank')
+    await printReceiptInPlace(`/print/recibo/${paymentIds.join('-')}?t=${Date.now()}${reprintParam}`)
     return
   }
 
@@ -69,19 +70,7 @@ export async function printParcela(parcelaId: number, knownPaymentIds?: number[]
 
   const blob = doc.output('blob')
   const blobUrl = URL.createObjectURL(blob)
-  const iframe = document.createElement('iframe')
-  iframe.style.display = 'none'
-  iframe.src = blobUrl
-  document.body.appendChild(iframe)
-
-  iframe.onload = () => {
-    if (iframe.contentWindow) iframe.contentWindow.print()
-  }
-
-  setTimeout(() => {
-    if (document.body.contains(iframe)) document.body.removeChild(iframe)
-    URL.revokeObjectURL(blobUrl)
-  }, 60000)
+  await printReceiptInPlace(blobUrl, true, () => URL.revokeObjectURL(blobUrl))
 }
 
 interface PrintParcelaBtnProps {

@@ -72,7 +72,7 @@ function actionHarness({ rejectPayment = false, token = 'synthetic' } = {}) {
     '@/lib/billing/billing-guard': { getNewSaleBillingGuard: async () => ({ blocked: false }) },
     '@/lib/store-modules.server': { isStoreModuleEnabledForStore: async () => true },
     '@/lib/server/employee-authorization': { verifyEmployeeAuthorization: token => token === 'synthetic' ? { employeeId: 2 } : null },
-    './commission.actions': { calcularERegistrarComissao: async () => calls.push('commission'), calcularComissaoMedico: async () => calls.push('doctorCommission') },
+    '@/lib/server/commission-calculation': { calcularERegistrarComissao: async () => calls.push('commission'), calcularComissaoMedico: async () => calls.push('doctorCommission') },
     'next/cache': { revalidatePath() {} },
   })
   const pay = (amount, items = cart) => {

@@ -1,5 +1,7 @@
 // Caminho: src/lib/actions/employee.actions.ts
 'use server'
+import { operationalAccess } from '@/lib/server/operational-store'
+
 
 import { Database } from '@/lib/database.types'
 import { revalidatePath } from 'next/cache'
@@ -18,6 +20,7 @@ const EmployeeSchema = z.object({
   pin: z.string().min(4, 'O PIN deve ter pelo menos 4 números.'),
   role: z.enum(['vendedor', 'gerente', 'tecnico']).optional().default('vendedor'),
   comm_rate_guaranteed: z.coerce.number().min(0).optional(),
+  commission_on_collection: z.boolean().optional(),
   comm_rate_store_credit: z.coerce.number().min(0).optional(),
   comm_rate_store_total: z.coerce.number().min(0).optional(),
   comm_rate_received: z.coerce.number().min(0).optional(),
@@ -74,14 +77,22 @@ export async function saveEmployee(
 ): Promise<EmployeeActionResult> {
   try {
     const { profile, supabaseAdmin } = await getManagerContext()
+    const storeId = Number(formData.get('store_id') ?? profile.store_id)
+    if (storeId !== profile.store_id && profile.role !== 'admin') {
+      throw new Error('Sem permissão para editar colaboradores desta loja.')
+    }
+    const { data: store, error: storeError } = await (supabaseAdmin.from('stores') as any)
+      .select('id').eq('id', storeId).eq('tenant_id', profile.tenant_id).single()
+    if (storeError || !store) throw new Error('Loja indisponível para este usuário.')
 
     const rawFormData = {
       id: formData.get('id') ? parseInt(formData.get('id') as string) : undefined,
-      store_id: profile.store_id,
+      store_id: storeId,
       full_name: formData.get('full_name'),
       pin: formData.get('pin'),
       role: formData.get('role'),
       comm_rate_guaranteed: formData.get('comm_rate_guaranteed'),
+      commission_on_collection: formData.has('commission_on_collection') ? formData.get('commission_on_collection') === 'true' : undefined,
       comm_rate_store_credit: formData.get('comm_rate_store_credit'),
       comm_rate_store_total: formData.get('comm_rate_store_total'),
       comm_rate_received: formData.get('comm_rate_received'),
@@ -104,7 +115,7 @@ export async function saveEmployee(
     // Cast 'as any' na chamada do banco
     const { data: existingRaw } = await (supabaseAdmin.from('employees') as any)
       .select('id, full_name')
-      .eq('store_id', profile.store_id)
+      .eq('store_id', storeId)
       .eq('pin', data.pin)
       .maybeSingle()
 
@@ -126,7 +137,9 @@ export async function saveEmployee(
       const { error } = await (supabaseAdmin.from('employees') as any)
         .update(payload) // Payload completo com comissões
         .eq('id', id)
-        .eq('store_id', profile.store_id)
+        .eq('store_id', storeId)
+        .eq('tenant_id', profile.tenant_id)
+        .select('id').single()
 
       if (error) throw error
     } else {
@@ -145,9 +158,9 @@ export async function saveEmployee(
       }
     }
 
-    revalidatePath(`/dashboard/loja/${profile.store_id}/config`)
-    revalidatePath(`/dashboard/loja/${profile.store_id}/financeiro/comissoes`)
-    revalidatePath(`/dashboard/loja/${profile.store_id}/reports/avaliacoes`)
+    revalidatePath(`/dashboard/loja/${storeId}/config`)
+    revalidatePath(`/dashboard/loja/${storeId}/financeiro/comissoes`)
+    revalidatePath(`/dashboard/loja/${storeId}/reports/avaliacoes`)
     return { success: true, message: 'Funcionário salvo com sucesso!' }
 
   } catch (error: any) {
@@ -161,7 +174,7 @@ export async function getEmployees(
   storeId: number,
   options: { includeInactive?: boolean } = {}
 ): Promise<Employee[]> {
-  const supabaseAdmin = createAdminClient()
+  const { db: supabaseAdmin } = await operationalAccess({storeId}, !!options.includeInactive)
 
   // Cast 'as any' na chamada
   let query = (supabaseAdmin.from('employees') as any)
@@ -169,11 +182,12 @@ export async function getEmployees(
       id, 
       store_id, 
       full_name, 
-      pin, 
+      ${options.includeInactive ? "pin," : ""}
       role, 
       is_active, 
       created_at,
       comm_rate_guaranteed,
+      commission_on_collection,
       comm_rate_store_credit,
       comm_rate_store_total,
       comm_rate_received,
@@ -203,7 +217,7 @@ export async function toggleEmployeeStatus(
   storeId: number
 ): Promise<EmployeeActionResult> {
   try {
-    const supabaseAdmin = createAdminClient()
+    const { db: supabaseAdmin } = await operationalAccess({storeId}, true)
 
     // Cast 'as any' na chamada
     const { error } = await (supabaseAdmin.from('employees') as any)

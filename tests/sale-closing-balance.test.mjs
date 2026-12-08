@@ -143,7 +143,7 @@ test('action usa o resultado da RPC e só depois confirma efeitos operacionais',
       rpc:async(name,p)=>{assert.equal(name,'close_sale_with_balance_check');assert.equal(p.p_user_id,user);events.push('close');
         return {data:{id:10,status:'Fechada',valor_restante:0,customer_id:null},error:null}},
     })},
-    './commission.actions':{calcularERegistrarComissao:async()=>events.push('commission'),calcularComissaoMedico:async()=>events.push('doctor')},
+    '@/lib/server/commission-calculation':{calcularERegistrarComissao:async()=>events.push('commission'),calcularComissaoMedico:async()=>events.push('doctor')},
     './stock.actions':{confirmReservations:async()=>events.push('stock')},
     'next/cache':{revalidatePath(){}},
   })

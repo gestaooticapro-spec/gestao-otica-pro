@@ -1,13 +1,14 @@
 'use server'
+import { operationalAccess } from '@/lib/server/operational-store'
 
-import { createAdminClient } from '@/lib/supabase/admin'
+
 import { printedReceiptPaymentIds } from '@/lib/printed-receipt-payments'
 
 export async function getReceiptPrintPaymentIds(installmentId: number): Promise<number[]> {
-  const supabase = createAdminClient()
+  const { db: supabase, storeId, tenantId } = await operationalAccess({table: 'financiamento_parcelas', id: installmentId})
   const { data: installmentPayments, error } = await (supabase.from('pagamentos') as any)
     .select('id, receipt_operation_id, created_at')
-    .eq('parcela_id', installmentId)
+    .eq('parcela_id', installmentId).eq('store_id',storeId).eq('tenant_id',tenantId)
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
 
@@ -22,7 +23,7 @@ export async function getReceiptPrintPaymentIds(installmentId: number): Promise<
   if (operationId) {
     const { data, error: operationError } = await (supabase.from('pagamentos') as any)
       .select('id')
-      .eq('receipt_operation_id', operationId)
+      .eq('receipt_operation_id', operationId).eq('store_id',storeId).eq('tenant_id',tenantId)
       .order('id', { ascending: true })
     if (operationError) throw operationError
     operationPayments = data || []
@@ -36,7 +37,7 @@ export async function getReceiptPrintPaymentIds(installmentId: number): Promise<
 
 export async function getDadosReciboParcela(parcelaId: number) {
   // Usamos AdminClient para garantir acesso aos dados (Bypass RLS)
-  const supabase = createAdminClient()
+  const { db: supabase, storeId, tenantId } = await operationalAccess({table: 'financiamento_parcelas', id: parcelaId})
 
   console.log(`[PRINT_DEBUG] 1. Iniciando busca ADMIN para parcela ID: ${parcelaId}`)
 
@@ -67,7 +68,7 @@ export async function getDadosReciboParcela(parcelaId: number) {
       const { data: financRaw, error: erroFinanc } = await supabase
         .from('financiamento_loja')
         .select('venda_id, customer_id')
-        .eq('id', parcela.financiamento_id)
+        .eq('id', parcela.financiamento_id).eq('store_id',storeId).eq('tenant_id',tenantId)
         .single()
 
       if (financRaw) {
@@ -87,7 +88,7 @@ export async function getDadosReciboParcela(parcelaId: number) {
     // o recebimento real, registrado em pagamentos, e nao o saldo nominal.
     const { data: pagamentos } = await (supabase.from('pagamentos') as any)
       .select('valor_pago')
-      .eq('parcela_id', parcelaId)
+      .eq('parcela_id', parcelaId).eq('store_id',storeId).eq('tenant_id',tenantId)
 
     const valorRecebido = (pagamentos || []).reduce(
       (total: number, pagamento: any) => total + Number(pagamento.valor_pago || 0),
@@ -100,7 +101,7 @@ export async function getDadosReciboParcela(parcelaId: number) {
       const { count } = await supabase
         .from('financiamento_parcelas')
         .select('*', { count: 'exact', head: true })
-        .eq('financiamento_id', parcela.financiamento_id)
+        .eq('financiamento_id', parcela.financiamento_id).eq('store_id',storeId).eq('tenant_id',tenantId)
       totalParcelas = count || 1
     }
 
@@ -113,7 +114,7 @@ export async function getDadosReciboParcela(parcelaId: number) {
       const { data: clienteRaw } = await supabase
         .from('customers')
         .select('full_name')
-        .eq('id', finalCustomerId)
+        .eq('id', finalCustomerId).eq('store_id',storeId).eq('tenant_id',tenantId)
         .single()
 
       if (clienteRaw) {

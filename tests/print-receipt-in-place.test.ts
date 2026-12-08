@@ -23,10 +23,11 @@ test('receipt prints inside the sale, then restores focus when the dialog closes
   }
   const printing = printReceiptInPlace('/print/recibo/123')
   frame.dispatchEvent(new Event('load'))
-  await printing
+  await printing // Chrome may omit afterprint. The buttons are already available.
   assert.equal(printed, 1)
   assert.equal(removed, 0)
   receiptWindow.dispatchEvent(new Event('afterprint'))
+  await printing
   assert.equal(removed, 1)
   assert.equal(restored, 1)
 
@@ -36,4 +37,12 @@ test('receipt prints inside the sale, then restores focus when the dialog closes
   await assert.rejects(failed, /carregar o recibo/)
   assert.equal(printed, 1)
   assert.equal(removed, 2)
+  let releaseCount = 0
+  const pdf = printReceiptInPlace('blob:receipt', true, () => releaseCount++)
+  frame.dispatchEvent(new Event('load'))
+  await pdf
+  assert.equal(releaseCount, 0)
+  receiptWindow.dispatchEvent(new Event('afterprint'))
+  assert.equal(releaseCount, 1)
+
 })

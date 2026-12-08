@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { getLabStage } from '@/lib/lab-stages'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import type { Json } from '@/lib/database.types'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -136,6 +137,7 @@ export type OSContext = {
 export type NfcAction =
   | 'LENTE_CHEGOU'
   | 'MONTAGEM_CONCLUIDA'
+  | 'RECEBER_NA_LOJA'
   | 'DESVINCULAR_BANDEJA'
 
 export type TrayContextResult = {
@@ -483,18 +485,14 @@ export async function getTrayContext(
     }
   }
 
-  let nextAction: TrayContextResult['nextAction']
-  if (!osData.dt_lente_chegou) {
-    nextAction = 'LENTE_CHEGOU'
-  } else if (osData.os_enviada_ao_lab && !osData.dt_montado_no_lab) {
-    nextAction = 'MONTAGEM_LAB_CONCLUIDA'
-  } else if (osData.os_enviada_ao_lab && !osData.dt_montado_em) {
-    nextAction = 'RECEBIMENTO_NA_LOJA'
-  } else if (!osData.dt_montado_em) {
-    nextAction = 'MONTAGEM_CONCLUIDA'
-  } else {
-    nextAction = 'PRONTO'
-  }
+  const nextAction = ({
+    falta_pedir: 'LENTE_CHEGOU',
+    lentes_pedidas: 'LENTE_CHEGOU',
+    lentes_chegaram: 'MONTAGEM_CONCLUIDA',
+    montagem_externa: 'MONTAGEM_LAB_CONCLUIDA',
+    aguardando_retorno: 'RECEBIMENTO_NA_LOJA',
+    oculos_montado: 'PRONTO',
+  } as const)[getLabStage(osData)]
 
   const os: OSContext = {
     id: osData.id,
@@ -608,6 +606,7 @@ export async function advanceOsStatus(
   const allowedActions: NfcAction[] = [
     'LENTE_CHEGOU',
     'MONTAGEM_CONCLUIDA',
+    'RECEBER_NA_LOJA',
     'DESVINCULAR_BANDEJA',
   ]
   if (!allowedActions.includes(actionType)) {

@@ -22,6 +22,7 @@ type ParcelaData = {
     valor_renegociado_saida?: number | null
     valor_pago_relatorio?: number
     valor_a_receber_relatorio?: number
+    encargos_relatorio?: string
     valor_recebido_relatorio?: number | null
     data_pagamento_relatorio?: string | null
     status: string
@@ -460,7 +461,7 @@ export default function ParcelasInterface({ storeId, reportMode = false }: { sto
                                                                                     {formatCurrency(Number(p.valor_a_receber_relatorio ?? getInstallmentOutstanding(p)))}
                                                                                 </td>
                                                                                 <td className="px-2 py-2 text-right whitespace-nowrap">
-                                                                                    {p.valor_recebido_relatorio != null ? <div className="flex flex-col items-end"><span className="text-[11px] font-bold text-emerald-400">{formatCurrency(Number(p.valor_recebido_relatorio))}</span>{p.pix_charge?.status === 'PAID' && p.pix_charge.settlement_status === 'COMPLETED' ? <span className="mt-0.5 text-[9px] font-bold text-cyan-300">Pix Sicredi</span> : null}</div> : '-'}
+                                                                                    {p.valor_recebido_relatorio != null ? <div className="flex flex-col items-end"><span className="text-[11px] font-bold text-emerald-400">{formatCurrency(Number(p.valor_recebido_relatorio))}</span>{p.encargos_relatorio && <small>{p.encargos_relatorio}</small>}{p.pix_charge?.status === 'PAID' && p.pix_charge.settlement_status === 'COMPLETED' ? <span className="mt-0.5 text-[9px] font-bold text-cyan-300">Pix Sicredi</span> : null}</div> : '-'}
                                                                                 </td>
                                                                                 <td className="px-4 py-2 text-right whitespace-nowrap">
                                                                                     {isPago || p.reversible_receipt_operation ? (
@@ -568,7 +569,7 @@ export default function ParcelasInterface({ storeId, reportMode = false }: { sto
                                                     {formatCurrency(Number(p.valor_a_receber_relatorio ?? getInstallmentOutstanding(p)))}
                                                 </td>
                                                 <td className="px-2 py-3 text-right whitespace-nowrap">
-                                                    {p.valor_recebido_relatorio != null ? <div className="flex flex-col items-end"><span className="text-xs font-bold text-emerald-400">{formatCurrency(Number(p.valor_recebido_relatorio))}</span>{p.pix_charge?.status === 'PAID' && p.pix_charge.settlement_status === 'COMPLETED' ? <span className="mt-0.5 text-[9px] font-bold text-cyan-300">Pix Sicredi</span> : null}</div> : '-'}
+                                                    {p.valor_recebido_relatorio != null ? <div className="flex flex-col items-end"><span className="text-xs font-bold text-emerald-400">{formatCurrency(Number(p.valor_recebido_relatorio))}</span>{p.encargos_relatorio && <small>{p.encargos_relatorio}</small>}{p.pix_charge?.status === 'PAID' && p.pix_charge.settlement_status === 'COMPLETED' ? <span className="mt-0.5 text-[9px] font-bold text-cyan-300">Pix Sicredi</span> : null}</div> : '-'}
                                                 </td>
                                                 <td className="px-4 py-3">
                                                     {isPago ? (

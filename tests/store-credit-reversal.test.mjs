@@ -193,7 +193,7 @@ test('action usa a RPC, bloqueia falhas e informa estorno concluído mesmo se a 
   const mocks = {
     '@/lib/supabase/server': { createClient: () => ({ auth: { getUser: async () => ({ data: { user: { id: user } } }) } }) },
     '@/lib/supabase/admin': { createAdminClient: () => admin, getProfileByAdmin: async () => ({ tenant_id: tenant, store_id: 1 }) },
-    './commission.actions': { calcularERegistrarComissao: async () => { if (commissionFailure) throw Error('commission failure') } },
+    '@/lib/server/commission-calculation': { calcularERegistrarComissao: async () => { if (commissionFailure) throw Error('commission failure') } },
     'next/cache': { revalidatePath() {} },
   }
   const code = ts.transpileModule(read('src/lib/actions/vendas.actions.ts'), {
@@ -382,7 +382,7 @@ test('action de pagamento usa a transação real e preserva a chave no retry', a
   const actions = loadAction('src/lib/actions/vendas.actions.ts', {
     '@/lib/supabase/server': { createClient: () => ({ auth: { getUser: async () => ({ data: { user: { id: user } } }) } }) },
     '@/lib/supabase/admin': { createAdminClient: () => admin, getProfileByAdmin: async () => ({ tenant_id: tenant, store_id: 1 }) },
-    './commission.actions': { calcularERegistrarComissao: async () => {}, calcularComissaoMedico: async () => {} },
+    '@/lib/server/commission-calculation': { calcularERegistrarComissao: async () => {}, calcularComissaoMedico: async () => {} },
     'next/cache': { revalidatePath() {} },
   })
   const fd = new FormData()

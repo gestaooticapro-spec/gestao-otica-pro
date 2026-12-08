@@ -408,6 +408,7 @@ export interface Database {
           role: 'vendedor' | 'gerente' | 'tecnico'
           created_at: string
           comm_rate_guaranteed: number | null
+          commission_on_collection?: boolean
           comm_rate_store_credit: number | null
           comm_rate_store_total: number | null
           comm_rate_received: number | null
@@ -423,6 +424,7 @@ export interface Database {
           role?: 'vendedor' | 'gerente' | 'tecnico'
           created_at?: string
           comm_rate_guaranteed?: number | null
+          commission_on_collection?: boolean
           comm_rate_store_credit?: number | null
           comm_rate_store_total?: number | null
           comm_rate_received?: number | null
@@ -438,6 +440,7 @@ export interface Database {
           role?: 'vendedor' | 'gerente' | 'tecnico'
           created_at?: string
           comm_rate_guaranteed?: number | null
+          commission_on_collection?: boolean
           comm_rate_store_credit?: number | null
           comm_rate_store_total?: number | null
           comm_rate_received?: number | null

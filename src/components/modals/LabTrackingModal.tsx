@@ -1,5 +1,6 @@
 'use client'
 
+import { formatLabDate, serializeLabDates } from '@/lib/lab-input-date'
 import { useState, useEffect, useTransition } from 'react'
 import { createPortal } from 'react-dom'
 import { Search, X, Loader2, Save, Truck, User, Microscope, MessageCircle } from 'lucide-react'
@@ -82,7 +83,7 @@ export default function LabTrackingModal({ isOpen, onClose, storeId }: Props) {
     const handleSave = async (formData: FormData) => {
         if (!selectedOS) return
         startTransition(async () => {
-            const res = await updateLabTracking(selectedOS.id, storeId, formData)
+            const res = await updateLabTracking(selectedOS.id, storeId, serializeLabDates(formData))
             if (res.success) {
                 onClose()
                 setStep('search')
@@ -97,7 +98,7 @@ export default function LabTrackingModal({ isOpen, onClose, storeId }: Props) {
 
     const formatForInput = (isoString: string | null) => {
         if (!isoString) return ''
-        return new Date(isoString).toISOString().slice(0, 16)
+        return formatLabDate(isoString)
     }
 
     // Se não estiver montado ou fechado, não renderiza nada
@@ -321,6 +322,7 @@ export default function LabTrackingModal({ isOpen, onClose, storeId }: Props) {
                                         <input
                                             type="datetime-local"
                                             name="dt_montado_em"
+                                            disabled={!!selectedOS.os_enviada_ao_lab}
                                             value={formatForInput(selectedOS.dt_montado_em)}
                                             onChange={e => setSelectedOS({ ...selectedOS, dt_montado_em: e.target.value || null })}
                                             className="w-full rounded-lg px-3 py-2 text-xs font-bold bg-black/20 border border-orange-500/20 text-white shadow-inner focus:ring-1 focus:ring-orange-500/50 outline-none"

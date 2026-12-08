@@ -25,6 +25,7 @@ test('modal usa uma única data local para envio e chave da tentativa, inclusive
     '@/lib/installment-balance':load('src/lib/installment-balance.ts'),
     '@/lib/financing-dates':{getLocalDateKey:()=>++dateCalls===1?'2026-11-07':'2026-11-08'},
     '@/components/modals/EmployeeAuthModal':{default:'auth'},
+    '@/components/financeiro/InstallmentLateCharges':{InstallmentLateCharges:'lateQuote'},
     '@/lib/actions/pix-installment.actions':{getPixProviderForStore:async()=> 'manual'},
     '@/lib/actions/vendas.actions':{receberParcela:async(_,fd)=>{calls.push(fd);return {success:false,message:'synthetic retry'}}},
   },{document:{body:{}},setTimeout(){},clearTimeout(){},alert(){},crypto:{randomUUID:()=>`attempt-${++keys}`}}).default
@@ -32,6 +33,8 @@ test('modal usa uma única data local para envio e chave da tentativa, inclusive
     id:8,venda_id:10,valor_parcela:100,valor_pago:0,status:'Pendente',data_vencimento:'2026-12-07',numero_parcela:1}})}
   render();for(const effect of [...effects])effect()
   const start=()=>nodes(render()).find(n=>n.type==='button'&&n.props.onClick?.name==='handlePreConfirm').props.onClick()
+  start();assert.ok(!nodes(render()).some(n=>n.type==='auth'))
+  nodes(render()).find(n=>n.type==='lateQuote').props.onChange(0,true)
   start();const auth=nodes(render()).find(n=>n.type==='auth')
   dateCalls=0;auth.props.onSuccess({id:5});await Promise.all(pending)
   assert.equal(dateCalls,1)

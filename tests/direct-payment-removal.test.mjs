@@ -173,7 +173,7 @@ test('action integra a RPC real, sem exclusões alternativas; falha de comissão
   const mocks={
     '@/lib/supabase/server':{createClient:()=>({auth:{getUser:async()=>({data:{user:noUser?null:{id:user}},error:null})}})},
     '@/lib/supabase/admin':{createAdminClient:()=>admin,getProfileByAdmin:async()=>({tenant_id:tenant,store_id:1,role:'funcionario'})},
-    './commission.actions':{calcularERegistrarComissao:async()=>{if(failCommission)throw Error('synthetic commission failure')}},
+    '@/lib/server/commission-calculation':{calcularERegistrarComissao:async()=>{if(failCommission)throw Error('synthetic commission failure')}},
     'next/cache':{revalidatePath(){}},
   }
   const code=ts.transpileModule(read('src/lib/actions/vendas.actions.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
