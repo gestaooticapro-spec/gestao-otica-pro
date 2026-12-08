@@ -5,15 +5,16 @@ import { createAsyncClient } from '@/lib/supabase/server'
 import { createAdminClient, getProfileByAdmin } from '@/lib/supabase/admin'
 import { getTenantFeatureSettingsForStore } from '@/lib/actions/tenant-features.actions'
 import { getTodaySaoPauloIsoDate } from '@/lib/daily-closing/dates'
-import { getConfiguredDailyClosingSupervisor } from '@/lib/daily-closing/email-supervisor'
 import FechamentoDiarioInterface from '@/components/financeiro/FechamentoDiarioInterface'
 
 export const dynamic = 'force-dynamic'
 
 export default async function FechamentoDiarioPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ storeId: string }>
+  searchParams: Promise<{ origem?: string | string[] }>
 }) {
   const { storeId: storeIdStr } = await params
   const storeId = parseInt(storeIdStr, 10)
@@ -81,16 +82,15 @@ export default async function FechamentoDiarioPage({
     )
   }
 
-  const supervisor = getConfiguredDailyClosingSupervisor()
   const todaySp = getTodaySaoPauloIsoDate()
+  const { origem } = await searchParams
 
   return (
     <FechamentoDiarioInterface
       storeId={storeId}
       storeName={storeRow.name || `Loja ${storeId}`}
       initialTodayDate={todaySp}
-      emailSendingAvailable={supervisor.isRealProductionSupervisor}
-      emailUnavailableReason={supervisor.unavailableReason}
+      returnToOperatorMenu={origem === 'loja-vazia'}
     />
   )
 }

@@ -573,7 +573,7 @@ export default function OperatorMenuLojaVazia({
                                         {/* Fechamento Diário */}
                                         {tenantFeatures.daily_closing_email_enabled && (
                                             <button
-                                                onClick={() => onNavigate(`/dashboard/loja/${storeId}/financeiro/fechamento-diario`)}
+                                                onClick={() => onNavigate(`/dashboard/loja/${storeId}/financeiro/fechamento-diario?origem=loja-vazia`)}
                                                 onMouseEnter={(e) => handleHover(e, "Conferência do fechamento diário da loja, confronto com o Livro Caixa, registro de compras perdidas e envio manual por e-mail.")}
                                                 onMouseMove={handleMove}
                                                 onMouseLeave={handleLeave}

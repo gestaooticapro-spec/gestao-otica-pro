@@ -1403,6 +1403,7 @@ export function computeDailyClosingFingerprint(payload: {
 
 export function calculateDailyClosing(input: CalculatorInput): {
   summary: DailyClosingSummary
+  monthSales: Pick<DailyClosingSummary['salesOfDay'], 'cashSales' | 'installmentPlanSales'>
   cashboxComparison: CashboxComparisonSnapshot
 } {
   const ranges = getComparativePeriodRanges(input.closingDate)
@@ -1665,6 +1666,7 @@ export function calculateDailyClosing(input: CalculatorInput): {
   })
 
   return {
+    monthSales: { cashSales: mtdSales.cashSales, installmentPlanSales: mtdSales.installmentPlanSales },
     summary: {
       closingDate: input.closingDate,
       timezone: 'America/Sao_Paulo',

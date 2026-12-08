@@ -1,7 +1,7 @@
 import JSZip from 'jszip'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import nodemailer from 'nodemailer'
+import { createSmtpMailer } from '@/lib/server/smtp-mail'
 import { fromZonedTime, toZonedTime } from 'date-fns-tz'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getStoreModules, type StoreSettings } from '@/lib/store-modules'
@@ -448,21 +448,6 @@ async function buildClosingZip(store: StoreRecord, year: number, month: number) 
   }
 }
 
-function getMailConfig() {
-  const host = process.env.SMTP_HOST || process.env.EMAIL_HOST || ''
-  const port = Number(process.env.SMTP_PORT || process.env.EMAIL_PORT || 465)
-  const user = (process.env.SMTP_USER || process.env.EMAIL_USER || '').trim()
-  const pass = (process.env.SMTP_PASS || process.env.EMAIL_PASS || '').trim()
-  const fromEmail = (process.env.SMTP_FROM_EMAIL || user).trim()
-  const fromName = (process.env.SMTP_FROM_NAME || 'MB Optical').trim()
-  const rejectUnauthorized = process.env.SMTP_TLS_REJECT_UNAUTHORIZED !== 'false'
-
-  if (!host || !Number.isInteger(port) || !user || !pass || !fromEmail) {
-    throw new Error('Configuração SMTP incompleta no servidor.')
-  }
-  return { host, port, user, pass, fromEmail, fromName, rejectUnauthorized }
-}
-
 function hasValidEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
 }
@@ -503,25 +488,16 @@ export async function sendMonthlyAccountantClosing(input: {
       return { success: true, skipped: true, message, log }
     }
 
-    const [{ fileName, buffer, summary }, mail] = await Promise.all([
-      buildClosingZip(store, input.year, input.month),
-      Promise.resolve(getMailConfig()),
-    ])
+    const { transporter, from } = createSmtpMailer()
+    const { fileName, buffer, summary } = await buildClosingZip(store, input.year, input.month)
 
     if (buffer.length > 22 * 1024 * 1024) {
       throw new Error('O pacote fiscal excede 22 MB e não pode ser enviado por e-mail. Baixe o fechamento manualmente ou reduza o período.')
     }
 
-    const transporter = nodemailer.createTransport({
-      host: mail.host,
-      port: mail.port,
-      secure: mail.port === 465,
-      auth: { user: mail.user, pass: mail.pass },
-      tls: { rejectUnauthorized: mail.rejectUnauthorized },
-    })
     const safeStoreName = escapeAccountantEmailHtml(store.name)
     await transporter.sendMail({
-      from: `${mail.fromName} <${mail.fromEmail}>`,
+      from,
       to: store.contador_email.trim(),
       subject: `Fechamento Fiscal — ${store.name.replace(/[\r\n]/g, ' ')} — ${MONTHS[input.month - 1]}/${input.year}`,
       html: `<div style="font-family:Arial,sans-serif;max-width:600px;padding:24px">

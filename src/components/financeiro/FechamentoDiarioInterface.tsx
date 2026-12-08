@@ -1,1563 +1,1081 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Calendar,
-  CheckCircle2,
-  Eye,
-  FileText,
-  History,
-  KeyRound,
-  Link2,
-  Loader2,
-  Mail,
-  Plus,
-  RefreshCw,
-  Save,
-  Search,
-  Send,
-  ShieldAlert,
-  Trash2,
-} from 'lucide-react'
+import { getOperationalReportSections, money } from '@/lib/daily-closing/operational-report-text'
+import { renderOperationalClosingEmailHtml } from '@/lib/daily-closing/html-renderer'
+import BackButton from '@/components/ui/BackButton'
 import EmployeeAuthModal from '@/components/modals/EmployeeAuthModal'
-import {
-  getDailyClosingHtmlPreviewAction,
-  getDailyClosingWorkspaceState,
-  prepareDailyClosingPreview,
-  reconcileDailyClosingEmailAction,
-  saveDailyClosingRecipientAction,
-  saveDailyClosingRevisionAction,
-  searchSavedDailyClosing,
-  sendDailyClosingEmailAction,
-} from '@/lib/actions/daily-closing.actions'
 import { normalizeSingleRecipientEmail } from '@/lib/daily-closing/email-validation'
-import type {
-  CashboxLinkBucket,
-  CashboxMovementCandidate,
-  DailyClosingEmailAttemptDto,
-  DailyClosingPreviewResult,
-  DailyClosingRecipientDto,
-  DailyClosingRecipientHistoryDto,
-  DailyClosingRevisionDto,
-  DailyClosingSummary,
-  LostSaleInput,
-  ManualClosingFields,
-  MetricValue,
-  RevisionDiffItem,
-} from '@/lib/daily-closing/types'
+import {
+  Calendar,
+  ClipboardCheck,
+  ChevronDown,
+  DollarSign,
+  TrendingUp,
+  ArrowLeft,
+  Search,
+  Plus,
+  Trash2,
+  Eye,
+  Mail,
+  Save,
+} from 'lucide-react'
+import {
+  readOperationalClosing,
+  readOperationalNumbers,
+  saveOperationalClosing,
+  saveDailyClosingRecipientAction,
+  sendOperationalClosingEmail,
+} from '@/lib/actions/daily-closing.actions'
+import {
+  reportSchema,
+  lostSaleSchema,
+  type OperationalReport,
+} from '@/lib/daily-closing/operational-report'
 
-type Props = {
-  storeId: number
-  storeName: string
-  initialTodayDate: string
-  emailSendingAvailable: boolean
-  emailUnavailableReason: string | null
+type Entry = OperationalReport['lostSales'][number]
+type Numbers = Awaited<ReturnType<typeof readOperationalNumbers>>
+const inputClass =
+  'block w-full rounded-xl border border-white/10 bg-slate-950 px-3 h-10 text-sm text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-colors'
+const labelClass = 'block mb-1.5 text-xs font-bold tracking-wide text-slate-300'
+const emptyLostSale = () => lostSaleSchema.parse({})
+function formatCurrencyField(raw: string) {
+  if (!raw.trim()) return ''
+  const normalized = raw.includes(',')
+    ? raw.replaceAll('.', '').replace(',', '.')
+    : raw
+  if (!/^\d+(\.\d{0,2})?$/.test(normalized)) return raw
+  return Number(normalized).toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
 }
-
-type PendingPinIntent =
-  | { kind: 'access' }
-  | { kind: 'save'; closingDate: string; previewId: string }
-  | { kind: 'recipient'; email: string; expectedRevision: number }
-  | {
-      kind: 'send'
-      closingDate: string
-      revisionId: number
-      recipientRevision: number
-      attemptKey: string
-    }
-
-const DEFAULT_MANUAL_FIELDS: ManualClosingFields = {
-  withdrawalsCents: null,
-  withdrawalsNotes: '',
-  smallExpensesCents: null,
-  smallExpensesNotes: '',
-  cashDepositCents: null,
-  checkDepositCents: null,
-  depositResponsible: '',
-  cashRemainingCents: null,
-  lunchResponsible: '',
-  warrantyRequests: '',
-  relevantNotes: '',
-  lostSales: [],
-}
-
-function formatCents(cents: number | null | undefined): string {
-  if (cents === null || cents === undefined) return 'Indisponível'
-  return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-}
-
-function centsToInput(cents: number | null | undefined): string {
-  if (cents === null || cents === undefined) return ''
-  return (cents / 100).toFixed(2)
-}
-
-function inputToCents(raw: string): number | null {
-  const cleaned = raw.replace(',', '.').trim()
-  if (!cleaned) return null
-  const num = Number(cleaned)
-  if (!Number.isFinite(num) || num < 0) return null
-  return Math.round(num * 100)
-}
-
-function formatDateBr(isoDate: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate
-  const [y, m, d] = isoDate.split('-')
-  return `${d}/${m}/${y}`
-}
-
-function formatDateTimeSp(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const dt = new Date(iso)
-  if (Number.isNaN(dt.getTime())) return '—'
-  return dt.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
-}
-
-function MetricStateBadge({ metric }: { metric: MetricValue }) {
-  if (metric.state === 'unavailable') {
-    return (
-      <span className="inline-flex items-center rounded-md bg-rose-500/15 border border-rose-500/30 px-2 py-0.5 text-[10px] font-bold uppercase text-rose-300">
-        Indisponível
-      </span>
-    )
-  }
-  if (metric.state === 'partial_subtotal') {
-    return (
-      <span className="inline-flex items-center rounded-md bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-300">
-        Subtotal parcial
-      </span>
-    )
-  }
-  if (metric.state === 'zero_net_ops') {
-    return (
-      <span className="inline-flex items-center rounded-md bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 text-[10px] font-bold uppercase text-cyan-300">
-        Saldo líquido R$ 0,00 ({metric.count} ops)
-      </span>
-    )
-  }
-  if (metric.state === 'zero_no_ops') {
-    return (
-      <span className="inline-flex items-center rounded-md bg-slate-700/60 border border-white/10 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-300">
-        Sem movimentação
-      </span>
-    )
-  }
-  return (
-    <span className="inline-flex items-center rounded-md bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-300">
-      Cobertura completa
-    </span>
-  )
-}
-
 export default function FechamentoDiarioInterface({
   storeId,
   storeName,
   initialTodayDate,
-  emailSendingAvailable,
-  emailUnavailableReason,
-}: Props) {
-  const [accessToken, setAccessToken] = useState<string | null>(null)
-  const [authorizedEmployee, setAuthorizedEmployee] = useState<{ id: number; full_name: string } | null>(null)
-  const [pinModalOpen, setPinModalOpen] = useState(true)
-  const [pinIntent, setPinIntent] = useState<PendingPinIntent>({ kind: 'access' })
-
-  const [selectedDate, setSelectedDate] = useState(initialTodayDate)
-  const [recentClosings, setRecentClosings] = useState<
-    Array<{ closing_date: string; current_revision: number; updated_at: string }>
-  >([])
-  const [recipient, setRecipient] = useState<DailyClosingRecipientDto | null>(null)
-  const [recipientHistory, setRecipientHistory] = useState<DailyClosingRecipientHistoryDto[]>([])
-  const [recipientInput, setRecipientInput] = useState('')
-  const [recipientMsg, setRecipientMsg] = useState<string | null>(null)
-
-  // Consultation (read-only saved snapshot) vs Preview (live calculation)
-  const [savedRevision, setSavedRevision] = useState<DailyClosingRevisionDto | null>(null)
-  const [revisionHistory, setRevisionHistory] = useState<DailyClosingRevisionDto[]>([])
-  const [revisionDiffs, setRevisionDiffs] = useState<
-    Array<{ revisionNumber: number; diffs: RevisionDiffItem[] }>
-  >([])
-  const [emailAttempts, setEmailAttempts] = useState<DailyClosingEmailAttemptDto[]>([])
-  const [liveRecalculation, setLiveRecalculation] = useState<DailyClosingSummary | null>(null)
-  const [diffFromLive, setDiffFromLive] = useState<RevisionDiffItem[]>([])
-  const [preview, setPreview] = useState<DailyClosingPreviewResult | null>(null)
-  const [viewMode, setViewMode] = useState<'saved' | 'preview'>('preview')
-
-  // Editable manual fields & cashbox links for preview/confirmation
-  const [manualFields, setManualFields] = useState<ManualClosingFields>(DEFAULT_MANUAL_FIELDS)
-  const [editingAmount, setEditingAmount] = useState<{ field: string; value: string } | null>(null)
-  const [linkSelections, setLinkSelections] = useState<
-    Record<number, { bucket: CashboxLinkBucket; declaredPurpose: string; justification: string }>
-  >({})
-  const [availableMovements, setAvailableMovements] = useState<CashboxMovementCandidate[]>([])
-
-  // Lost sale draft inputs
-  const [newLostDesc, setNewLostDesc] = useState('')
-  const [newLostCustomer, setNewLostCustomer] = useState('')
-  const [newLostAttendant, setNewLostAttendant] = useState('')
-  const [newLostValue, setNewLostValue] = useState('')
-  const [newLostNotes, setNewLostNotes] = useState('')
-
-  // HTML preview modal
-  const [htmlPreview, setHtmlPreview] = useState<{ subject: string; html: string } | null>(null)
-
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'warn' | 'err'; text: string } | null>(null)
-  const [isPending, startTransition] = useTransition()
-
-  const buildSelectedLinksPayload = () =>
-    Object.entries(linkSelections).map(([movIdStr, info]) => ({
-      link_bucket: info.bucket,
-      caixa_movimentacao_id: Number(movIdStr),
-      declared_purpose: info.declaredPurpose || null,
-      operator_justification: info.justification || null,
-    }))
-
-  const hydrateFromSaved = (rev: DailyClosingRevisionDto) => {
-    setManualFields(rev.manualFields)
-    const nextLinks: typeof linkSelections = {}
-    for (const bucket of rev.cashboxComparison.buckets) {
-      for (const lk of bucket.links) {
-        nextLinks[lk.caixa_movimentacao_id] = {
-          bucket: lk.link_bucket,
-          declaredPurpose: lk.declared_purpose || '',
-          justification: lk.operator_justification || '',
-        }
-      }
-    }
-    setLinkSelections(nextLinks)
-  }
-
-  const loadWorkspaceAndDate = async (token: string, dateToLoad: string) => {
-    const ws = await getDailyClosingWorkspaceState(storeId, token)
-    if (!ws.success) {
-      setFeedback({ type: 'err', text: ws.message })
+  returnToOperatorMenu,
+}: {
+  storeId: number
+  storeName: string
+  initialTodayDate: string
+  returnToOperatorMenu: boolean
+}) {
+  const [date, setDate] = useState(initialTodayDate)
+  const [loadedDate, setLoadedDate] = useState('')
+  const [form, setForm] = useState(() => reportSchema.parse({}))
+  const [email, setEmail] = useState('')
+  const [emailDraft, setEmailDraft] = useState('')
+  const canSendReport = Boolean(email && emailDraft.trim() === email)
+  const [recipientRevision, setRecipientRevision] = useState<number | null>(null)
+  const [recipientToAuthorize, setRecipientToAuthorize] = useState<{email: string; revision: number} | null>(null)
+  const [recipientSaving, setRecipientSaving] = useState(false)
+  const [recipientMessage, setRecipientMessage] = useState('')
+  const [version, setVersion] = useState<string>()
+  const [sending, setSending] = useState(false)
+  const [sendMessage, setSendMessage] = useState('')
+  const [numbers, setNumbers] = useState<Numbers | null>(null)
+  const [numbersStatus, setNumbersStatus] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [preview, setPreview] = useState(false)
+  const reportPreview = useRef<HTMLDialogElement>(null)
+  const [dirty, setDirty] = useState(false)
+  const sequence = useRef(0)
+  const saving = useRef(false)
+  const sendingRef = useRef(false)
+  async function search(target: string) {
+    if (!target || saving.current || sendingRef.current || recipientSaving) return
+    if (dirty && !window.confirm('Descartar as alterações ainda não salvas?'))
       return
-    }
-    setAuthorizedEmployee(ws.data.authorizedEmployee)
-    setRecipient(ws.data.recipient)
-    setRecipientInput(ws.data.recipient?.recipient_email || '')
-    setRecipientHistory(ws.data.recipientHistory)
-    setRecentClosings(ws.data.recentClosings)
-
-    const saved = await searchSavedDailyClosing(storeId, dateToLoad, token)
-    if (saved.success) {
-      setSavedRevision(saved.data.currentRevision)
-      setRevisionHistory(saved.data.revisions)
-      setRevisionDiffs(saved.data.diffsWithPrevious)
-      setEmailAttempts(saved.data.attempts)
-      setLiveRecalculation(saved.data.liveRecalculation || null)
-      setDiffFromLive(saved.data.diffFromLive || [])
-      if (saved.data.currentRevision) {
-        hydrateFromSaved(saved.data.currentRevision)
-        setViewMode('saved')
-      } else {
-        setManualFields(DEFAULT_MANUAL_FIELDS)
-        setLinkSelections({})
-        setViewMode('preview')
-      }
-    }
-  }
-
-  const handlePinSuccess = (emp: { id: number; full_name: string; authorization_token?: string }) => {
-    const token = emp.authorization_token || ''
-    setPinModalOpen(false)
-
-    if (!token) {
-      setFeedback({ type: 'err', text: 'Token de autorização não recebido.' })
-      return
-    }
-
-    if (pinIntent.kind === 'access') {
-      setAccessToken(token)
-      setAuthorizedEmployee({ id: emp.id, full_name: emp.full_name })
-      startTransition(async () => {
-        await loadWorkspaceAndDate(token, selectedDate)
+    const seq = ++sequence.current
+    setBusy(true)
+    setMessage('')
+    setSendMessage('')
+    setLoadedDate('')
+    setNumbers(null)
+    setDirty(false)
+    setNumbersStatus('Carregando valores…')
+    try {
+      const data = await readOperationalClosing(storeId, target)
+      if (sequence.current !== seq) return
+      setForm({
+        ...data.report,
+        lostSales: data.report.lostSales.length
+          ? data.report.lostSales
+          : [emptyLostSale()],
       })
-      return
-    }
-
-    if (pinIntent.kind === 'save') {
-      const targetPreview = preview
-      if (!targetPreview || targetPreview.previewId !== pinIntent.previewId) {
-        setFeedback({ type: 'err', text: 'Prévia desatualizada. Gere uma nova prévia antes de confirmar.' })
-        return
-      }
-      startTransition(async () => {
-        const res = await saveDailyClosingRevisionAction({
-          storeId,
-          closingDate: targetPreview.closingDate,
-          previewId: targetPreview.previewId,
-          previewHash: targetPreview.previewHash,
-          baseRevisionNumber: targetPreview.baseRevisionNumber,
-          manualFields: targetPreview.manualFields,
-          cashboxLinks: buildSelectedLinksPayload(),
-          authToken: token,
-        })
-        if (!res.success) {
-          if (res.code === 'PREVIEW_BASE_CHANGED') {
-            if (res.freshPreview) {
-              setPreview(res.freshPreview)
-              setAvailableMovements(res.freshPreview.availableMovements)
-              setViewMode('preview')
-            } else {
-              setPreview(null)
-            }
-            setFeedback({
-              type: 'warn',
-              text: res.message,
-            })
-          } else {
-            setFeedback({ type: 'err', text: res.message })
+      setVersion(data.version)
+      setEmail(data.email)
+      setEmailDraft(data.email)
+      setRecipientRevision(data.recipientRevision)
+      setRecipientMessage(data.recipientRevision === null ? 'Não foi possível carregar o destinatário.' : '')
+      setLoadedDate(target)
+      void readOperationalNumbers(storeId, target)
+        .then((data) => {
+          if (sequence.current === seq) {
+            setNumbers(data)
+            setNumbersStatus('')
           }
-          return
-        }
-        setFeedback({ type: 'ok', text: res.message })
-        setPreview(null)
-        if (accessToken) {
-          await loadWorkspaceAndDate(accessToken, targetPreview.closingDate)
-        }
-      })
-      return
-    }
-
-    if (pinIntent.kind === 'recipient') {
-      startTransition(async () => {
-        const res = await saveDailyClosingRecipientAction({
-          storeId,
-          email: pinIntent.email,
-          expectedRevision: pinIntent.expectedRevision,
-          authToken: token,
         })
-        if (!res.success) {
-          setRecipientMsg(res.message)
-          return
-        }
-        setRecipient(res.data)
-        setRecipientInput(res.data.recipient_email)
-        setRecipientMsg('Destinatário salvo com sucesso.')
-        if (accessToken) {
-          const ws = await getDailyClosingWorkspaceState(storeId, accessToken)
-          if (ws.success) setRecipientHistory(ws.data.recipientHistory)
-        }
-      })
-      return
-    }
-
-    if (pinIntent.kind === 'send') {
-      startTransition(async () => {
-        const res = await sendDailyClosingEmailAction({
-          storeId,
-          closingDate: pinIntent.closingDate,
-          revisionId: pinIntent.revisionId,
-          attemptKey: pinIntent.attemptKey,
-          authToken: token,
+        .catch(() => {
+          if (sequence.current === seq)
+            setNumbersStatus('Valores do sistema indisponíveis.')
         })
-        setFeedback({
-          type: res.success ? 'ok' : res.unavailable ? 'warn' : 'err',
-          text: res.message,
-        })
-        if (accessToken) {
-          const saved = await searchSavedDailyClosing(storeId, pinIntent.closingDate, accessToken)
-          if (saved.success) setEmailAttempts(saved.data.attempts)
-        }
-      })
+    } catch {
+      if (sequence.current === seq)
+        setMessage('Não foi possível carregar o fechamento desta data.')
+    } finally {
+      if (sequence.current === seq) setBusy(false)
     }
   }
-
-  const handleConsultSavedDate = () => {
-    if (!accessToken) {
-      setPinIntent({ kind: 'access' })
-      setPinModalOpen(true)
-      return
-    }
-    setFeedback(null)
-    setPreview(null)
-    startTransition(async () => {
-      await loadWorkspaceAndDate(accessToken, selectedDate)
-    })
-  }
-
-  const handlePreparePreview = () => {
-    if (!accessToken) {
-      setPinIntent({ kind: 'access' })
-      setPinModalOpen(true)
-      return
-    }
-    setFeedback(null)
-    startTransition(async () => {
-      const res = await prepareDailyClosingPreview({
-        storeId,
-        closingDate: selectedDate,
-        manualFields,
-        cashboxLinks: buildSelectedLinksPayload(),
-        authToken: accessToken,
-      })
-      if (!res.success) {
-        setFeedback({ type: 'err', text: res.message })
-        return
+  async function saveRecipient(email: string, revision: number, authToken: string | null) {
+    setRecipientSaving(true)
+    try {
+      const result = await saveDailyClosingRecipientAction({ storeId, email, expectedRevision: revision, authToken })
+      setRecipientMessage(result.message)
+      if (result.success) {
+        setEmail(result.data.recipient_email)
+        setEmailDraft(result.data.recipient_email)
+        setRecipientRevision(result.data.revision)
       }
-      setPreview(res.data)
-      setAvailableMovements(res.data.availableMovements)
-      setViewMode('preview')
-      setFeedback({
-        type: 'ok',
-        text: `Prévia calculada para ${formatDateBr(selectedDate)}. Confira os números e divergências antes de confirmar com PIN.`,
-      })
-    })
+    } catch {
+      setRecipientMessage('Não foi possível salvar o destinatário.')
+    } finally {
+      setRecipientSaving(false)
+    }
   }
-
-  const handleRequestSaveWithPin = () => {
-    if (!preview) {
-      setFeedback({ type: 'warn', text: 'Gere primeiro a prévia do dia para conferir antes de salvar.' })
+  useEffect(() => {
+    void search(initialTodayDate)
+    return () => {
+      sequence.current++
+    }
+  }, [storeId, initialTodayDate])
+  function edit<K extends keyof OperationalReport>(
+    key: K,
+    value: OperationalReport[K],
+  ) {
+    setForm((prev) => ({ ...prev, [key]: value }))
+    setDirty(true)
+    setMessage('')
+  }
+  const {
+    withdrawalAmount1,
+    withdrawalAmount2,
+    withdrawalAmount3,
+    withdrawalObservations,
+    smallExpenses,
+    smallExpensesObservations,
+    depositAmountCash,
+    depositAmountCheck,
+    finalCashAmount,
+    finalCheckAmount,
+    depositedBy,
+    lunchCoveredBy,
+    warrantyDetails,
+    observations,
+    revisedBy,
+    hadWarranty,
+    lostSales,
+  } = form
+  const filledLostSales = lostSales.filter((item) =>
+    Object.values(item).some((value) => value.trim()),
+  )
+  const handleAddLostSale = () =>
+    edit('lostSales', [...lostSales, emptyLostSale()])
+  const handleRemoveLostSale = (index: number) =>
+    edit(
+      'lostSales',
+      lostSales.filter((_, i) => i !== index),
+    )
+  const handleLostSaleChange = (
+    index: number,
+    field: keyof Entry,
+    value: string,
+  ) =>
+    edit(
+      'lostSales',
+      lostSales.map((row, i) =>
+        i === index ? { ...row, [field]: value } : row,
+      ),
+    )
+  async function save() {
+    if (saving.current || sendingRef.current || !loadedDate || date !== loadedDate) return
+    if (!revisedBy.trim()) {
+      document.getElementById('revisedBy')?.focus()
+      setMessage('Informe quem revisou o relatório.')
       return
     }
-    setPinIntent({
-      kind: 'save',
-      closingDate: preview.closingDate,
-      previewId: preview.previewId,
-    })
-    setPinModalOpen(true)
-  }
-
-  const handleAddLostSale = () => {
-    const desc = newLostDesc.trim()
-    if (!desc) {
-      setFeedback({ type: 'warn', text: 'Informe a descrição do que foi perdido antes de adicionar.' })
-      return
+    saving.current = true
+    setBusy(true)
+    setMessage('')
+    try {
+      setVersion(
+        await saveOperationalClosing(
+          storeId,
+          loadedDate,
+          { ...form, lostSales: filledLostSales },
+          version,
+        ),
+      )
+      setDirty(false)
+      setMessage('Fechamento salvo. Você pode continuar editando e salvar novamente.')
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : 'Não foi possível salvar.',
+      )
+    } finally {
+      saving.current = false
+      setBusy(false)
     }
-    const item: LostSaleInput = {
-      description: desc,
-      customer_name: newLostCustomer.trim() || null,
-      attendant_name: newLostAttendant.trim() || null,
-      estimated_value_cents: inputToCents(newLostValue),
-      notes: newLostNotes.trim() || null,
-    }
-    setManualFields((prev) => ({ ...prev, lostSales: [...prev.lostSales, item] }))
-    setPreview(null)
-    setNewLostDesc('')
-    setNewLostCustomer('')
-    setNewLostAttendant('')
-    setNewLostValue('')
-    setNewLostNotes('')
   }
+  const canSendSavedReport = canSendReport && Boolean(version) && !dirty && recipientRevision !== null && !recipientSaving
 
-  const handleSaveRecipientClick = () => {
-    const check = normalizeSingleRecipientEmail(recipientInput)
-    if (!check.ok) {
-      setRecipientMsg(check.message)
-      return
+  async function sendReport() {
+    if (!canSendSavedReport || !version || recipientRevision === null || saving.current || sendingRef.current || date !== loadedDate) return
+    sendingRef.current = true
+    setSending(true)
+    setSendMessage('')
+    try {
+      await sendOperationalClosingEmail(storeId, loadedDate, version, recipientRevision)
+      setSendMessage('Relatório aceito pelo servidor de e-mail.')
+    } catch (error) {
+      setSendMessage(error instanceof Error ? error.message : 'Não foi possível confirmar o envio.')
+    } finally {
+      sendingRef.current = false
+      setSending(false)
     }
-    setRecipientMsg(null)
-    setPinIntent({
-      kind: 'recipient',
-      email: check.email,
-      expectedRevision: recipient?.revision ?? 0,
-    })
-    setPinModalOpen(true)
   }
-
-  const handleViewSavedHtml = () => {
-    if (!accessToken || !savedRevision) return
-    startTransition(async () => {
-      const res = await getDailyClosingHtmlPreviewAction({
-        storeId,
-        revisionId: savedRevision.id,
-        authToken: accessToken,
-      })
-      if (!res.success) {
-        setFeedback({ type: 'err', text: res.message })
-        return
-      }
-      setHtmlPreview(res.data)
-    })
-  }
-
-  const handleSendEmailClick = () => {
-    if (!savedRevision) {
-      setFeedback({ type: 'warn', text: 'Confirme e salve uma revisão deste fechamento antes de enviar.' })
-      return
-    }
-    if (!recipient) {
-      setFeedback({ type: 'warn', text: 'Cadastre um e-mail destinatário único para a loja antes de enviar.' })
-      return
-    }
-    setPinIntent({
-      kind: 'send',
-      closingDate: savedRevision.closing_date,
-      revisionId: savedRevision.id,
-      recipientRevision: recipient.revision,
-      attemptKey: crypto.randomUUID(),
-    })
-    setPinModalOpen(true)
-  }
-
-  const activeSummary = viewMode === 'saved' && savedRevision
-    ? savedRevision.systemSummary
-    : preview?.summary || savedRevision?.systemSummary || null
-
-  const activeComparison = viewMode === 'saved' && savedRevision
-    ? savedRevision.cashboxComparison
-    : preview?.cashboxComparison || savedRevision?.cashboxComparison || null
-
-  const modalContext =
-    pinIntent.kind === 'access'
-      ? `daily_closing:access:${storeId}`
-      : pinIntent.kind === 'save'
-        ? `daily_closing:save:${storeId}:${pinIntent.closingDate}:${pinIntent.previewId}`
-        : pinIntent.kind === 'recipient'
-          ? `daily_closing:recipient:${storeId}:${pinIntent.expectedRevision}:${pinIntent.email}`
-          : `daily_closing:send:${storeId}:${pinIntent.closingDate}:${pinIntent.revisionId}:${pinIntent.recipientRevision}:${pinIntent.attemptKey}`
-
+  const {summary, daySales, receiptGroups, financed, cards} = getOperationalReportSections(numbers)
+  useEffect(() => {
+    const dialog = reportPreview.current
+    if (preview && dialog && !dialog.open) dialog.showModal()
+  }, [preview])
   return (
-    <div className="min-h-full bg-slate-950 text-slate-100 p-4 md:p-8 space-y-6">
-      <EmployeeAuthModal
-        storeId={storeId}
-        isOpen={pinModalOpen}
-        onClose={() => setPinModalOpen(false)}
-        onSuccess={handlePinSuccess}
-        purpose={
-          pinIntent.kind === 'access'
-            ? 'daily_closing_access'
-            : pinIntent.kind === 'save'
-              ? 'daily_closing_save'
-              : pinIntent.kind === 'recipient'
-                ? 'daily_closing_recipient'
-                : 'daily_closing_send'
-        }
-        authorizationContext={modalContext}
-        title={
-          pinIntent.kind === 'access'
-            ? 'Acesso ao Fechamento Diário'
-            : pinIntent.kind === 'save'
-              ? 'Confirmar Revisão do Fechamento'
-              : pinIntent.kind === 'recipient'
-                ? 'Alterar Destinatário da Loja'
-                : 'Autorizar Envio Manual do Fechamento'
-        }
-        description="Digite o PIN de funcionário ativo da loja para registrar a autoria desta operação."
-      />
-
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 rounded-2xl border border-white/10 bg-slate-900/70 p-5 shadow-xl">
-        <div>
-          <div className="flex items-center gap-3 mb-1">
+    <main className="min-h-screen bg-slate-950 [color-scheme:dark] p-4 text-slate-100 md:p-6">
+      <div className="mx-auto max-w-7xl space-y-5">
+        <header className="flex items-center gap-4">
+          {returnToOperatorMenu ? (
             <Link
-              href={`/dashboard/loja/${storeId}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-semibold text-slate-300 hover:bg-white/10 transition"
+              className="p-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-slate-400 hover:text-white transition-all active:scale-95"
+              href={`/dashboard/loja/${storeId}?menu=loja-vazia`}
+              title="Voltar para Gestão & Interno"
+              aria-label="Voltar para Gestão & Interno"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Loja
+              <ArrowLeft className="h-5 w-5" />
             </Link>
-            <span className="text-xs font-bold uppercase tracking-wider text-cyan-400">
-              {storeName}
-            </span>
-          </div>
-          <h1 className="text-2xl font-black tracking-tight text-white">
+          ) : (
+            <BackButton fallbackHref={`/dashboard/loja/${storeId}`} />
+          )}
+          <h1 className="flex items-center gap-2 text-2xl font-bold">
+            <ClipboardCheck />
             Fechamento Diário
           </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Fuso operacional: América/São Paulo •{' '}
-            {authorizedEmployee
-              ? `Operador autenticado: ${authorizedEmployee.full_name}`
-              : 'Aguardando autenticação por PIN'}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2">
-            <Calendar className="h-4 w-4 text-slate-400" />
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => {
-                setSelectedDate(e.target.value)
-                setPreview(null)
-              }}
-              className="bg-transparent text-sm font-semibold text-white outline-none"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={handleConsultSavedDate}
-            disabled={isPending}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:bg-white/10 disabled:opacity-50 transition"
-          >
-            <Search className="h-4 w-4" />
-            Consultar salvo
-          </button>
-          <button
-            type="button"
-            onClick={handlePreparePreview}
-            disabled={isPending}
-            className="inline-flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/15 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-cyan-300 hover:bg-cyan-500/25 disabled:opacity-50 transition"
-          >
-            {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            Preparar prévia / Recalcular
-          </button>
-        </div>
-      </div>
-
-      {!accessToken ? (
-        <div className="rounded-2xl border border-amber-500/30 bg-slate-900/80 p-8 text-center">
-          <KeyRound className="h-8 w-8 text-amber-400 mx-auto mb-3" />
-          <h2 className="text-lg font-bold text-white mb-1">Autenticação necessária</h2>
-          <p className="text-sm text-slate-400 mb-4">
-            Informe o PIN de um funcionário ativo da loja para consultar ou registrar o Fechamento Diário.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setPinIntent({ kind: 'access' })
-              setPinModalOpen(true)
+        </header>
+        <section className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-white/10 bg-slate-900 p-4 shadow-xl">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              void search(date)
             }}
-            className="rounded-xl bg-cyan-500/20 border border-cyan-500/30 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-cyan-300 hover:bg-cyan-500/30"
           >
-            Informar PIN
-          </button>
-        </div>
-      ) : (
-        <>
-          {feedback && (
-            <div
-              className={`rounded-xl border px-4 py-3 text-sm font-medium flex items-center gap-2.5 ${
-                feedback.type === 'ok'
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
-                  : feedback.type === 'warn'
-                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-200'
-                    : 'border-rose-500/40 bg-rose-500/15 text-rose-200'
-              }`}
-            >
-              {feedback.type === 'ok' ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-              ) : (
-                <AlertTriangle className="h-4 w-4 shrink-0" />
-              )}
-              <span>{feedback.text}</span>
-            </div>
-          )}
-
-          {/* Recent saved closings & Saved-vs-Preview toggle */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-900/50 p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold uppercase text-slate-400 mr-1">Modo de visualização:</span>
+            <label htmlFor="closing-date" className={labelClass}>
+              Data do Fechamento
+            </label>
+            <div className="flex gap-3">
+              <input
+                id="closing-date"
+                required
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="rounded-xl border border-white/10 bg-slate-950 px-3 text-sm text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              />
               <button
-                type="button"
-                disabled={!savedRevision}
-                onClick={() => setViewMode('saved')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  viewMode === 'saved' && savedRevision
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                    : 'bg-white/5 text-slate-400 border border-white/10 disabled:opacity-40'
-                }`}
+                disabled={busy || sending || recipientSaving}
+                className="flex items-center gap-2 rounded-xl bg-blue-600 font-bold hover:bg-blue-500 disabled:opacity-50 transition-colors px-4 py-2 text-white"
               >
-                Revisão salva {savedRevision ? `(#${savedRevision.revision_number})` : '(nenhuma)'}
-              </button>
-              <button
-                type="button"
-                disabled={!preview}
-                onClick={() => setViewMode('preview')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  viewMode === 'preview' && preview
-                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
-                    : 'bg-white/5 text-slate-400 border border-white/10 disabled:opacity-40'
-                }`}
-              >
-                Prévia atual {preview ? '(pronta para confirmar)' : '(não calculada)'}
+                <Search size={16} />
+                Buscar
               </button>
             </div>
-
-            {recentClosings.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="text-slate-400 font-semibold mr-1">Salvos recentes:</span>
-                {recentClosings.slice(0, 5).map((rc) => (
-                  <button
-                    key={rc.closing_date}
-                    type="button"
-                    onClick={() => {
-                      setSelectedDate(rc.closing_date)
-                      setPreview(null)
-                      startTransition(async () => {
-                        await loadWorkspaceAndDate(accessToken, rc.closing_date)
-                      })
-                    }}
-                    className={`rounded-md px-2 py-1 border text-[11px] font-semibold transition ${
-                      selectedDate === rc.closing_date
-                        ? 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200'
-                        : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
-                    }`}
-                  >
-                    {formatDateBr(rc.closing_date)} (rev.{rc.current_revision})
-                  </button>
-                ))}
-              </div>
+          </form>
+          <form
+            className="w-full sm:w-auto sm:min-w-[20rem]"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (recipientRevision === null || busy || recipientSaving) return
+              const checked = normalizeSingleRecipientEmail(emailDraft)
+              if (!checked.ok) {
+                setRecipientMessage(checked.message)
+                return
+              }
+              setRecipientToAuthorize({ email: checked.email, revision: recipientRevision })
+              setRecipientMessage('')
+            }}
+          >
+            <label htmlFor="closing-email" className={labelClass}>E-mail do destinatário</label>
+            <div className="flex gap-2">
+              <input
+                id="closing-email"
+                type="email"
+                required
+                maxLength={254}
+                value={emailDraft}
+                disabled={busy || sending || recipientSaving || recipientRevision === null}
+                onChange={e => setEmailDraft(e.target.value)}
+                className={inputClass}
+              />
+              <button
+                type="submit"
+                disabled={busy || sending || recipientSaving || recipientRevision === null || emailDraft.trim() === email}
+                className="shrink-0 rounded-xl border border-white/10 bg-white/5 px-3 text-sm font-bold hover:bg-white/10 disabled:opacity-50"
+              >
+                {recipientSaving ? 'Salvando…' : 'Salvar e-mail'}
+              </button>
+            </div>
+            {recipientMessage && <p role="status" className="mt-2 text-sm text-slate-300">{recipientMessage}</p>}
+          </form>
+        </section>
+        {recipientToAuthorize && (
+          <EmployeeAuthModal
+            isOpen
+            storeId={storeId}
+            title="Autorizar alteração do destinatário"
+            purpose="daily_closing_recipient"
+            authorizationContext={`daily_closing:recipient:${storeId}:${recipientToAuthorize.revision}:${recipientToAuthorize.email}`}
+            onClose={() => setRecipientToAuthorize(null)}
+            onSuccess={employee => void saveRecipient(
+              recipientToAuthorize.email,
+              recipientToAuthorize.revision,
+              employee.authorization_token ?? null,
             )}
-          </div>
-
-          {viewMode === 'saved' && savedRevision && diffFromLive.length > 0 && (
-            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2 text-amber-300 font-bold text-sm">
-                <span className="flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4" />
-                  A revisão salva (#{savedRevision.revision_number}) difere do recálculo ao vivo atual:
-                </span>
-                {liveRecalculation && (
-                  <button
-                    type="button"
-                    onClick={handlePreparePreview}
-                    className="rounded-lg border border-amber-400/40 bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-100 hover:bg-amber-500/30"
-                  >
-                    Abrir nova prévia ao vivo
-                  </button>
-                )}
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
-                {diffFromLive.map((d, i) => (
-                  <div key={i} className="rounded-lg bg-slate-950/60 border border-amber-500/20 p-2">
-                    <span className="font-bold text-amber-200">{d.field}:</span>{' '}
-                    <span className="text-slate-400">{d.previousValue}</span> →{' '}
-                    <span className="text-white font-semibold">{d.currentValue}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {preview && preview.diffFromSaved.length > 0 && (
-            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-amber-300 font-bold text-sm">
-                <AlertTriangle className="h-4 w-4" />
-                Diferenças detectadas entre a revisão salva (#{preview.baseRevisionNumber}) e a prévia atual:
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
-                {preview.diffFromSaved.map((d, i) => (
-                  <div key={i} className="rounded-lg bg-slate-950/60 border border-amber-500/20 p-2">
-                    <span className="font-bold text-amber-200">{d.field}:</span>{' '}
-                    <span className="text-slate-400">{d.previousValue}</span> →{' '}
-                    <span className="text-white font-semibold">{d.currentValue}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* System Summary Sections */}
-          {activeSummary ? (
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-              {/* Sales of day */}
-              <section className="rounded-2xl border border-white/10 bg-slate-900/60 p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-black uppercase tracking-wider text-white">
-                    1. Vendas do Dia ({formatDateBr(activeSummary.closingDate)})
-                  </h2>
-                  <span className="text-xs text-slate-400">
-                    Cobertura geral: <strong className="text-slate-200">{activeSummary.overallCoverageStatus}</strong>
-                  </span>
-                </div>
-
-                {activeSummary.warnings.length > 0 && (
-                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200 space-y-1">
-                    {activeSummary.warnings.map((w, idx) => (
-                      <div key={idx}>• {w}</div>
-                    ))}
-                  </div>
-                )}
-
-                <div className="space-y-2.5 text-sm">
-                  <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                    <span className="text-slate-300">Vendas abertas no dia (não fechadas)</span>
-                    <span className="font-bold text-white">{activeSummary.salesOfDay.openedCount}</span>
-                  </div>
-                  <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                    <div>
-                      <div className="text-slate-300">Fechamentos brutos</div>
-                      <MetricStateBadge metric={activeSummary.salesOfDay.closedGrossAmount} />
-                    </div>
-                    <span className="font-bold text-white">{formatCents(activeSummary.salesOfDay.closedGrossAmount.amountCents)}</span>
-                  </div>
-                  <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                    <div>
-                      <div className="text-slate-300">
-                        Saldo líquido concluído (Reaberturas: {activeSummary.salesOfDay.reopenedCount}, Refechamentos: {activeSummary.salesOfDay.reclosedCount})
-                      </div>
-                      <MetricStateBadge metric={activeSummary.salesOfDay.closedNetAmount} />
-                    </div>
-                    <span className="font-black text-emerald-300">{formatCents(activeSummary.salesOfDay.closedNetAmount.amountCents)}</span>
-                  </div>
-                  <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                    <div>
-                      <div className="text-slate-300">À vista (inclui cartão parcelado + entrada)</div>
-                      <MetricStateBadge metric={activeSummary.salesOfDay.cashSales} />
-                    </div>
-                    <span className="font-bold text-white">{formatCents(activeSummary.salesOfDay.cashSales.amountCents)}</span>
-                  </div>
-                  <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                    <div>
-                      <div className="text-slate-300">
-                        A prazo (Carnê formalizado | Entradas: {formatCents(activeSummary.salesOfDay.installmentPlanSales.downPaymentsCents)})
-                      </div>
-                      <MetricStateBadge metric={activeSummary.salesOfDay.installmentPlanSales} />
-                    </div>
-                    <span className="font-bold text-white">{formatCents(activeSummary.salesOfDay.installmentPlanSales.amountCents)}</span>
-                  </div>
-                  <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                    <div>
-                      <div className="text-slate-300">Cancelamentos / Devoluções na data do evento</div>
-                      <MetricStateBadge metric={activeSummary.salesOfDay.cancelledSales} />
-                    </div>
-                    <span className="font-bold text-rose-300">
-                      {formatCents(activeSummary.salesOfDay.cancelledSales.amountCents)} / {formatCents(activeSummary.salesOfDay.returnedSales.amountCents)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between py-1.5">
-                    <span className="text-slate-400 text-xs">Descartes Pix provisório (fora de cancelamentos)</span>
-                    <span className="font-bold text-slate-300">{activeSummary.salesOfDay.provisionalPixDiscardedCount}</span>
-                  </div>
-                </div>
-
-                {/* Indicado por */}
-                <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3 text-xs space-y-1.5">
-                  <div className="font-bold uppercase tracking-wider text-slate-300">Indicado por</div>
-                  <div className="flex flex-wrap gap-3 text-slate-300">
-                    <span>Informado: <strong>{activeSummary.salesOfDay.indicatedBy.informedCount}</strong></span>
-                    <span>Sem indicação: <strong>{activeSummary.salesOfDay.indicatedBy.noneExplicitCount}</strong></span>
-                    <span>Ausência histórica: <strong>{activeSummary.salesOfDay.indicatedBy.historicalAbsentCount}</strong></span>
-                  </div>
-                  {activeSummary.salesOfDay.indicatedBy.topNames.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {activeSummary.salesOfDay.indicatedBy.topNames.map((n) => (
-                        <span key={n.name} className="rounded bg-white/5 border border-white/10 px-2 py-0.5 text-[11px]">
-                          {n.name}: {n.count} ({formatCents(n.netAmountCents)})
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </section>
-
-              {/* Receipts */}
-              <section className="rounded-2xl border border-white/10 bg-slate-900/60 p-5 space-y-4">
-                <h2 className="text-sm font-black uppercase tracking-wider text-white">
-                  2. Recebimentos e Caixa Monetário
-                </h2>
-                <div className="space-y-2.5 text-sm">
-                  <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                    <div>
-                      <div className="text-slate-300">Pagamentos aplicados totais (inclui Crédito em Loja)</div>
-                      <MetricStateBadge metric={activeSummary.receiptsOfDay.appliedPaymentsTotal} />
-                    </div>
-                    <span className="font-black text-white">{formatCents(activeSummary.receiptsOfDay.appliedPaymentsTotal.amountCents)}</span>
-                  </div>
-                  <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                    <div>
-                      <div className="text-slate-300">Caixa monetário efetivo (exclui Crédito em Loja)</div>
-                      <MetricStateBadge metric={activeSummary.receiptsOfDay.monetaryCashInTotal} />
-                    </div>
-                    <span className="font-black text-emerald-300">{formatCents(activeSummary.receiptsOfDay.monetaryCashInTotal.amountCents)}</span>
-                  </div>
-                  <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                    <span className="text-slate-300">Crédito em Loja utilizado (não monetário)</span>
-                    <span className="font-bold text-slate-200">{formatCents(activeSummary.receiptsOfDay.storeCreditApplied.amountCents)}</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 text-xs pt-1">
-                    <div className="rounded-lg bg-slate-950/60 border border-white/5 p-2.5">
-                      <div className="text-slate-400">Dinheiro</div>
-                      <div className="font-bold text-white mt-0.5">{formatCents(activeSummary.receiptsOfDay.byMethod.cash.amountCents)}</div>
-                    </div>
-                    <div className="rounded-lg bg-slate-950/60 border border-white/5 p-2.5">
-                      <div className="text-slate-400">Pix liquidado verificado</div>
-                      <div className="font-bold text-white mt-0.5">{formatCents(activeSummary.receiptsOfDay.byMethod.pixVerified.amountCents)}</div>
-                    </div>
-                    <div className="rounded-lg bg-slate-950/60 border border-white/5 p-2.5">
-                      <div className="text-slate-400">Débito</div>
-                      <div className="font-bold text-white mt-0.5">{formatCents(activeSummary.receiptsOfDay.byMethod.debit.amountCents)}</div>
-                    </div>
-                    <div className="rounded-lg bg-slate-950/60 border border-white/5 p-2.5">
-                      <div className="text-slate-400">Crédito (à vista/parcelado)</div>
-                      <div className="font-bold text-white mt-0.5">{formatCents(activeSummary.receiptsOfDay.byMethod.creditCard.amountCents)}</div>
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3 text-xs space-y-1">
-                    <div className="flex justify-between">
-                      <span className="text-slate-300 font-semibold">Parcelas recebidas ({activeSummary.receiptsOfDay.installmentReceipts.operationsCount} ops)</span>
-                      <span className="font-bold text-white">{formatCents(activeSummary.receiptsOfDay.installmentReceipts.totalReceived.amountCents)}</span>
-                    </div>
-                    <div className="text-slate-400">
-                      Principal: {formatCents(activeSummary.receiptsOfDay.installmentReceipts.principalCents)} | Juros destacados: {formatCents(activeSummary.receiptsOfDay.installmentReceipts.interestCents)}
-                    </div>
-                    {activeSummary.receiptsOfDay.directByMethod && activeSummary.receiptsOfDay.installmentsByMethod && (
-                      <div className="text-slate-400 pt-1 border-t border-white/5">
-                        Direto: Dinheiro {formatCents(activeSummary.receiptsOfDay.directByMethod.cash.amountCents)} • Pix {formatCents(activeSummary.receiptsOfDay.directByMethod.pixVerified.amountCents)} • Déb {formatCents(activeSummary.receiptsOfDay.directByMethod.debit.amountCents)} • Créd {formatCents(activeSummary.receiptsOfDay.directByMethod.creditCard.amountCents)}
-                        <br />
-                        Parcelas: Dinheiro {formatCents(activeSummary.receiptsOfDay.installmentsByMethod.cash.amountCents)} • Pix {formatCents(activeSummary.receiptsOfDay.installmentsByMethod.pixVerified.amountCents)} • Déb {formatCents(activeSummary.receiptsOfDay.installmentsByMethod.debit.amountCents)} • Créd {formatCents(activeSummary.receiptsOfDay.installmentsByMethod.creditCard.amountCents)}
-                      </div>
-                    )}
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3 text-xs space-y-1">
-                    <div className="flex justify-between">
-                      <span className="text-slate-300 font-semibold">Estornos e devoluções ({activeSummary.receiptsOfDay.reversalsAndRefunds.count} ops)</span>
-                      <span className="font-bold text-rose-300">{formatCents(activeSummary.receiptsOfDay.reversalsAndRefunds.amountCents)}</span>
-                    </div>
-                    {activeSummary.receiptsOfDay.reversalsBreakdown && (
-                      <div className="text-slate-400">
-                        Remoções pagto: {activeSummary.receiptsOfDay.reversalsBreakdown.directPaymentRemovalsCount} ({formatCents(activeSummary.receiptsOfDay.reversalsBreakdown.directPaymentRemovalsCents)}) •
-                        Estornos parcela: {activeSummary.receiptsOfDay.reversalsBreakdown.installmentReversalsCount} ({formatCents(activeSummary.receiptsOfDay.reversalsBreakdown.installmentReversalsCents)}) •
-                        Devolução crédito: {activeSummary.receiptsOfDay.reversalsBreakdown.saleReturnsCreditCount} ({formatCents(activeSummary.receiptsOfDay.reversalsBreakdown.saleReturnsCreditCents)}) •
-                        Estorno carteira: {activeSummary.receiptsOfDay.reversalsBreakdown.walletReversalsCount} ({formatCents(activeSummary.receiptsOfDay.reversalsBreakdown.walletReversalsCents)})
-                      </div>
-                    )}
-                  </div>
-                  {activeSummary.receiptsOfDay.pixPendingReconciliation.count > 0 && (
-                    <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
-                      Pix confirmado em conciliação pendente (sem baixa): {activeSummary.receiptsOfDay.pixPendingReconciliation.count} (
-                      {formatCents(activeSummary.receiptsOfDay.pixPendingReconciliation.amountCents)})
-                    </div>
-                  )}
-                  {activeSummary.receiptsOfDay.byMethod.pixUnverifiedSettlement.count > 0 && (
-                    <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
-                      Pix baixado sem instante autenticado do provedor (fora do total diário):{' '}
-                      {formatCents(activeSummary.receiptsOfDay.byMethod.pixUnverifiedSettlement.amountCents)}
-                    </div>
-                  )}
-                </div>
-              </section>
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-6 text-sm text-slate-300">
-              Nenhum fechamento salvo para {formatDateBr(selectedDate)}. Clique em{' '}
-              <strong>Preparar prévia / Recalcular</strong> para carregar o cálculo ao vivo e preparar a confirmação.
-            </div>
-          )}
-
-          {/* Per-sale details table */}
-          {activeSummary && (
-            <section className="rounded-2xl border border-white/10 bg-slate-900/60 p-5 space-y-3">
-              <h2 className="text-sm font-black uppercase tracking-wider text-white">
-                2.1 Detalhamento de Vendas Movimentadas no Dia ({(activeSummary.salesDetails || []).length})
+          />
+        )}
+        {message && (
+          <p role="status" className="rounded-xl border border-white/10 bg-slate-900 p-3">
+            {message}
+          </p>
+        )}
+        {loadedDate && (
+          <fieldset
+            disabled={busy || sending || date !== loadedDate}
+            className="min-w-0 space-y-5"
+          >
+            <section className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-xl">
+              <h2 className="flex items-center gap-2 border-b border-white/10 bg-slate-800/60 p-4 font-bold text-white">
+                <Calendar size={18} />
+                Dados Gerados pelo Sistema
               </h2>
-              {(activeSummary.salesDetails || []).length === 0 ? (
-                <p className="text-xs text-slate-400">Nenhuma venda movimentada nesta data civil.</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left border-collapse">
-                    <thead>
-                      <tr className="border-b border-white/10 text-slate-400 uppercase">
-                        <th className="py-2 pr-3">Venda</th>
-                        <th className="py-2 pr-3">Cliente</th>
-                        <th className="py-2 pr-3">Vendedor</th>
-                        <th className="py-2 pr-3">Status</th>
-                        <th className="py-2 pr-3">Indicado por</th>
-                        <th className="py-2 pr-3">Itens</th>
-                        <th className="py-2 pr-3">Carnê</th>
-                        <th className="py-2 pr-3">Pagamentos</th>
-                        <th className="py-2 text-right">Valor líquido</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(activeSummary.salesDetails || []).map((row) => (
-                        <tr key={row.vendaId} className="border-b border-white/5 text-slate-200">
-                          <td className="py-2 pr-3 font-bold text-white">{row.saleNumber}</td>
-                          <td className="py-2 pr-3">{row.customerName || '—'}</td>
-                          <td className="py-2 pr-3">{row.sellerName || '—'}</td>
-                          <td className="py-2 pr-3">{row.status}</td>
-                          <td className="py-2 pr-3">
-                            {row.indicatedByStatus === 'informed' && row.indicatedByName
-                              ? row.indicatedByName
-                              : row.indicatedByStatus === 'none_explicit'
-                                ? 'Não houve indicação'
-                                : 'Ausente/Histórico'}
-                          </td>
-                          <td className="py-2 pr-3 text-slate-300">{row.itemsSummary || '—'}</td>
-                          <td className="py-2 pr-3 text-slate-300">{row.installmentsSummary || '—'}</td>
-                          <td className="py-2 pr-3 text-slate-400">{row.paymentSummary}</td>
-                          <td className="py-2 text-right font-bold text-white">{formatCents(row.netAmountCents)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* Comparatives */}
-          {activeSummary && (
-            <section className="rounded-2xl border border-white/10 bg-slate-900/60 p-5 space-y-3">
-              <h2 className="text-sm font-black uppercase tracking-wider text-white">
-                3. Comparativos de Período
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                {activeSummary.comparatives.map((c) => (
-                  <div key={c.key} className="rounded-xl border border-white/10 bg-slate-950/60 p-3 space-y-1">
-                    <div className="font-bold text-white">{c.label}</div>
-                    <div className="text-slate-300">
-                      Atual ({c.currentLabel}): <strong>{formatCents(c.current.amountCents)}</strong> ({c.current.coverage})
-                    </div>
-                    <div className="text-slate-300">
-                      Ref. ({c.previousLabel}): <strong>{formatCents(c.previous.amountCents)}</strong> ({c.previous.coverage})
-                    </div>
-                    <div className="pt-1 font-bold text-cyan-300">
-                      {c.comparable && c.deltaCents !== null
-                        ? `Diferença: ${c.deltaCents >= 0 ? '+' : ''}${formatCents(c.deltaCents)}${c.deltaPercent !== null ? ` (${c.deltaPercent > 0 ? '+' : ''}${c.deltaPercent}%)` : ' (percentual indisponível)'}`
-                        : c.reason || 'Comparativo indisponível'}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Manual form + Lost Sales + Cashbox Links */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-            {/* Manual form & Lost sales */}
-            <section className="rounded-2xl border border-white/10 bg-slate-900/60 p-5 space-y-4">
-              <h2 className="text-sm font-black uppercase tracking-wider text-white">
-                4. Valores Manuais e Compras Perdidas
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Retiradas / Sangrias (R$)</label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={editingAmount?.field === "withdrawalsCents" ? editingAmount.value : centsToInput(manualFields.withdrawalsCents)}
-                    onFocus={(e) => setEditingAmount({ field: "withdrawalsCents", value: e.target.value })}
-                    onBlur={() => setEditingAmount(null)}
-                    onChange={(e) => {
-                      setEditingAmount({ field: "withdrawalsCents", value: e.target.value })
-                      setManualFields((p) => ({ ...p, withdrawalsCents: inputToCents(e.target.value) }))
-                      setPreview(null)
-                    }}
-                    className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Pequenos gastos no caixa (R$)</label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={editingAmount?.field === "smallExpensesCents" ? editingAmount.value : centsToInput(manualFields.smallExpensesCents)}
-                    onFocus={(e) => setEditingAmount({ field: "smallExpensesCents", value: e.target.value })}
-                    onBlur={() => setEditingAmount(null)}
-                    onChange={(e) => {
-                      setEditingAmount({ field: "smallExpensesCents", value: e.target.value })
-                      setManualFields((p) => ({ ...p, smallExpensesCents: inputToCents(e.target.value) }))
-                      setPreview(null)
-                    }}
-                    className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Depósito em dinheiro (R$)</label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={editingAmount?.field === "cashDepositCents" ? editingAmount.value : centsToInput(manualFields.cashDepositCents)}
-                    onFocus={(e) => setEditingAmount({ field: "cashDepositCents", value: e.target.value })}
-                    onBlur={() => setEditingAmount(null)}
-                    onChange={(e) => {
-                      setEditingAmount({ field: "cashDepositCents", value: e.target.value })
-                      setManualFields((p) => ({ ...p, cashDepositCents: inputToCents(e.target.value) }))
-                      setPreview(null)
-                    }}
-                    className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Depósito em cheque (R$)</label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={editingAmount?.field === "checkDepositCents" ? editingAmount.value : centsToInput(manualFields.checkDepositCents)}
-                    onFocus={(e) => setEditingAmount({ field: "checkDepositCents", value: e.target.value })}
-                    onBlur={() => setEditingAmount(null)}
-                    onChange={(e) => {
-                      setEditingAmount({ field: "checkDepositCents", value: e.target.value })
-                      setManualFields((p) => ({ ...p, checkDepositCents: inputToCents(e.target.value) }))
-                      setPreview(null)
-                    }}
-                    className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Dinheiro contado na gaveta (R$)</label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={editingAmount?.field === "cashRemainingCents" ? editingAmount.value : centsToInput(manualFields.cashRemainingCents)}
-                    onFocus={(e) => setEditingAmount({ field: "cashRemainingCents", value: e.target.value })}
-                    onBlur={() => setEditingAmount(null)}
-                    onChange={(e) => {
-                      setEditingAmount({ field: "cashRemainingCents", value: e.target.value })
-                      setManualFields((p) => ({ ...p, cashRemainingCents: inputToCents(e.target.value) }))
-                      setPreview(null)
-                    }}
-                    className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Responsável pelos depósitos</label>
-                  <input
-                    type="text"
-                    value={manualFields.depositResponsible}
-                    onChange={(e) => {
-                      setManualFields((p) => ({ ...p, depositResponsible: e.target.value }))
-                      setPreview(null)
-                    }}
-                    className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Responsável pelo almoço</label>
-                  <input
-                    type="text"
-                    value={manualFields.lunchResponsible}
-                    onChange={(e) => {
-                      setManualFields((p) => ({ ...p, lunchResponsible: e.target.value }))
-                      setPreview(null)
-                    }}
-                    className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Garantias solicitadas</label>
-                  <input
-                    type="text"
-                    value={manualFields.warrantyRequests}
-                    onChange={(e) => {
-                      setManualFields((p) => ({ ...p, warrantyRequests: e.target.value }))
-                      setPreview(null)
-                    }}
-                    className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-slate-400 font-semibold mb-1">Observações relevantes do dia</label>
-                  <textarea
-                    rows={2}
-                    value={manualFields.relevantNotes}
-                    onChange={(e) => {
-                      setManualFields((p) => ({ ...p, relevantNotes: e.target.value }))
-                      setPreview(null)
-                    }}
-                    className="w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
-                  />
-                </div>
-              </div>
-
-              {/* Lost sales */}
-              <div className="border-t border-white/10 pt-4 space-y-3">
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                  Compras perdidas ({manualFields.lostSales.length})
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  <label className="sm:col-span-2 block text-slate-400 font-semibold">O que foi perdido *
-                  <input
-                    type="text"
-                    value={newLostDesc}
-                    onChange={(e) => setNewLostDesc(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
-                  />
-                  </label>
-                  <label className="block text-slate-400 font-semibold">Cliente
-                  <input
-                    type="text"
-                    value={newLostCustomer}
-                    onChange={(e) => setNewLostCustomer(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
-                  />
-                  </label>
-                  <label className="block text-slate-400 font-semibold">Valor estimado (R$)
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={newLostValue}
-                    onChange={(e) => setNewLostValue(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
-                  />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleAddLostSale}
-                    className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/15 py-2 text-xs font-bold text-cyan-300 hover:bg-cyan-500/25"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Adicionar compra perdida
-                  </button>
-                </div>
-
-                {manualFields.lostSales.length > 0 && (
-                  <div className="space-y-1.5">
-                    {manualFields.lostSales.map((ls, idx) => (
-                      <div key={idx} className="flex items-center justify-between rounded-lg bg-slate-950/70 border border-white/10 px-3 py-2 text-xs">
-                        <div>
-                          <div className="font-semibold text-white">{ls.description}</div>
-                          <div className="text-slate-400">
-                            {ls.customer_name || 'Sem cliente'} • {ls.estimated_value_cents !== null && ls.estimated_value_cents !== undefined ? formatCents(ls.estimated_value_cents) : 'Sem estimativa'}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setManualFields((p) => ({
-                              ...p,
-                              lostSales: p.lostSales.filter((_, i) => i !== idx),
-                            }))
-                            setPreview(null)
-                          }}
-                          className="text-rose-400 hover:text-rose-300 p-1"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </section>
-
-            {/* Livro Caixa links & confrontation */}
-            <section className="rounded-2xl border border-white/10 bg-slate-900/60 p-5 space-y-4">
-              <h2 className="text-sm font-black uppercase tracking-wider text-white">
-                5. Confronto com Livro Caixa e Gaveta
-              </h2>
-              <p className="text-xs text-slate-400">
-                Selecione manualmente as saídas do Livro Caixa que correspondem a retiradas, gastos ou depósitos. Depósito vinculado ao caixa não comprova crédito bancário efetivo.
-              </p>
-
-              {availableMovements.length > 0 && (
-                <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
-                  {availableMovements.map((mov) => {
-                    const selected = linkSelections[mov.id]
+              <div className="space-y-2 p-4">
+                {numbersStatus && <p role="status">{numbersStatus}</p>}
+                <div className="grid items-start gap-3 sm:grid-cols-2">
+                  {cards.map(([name, value]) => {
+                    const cash = name.startsWith('Caixa')
+                    const monthly = name.endsWith('Mês')
+                    const sales = monthly ? numbers?.monthSales : summary?.salesOfDay
+                    const first = monthly
+                      ? loadedDate.slice(0, 8) + '01'
+                      : loadedDate
+                    const dateLabel = (iso: string) =>
+                      iso.split('-').reverse().join('/')
+                    const Icon = cash ? DollarSign : TrendingUp
                     return (
-                      <div key={mov.id} className="rounded-lg border border-white/10 bg-slate-950/70 p-2.5 text-xs space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <div>
-                            <span className="font-bold text-white">{mov.descricao}</span>{' '}
-                            <span className="text-slate-400">({mov.forma_pagamento || 'Não informado'} • {formatCents(mov.valor_cents)} • Cat: {mov.categoria || 'Livre'})</span>
-                          </div>
-                          <select
-                            value={selected?.bucket || ''}
-                            onChange={(e) => {
-                              const val = e.target.value as CashboxLinkBucket | ''
-                              setPreview(null)
-                              setLinkSelections((prev) => {
-                                const next = { ...prev }
-                                if (!val) {
-                                  delete next[mov.id]
-                                } else {
-                                  next[mov.id] = {
-                                    bucket: val,
-                                    declaredPurpose: prev[mov.id]?.declaredPurpose || '',
-                                    justification: prev[mov.id]?.justification || '',
-                                  }
-                                }
-                                return next
-                              })
-                            }}
-                            className="rounded border border-white/10 bg-slate-900 px-2 py-1 text-white"
+                      <details
+                        key={name}
+                        className="group rounded-xl border border-white/10 bg-slate-950/70 hover:border-white/20"
+                      >
+                        <summary className="flex cursor-pointer list-none items-center gap-3 p-3">
+                          <span
+                            className={
+                              cash
+                                ? 'rounded-lg bg-emerald-500/15 p-2 text-emerald-300'
+                                : 'rounded-lg bg-blue-500/15 p-2 text-blue-300'
+                            }
                           >
-                            <option value="">Não vincular</option>
-                            <option value="withdrawals">Retiradas / Sangrias</option>
-                            <option value="small_expenses">Pequenos gastos</option>
-                            <option value="cash_deposit">Depósito em dinheiro</option>
-                            <option value="check_deposit">Depósito em cheque</option>
-                          </select>
+                            <Icon size={18} />
+                          </span>
+                          <span>
+                            <span className="block text-sm text-slate-300">
+                              {name}{name === 'Caixa do Dia' && ` · ${dateLabel(loadedDate)}`}
+                            </span>
+                            <strong className="text-lg">
+                              {money(value?.amountCents)}
+                            </strong>
+                            {value && 'coverage' in value && value.coverage === 'partial' && (
+                              <small> · Parcial</small>
+                            )}
+                          </span>
+                          <ChevronDown
+                            size={16}
+                            className="ml-auto text-slate-400 group-open:rotate-180"
+                          />
+                        </summary>
+                        <div className="border-t border-white/10 px-4 py-2 text-sm text-slate-300">
+                          {monthly ? dateLabel(first) + ' a ' : ''}
+                          {dateLabel(loadedDate)}
+                          {value?.amountCents != null && (
+                            <span>
+                              {' '}
+                              · {value.count}{' '}
+                              {cash ? 'recebimento(s)' : 'registro(s)'}
+                            </span>
+                          )}
+                          {value && 'byMethod' in value &&
+                            Object.entries(value.byMethod).map(([label, cents]) => (
+                              <p key={label}>
+                                {label} · {money(cents)}
+                              </p>
+                            ))}
+                          {!cash && sales && (
+                            <p>
+                              {value?.amountCents == null
+                                ? 'Histórico de vendas insuficiente para calcular este período.'
+                                : <>À vista · {money(sales.cashSales.amountCents)} / A prazo · {money(sales.installmentPlanSales.amountCents)}</>}
+                            </p>
+                          )}
                         </div>
-                        {selected && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                            <input
-                              type="text"
-                              placeholder="Finalidade declarada (obrigatória se sem categoria)"
-                              value={selected.declaredPurpose}
-                              onChange={(e) => {
-                                const v = e.target.value
-                                setPreview(null)
-                                setLinkSelections((prev) => ({
-                                  ...prev,
-                                  [mov.id]: { ...prev[mov.id], declaredPurpose: v },
-                                }))
-                              }}
-                              className="rounded border border-white/10 bg-slate-900 px-2 py-1 text-white outline-none focus:border-cyan-500"
-                            />
-                            <input
-                              type="text"
-                              placeholder="Justificativa do operador (obrigatória se sem categoria)"
-                              value={selected.justification}
-                              onChange={(e) => {
-                                const v = e.target.value
-                                setPreview(null)
-                                setLinkSelections((prev) => ({
-                                  ...prev,
-                                  [mov.id]: { ...prev[mov.id], justification: v },
-                                }))
-                              }}
-                              className="rounded border border-white/10 bg-slate-900 px-2 py-1 text-white outline-none focus:border-cyan-500"
-                            />
-                          </div>
-                        )}
-                      </div>
+                      </details>
                     )
                   })}
                 </div>
-              )}
-
-              {activeComparison && (
-                <div className="space-y-2 text-xs">
-                  {activeComparison.buckets.map((b) => (
-                    <div
-                      key={b.bucket}
-                      className={`rounded-xl border p-3 ${
-                        b.isDivergent
-                          ? 'border-amber-400/60 bg-amber-500/20 text-amber-100'
-                          : 'border-white/10 bg-slate-950/60 text-slate-200'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between font-bold">
-                        <span className="flex items-center gap-1.5">
-                          <Link2 className="h-3.5 w-3.5" />
-                          {b.label}
-                        </span>
-                        <span>
-                          {b.differenceCents !== null ? `Dif: ${formatCents(b.differenceCents)}` : 'Sem comparação'}
-                        </span>
-                      </div>
-                      <div className="text-[11px] opacity-85 mt-1">
-                        Manual: {b.manualAmountCents !== null ? formatCents(b.manualAmountCents) : 'Não informado'} |
-                        Vinculado: {b.linkedMovementsCount > 0 ? formatCents(b.linkedCashboxCents) : 'Nenhum movimento'}
-                      </div>
-                      <div className="text-[11px] opacity-75 mt-0.5">{b.note}</div>
-                    </div>
-                  ))}
-
-                  <div
-                    className={`rounded-xl border p-3 ${
-                      activeComparison.drawerCashComparison.isDivergent
-                        ? 'border-amber-400/60 bg-amber-500/20 text-amber-100'
-                        : 'border-white/10 bg-slate-950/60 text-slate-200'
-                    }`}
+                {(
+                  [
+                    [
+                      'Resumo por Venda',
+                      daySales.map((r) => [
+                        r.saleNumber + ' · ' + (r.customerName || 'Cliente'),
+                        money(r.netAmountCents),
+                      ]),
+                    ],
+                    ...receiptGroups.map(({label, rows: receipts, total}) => [
+                      label,
+                      receipts.map((r) => [
+                        '#' + r.id + ' · ' + (r.method || 'Recebimento'),
+                        money(r.cents),
+                      ]),
+                      total,
+                    ] as const),
+                    [
+                      'Duplicatas',
+                      financed.map((r) => [
+                        r.saleNumber +
+                          ' · ' +
+                          (r.installmentsSummary || 'Venda a prazo'),
+                        money(r.financingComponentCents),
+                      ]),
+                    ],
+                  ] as const
+                ).map(([label, rows, total]) => (
+                  <details
+                    key={label}
+                    className="rounded-xl border border-white/10 bg-slate-950/60 p-3 text-sm"
                   >
-                    <div className="flex items-center justify-between font-bold">
-                      <span>Dinheiro na gaveta vs Contagem do Caixa</span>
-                      <span>
-                        {activeComparison.drawerCashComparison.comparable
-                          ? `Dif: ${formatCents(activeComparison.drawerCashComparison.differenceCents)}`
-                          : 'Sem comparação'}
-                      </span>
+                    <summary className="cursor-pointer">
+                      {label} ({rows.length})
+                      {total && <strong className="ml-2">Total {total}</strong>}
+                    </summary>
+                    {rows.length ? (
+                      rows.map(([name, value], i) => (
+                        <p
+                          className="flex justify-between border-t border-white/10 py-2"
+                          key={i}
+                        >
+                          <span>{name}</span>
+                          {value}
+                        </p>
+                      ))
+                    ) : (
+                      <p className="pt-2 text-slate-400">
+                        Sem registros para exibir.
+                      </p>
+                    )}
+                  </details>
+                ))}
+              </div>
+            </section>
+            {/* === SEÇÃO 2: LANÇAMENTOS OPERACIONAIS === */}
+            <div className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-xl">
+              <div className="p-4 bg-slate-800/60 border-b border-white/10">
+                <h2 className="text-lg font-bold text-white">
+                  Lançamentos Operacionais
+                </h2>
+              </div>
+              <div className="p-4 flex flex-col gap-4">
+                {/* Linha 1: Retiradas e Pequenos Gastos */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label
+                          htmlFor="withdrawalAmount1"
+                          className={labelClass}
+                        >
+                          Retirada 1
+                        </label>
+                        <input
+                          id="withdrawalAmount1"
+                          type="text"
+                          inputMode="decimal"
+                          className={inputClass}
+                          value={withdrawalAmount1}
+                          onChange={(e) =>
+                            edit('withdrawalAmount1', e.target.value)
+                          }
+                          onBlur={() =>
+                            edit(
+                              'withdrawalAmount1',
+                              withdrawalAmount1.trim()
+                                ? formatCurrencyField(withdrawalAmount1)
+                                : '',
+                            )
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="withdrawalAmount2"
+                          className={labelClass}
+                        >
+                          Retirada 2
+                        </label>
+                        <input
+                          id="withdrawalAmount2"
+                          type="text"
+                          inputMode="decimal"
+                          className={inputClass}
+                          value={withdrawalAmount2}
+                          onChange={(e) =>
+                            edit('withdrawalAmount2', e.target.value)
+                          }
+                          onBlur={() =>
+                            edit(
+                              'withdrawalAmount2',
+                              withdrawalAmount2.trim()
+                                ? formatCurrencyField(withdrawalAmount2)
+                                : '',
+                            )
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="withdrawalAmount3"
+                          className={labelClass}
+                        >
+                          Retirada 3
+                        </label>
+                        <input
+                          id="withdrawalAmount3"
+                          type="text"
+                          inputMode="decimal"
+                          className={inputClass}
+                          value={withdrawalAmount3}
+                          onChange={(e) =>
+                            edit('withdrawalAmount3', e.target.value)
+                          }
+                          onBlur={() =>
+                            edit(
+                              'withdrawalAmount3',
+                              withdrawalAmount3.trim()
+                                ? formatCurrencyField(withdrawalAmount3)
+                                : '',
+                            )
+                          }
+                        />
+                      </div>
                     </div>
-                    <div className="text-[11px] opacity-85 mt-1">
-                      Origem: {activeComparison.drawerCashComparison.cashboxCountSource}
-                      {activeComparison.drawerCashComparison.countedAt
-                        ? ` (${formatDateTimeSp(activeComparison.drawerCashComparison.countedAt)})`
-                        : ''}
-                    </div>
-                    <div className="text-[11px] opacity-75 mt-0.5">
-                      {activeComparison.drawerCashComparison.note}
-                    </div>
+                    <label
+                      htmlFor="withdrawalObservations"
+                      className={`${labelClass} mt-2`}
+                    >
+                      Obs. Retiradas
+                    </label>
+                    <textarea
+                      id="withdrawalObservations"
+                      rows={2}
+                      className={`${inputClass} py-2 h-auto`}
+                      value={withdrawalObservations}
+                      onChange={(e) =>
+                        edit('withdrawalObservations', e.target.value)
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="smallExpenses" className={labelClass}>
+                      Pequenos Gastos
+                    </label>
+                    <input
+                      id="smallExpenses"
+                      type="text"
+                      inputMode="decimal"
+                      className={inputClass}
+                      value={smallExpenses}
+                      onChange={(e) => edit('smallExpenses', e.target.value)}
+                      onBlur={() =>
+                        edit(
+                          'smallExpenses',
+                          formatCurrencyField(smallExpenses),
+                        )
+                      }
+                    />
+                    <label
+                      htmlFor="smallExpensesObservations"
+                      className={`${labelClass} mt-2`}
+                    >
+                      Obs. Pequenos Gastos
+                    </label>
+                    <textarea
+                      id="smallExpensesObservations"
+                      rows={2}
+                      className={`${inputClass} py-2 h-auto`}
+                      value={smallExpensesObservations}
+                      onChange={(e) =>
+                        edit('smallExpensesObservations', e.target.value)
+                      }
+                    />
                   </div>
                 </div>
-              )}
 
-              <div className="pt-2 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={handlePreparePreview}
-                  disabled={isPending}
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:bg-white/10"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" /> Gerar prévia atualizada
-                </button>
-                <button
-                  type="button"
-                  onClick={handleRequestSaveWithPin}
-                  disabled={isPending || !preview}
-                  className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-600/80 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-emerald-500 disabled:opacity-40"
-                >
-                  <Save className="h-3.5 w-3.5" /> Confirmar e salvar revisão com PIN
-                </button>
-              </div>
-            </section>
-          </div>
-
-          {/* Recipient & Manual Email Dispatch */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-            <section className="rounded-2xl border border-white/10 bg-slate-900/60 p-5 space-y-4">
-              <div className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-white">
-                <Mail className="h-4 w-4 text-cyan-400" />
-                6. Destinatário Único da Loja
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="email"
-                  placeholder="gestor@otica.com.br"
-                  value={recipientInput}
-                  onChange={(e) => setRecipientInput(e.target.value)}
-                  className="flex-1 rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-500"
-                />
-                <button
-                  type="button"
-                  onClick={handleSaveRecipientClick}
-                  disabled={isPending}
-                  className="rounded-xl border border-cyan-500/30 bg-cyan-500/20 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-cyan-200 hover:bg-cyan-500/30"
-                >
-                  Salvar destinatário (PIN)
-                </button>
-              </div>
-              {recipientMsg && (
-                <div className="text-xs font-medium text-amber-200">{recipientMsg}</div>
-              )}
-              {recipient && (
-                <div className="text-xs text-slate-400">
-                  Atual: <strong className="text-white">{recipient.recipient_email}</strong> (Rev. #{recipient.revision} por {recipient.updated_by_employee_name} em {formatDateTimeSp(recipient.updated_at)})
+                {/* Linha 2: Depósitos */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label htmlFor="depositAmountCash" className={labelClass}>
+                      Depositado (Dinheiro)
+                    </label>
+                    <input
+                      id="depositAmountCash"
+                      type="text"
+                      inputMode="decimal"
+                      className={inputClass}
+                      value={depositAmountCash}
+                      onChange={(e) =>
+                        edit('depositAmountCash', e.target.value)
+                      }
+                      onBlur={() =>
+                        edit(
+                          'depositAmountCash',
+                          formatCurrencyField(depositAmountCash),
+                        )
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="depositAmountCheck" className={labelClass}>
+                      Depositado (Cheque)
+                    </label>
+                    <input
+                      id="depositAmountCheck"
+                      type="text"
+                      inputMode="decimal"
+                      className={inputClass}
+                      value={depositAmountCheck}
+                      onChange={(e) =>
+                        edit('depositAmountCheck', e.target.value)
+                      }
+                      onBlur={() =>
+                        edit(
+                          'depositAmountCheck',
+                          formatCurrencyField(depositAmountCheck),
+                        )
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="depositedBy" className={labelClass}>
+                      Depósito Efetuado Por
+                    </label>
+                    <input
+                      id="depositedBy"
+                      type="text"
+                      className={inputClass}
+                      value={depositedBy}
+                      onChange={(e) => edit('depositedBy', e.target.value)}
+                    />
+                  </div>
                 </div>
-              )}
-              {recipientHistory.length > 0 && (
-                <div className="text-[11px] text-slate-400 space-y-1 border-t border-white/10 pt-2">
-                  <div className="font-bold text-slate-300">Histórico de destinatário:</div>
-                  {recipientHistory.slice(0, 4).map((h) => (
-                    <div key={h.id}>
-                      Rev.{h.revision}: {h.recipient_email} ({h.updated_by_employee_name} • {formatDateTimeSp(h.created_at)})
+
+                {/* Linha 3: Ficaram no Caixa e Almoço */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label htmlFor="finalCashAmount" className={labelClass}>
+                      Ficaram no Caixa (Din/Moedas)
+                    </label>
+                    <input
+                      id="finalCashAmount"
+                      type="text"
+                      inputMode="decimal"
+                      className={inputClass}
+                      value={finalCashAmount}
+                      onChange={(e) => edit('finalCashAmount', e.target.value)}
+                      onBlur={() =>
+                        edit(
+                          'finalCashAmount',
+                          formatCurrencyField(finalCashAmount),
+                        )
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="finalCheckAmount" className={labelClass}>
+                      Ficaram no Caixa (Cheques)
+                    </label>
+                    <input
+                      id="finalCheckAmount"
+                      type="text"
+                      inputMode="decimal"
+                      className={inputClass}
+                      value={finalCheckAmount}
+                      onChange={(e) => edit('finalCheckAmount', e.target.value)}
+                      onBlur={() =>
+                        edit(
+                          'finalCheckAmount',
+                          formatCurrencyField(finalCheckAmount),
+                        )
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="lunchCoveredBy"
+                      className={`${labelClass} font-bold`}
+                    >
+                      Almoço Coberto Por
+                    </label>
+                    <input
+                      id="lunchCoveredBy"
+                      type="text"
+                      className={`${inputClass} font-semibold`}
+                      value={lunchCoveredBy}
+                      onChange={(e) => edit('lunchCoveredBy', e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                {/* Linha 4: Garantia */}
+                <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-4 items-start">
+                  <div>
+                    <p className={labelClass}>
+                      Houve solicitação de garantia hoje?
+                    </p>
+                    <div className="flex items-center gap-6 h-10">
+                      <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-200 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="hadWarranty"
+                          className="h-4 w-4 accent-blue-500 focus:ring-blue-500"
+                          checked={hadWarranty === true}
+                          onChange={() => edit('hadWarranty', true)}
+                        />
+                        Sim
+                      </label>
+                      <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-200 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="hadWarranty"
+                          className="h-4 w-4 accent-blue-500 focus:ring-blue-500"
+                          checked={hadWarranty === false}
+                          onChange={() => {
+                            edit('hadWarranty', false)
+                            edit('warrantyDetails', '')
+                          }}
+                        />
+                        Não
+                      </label>
                     </div>
-                  ))}
+                  </div>
+                  {hadWarranty === true && (
+                    <div className="ml-1 pl-3 border-l-2 border-blue-500/50">
+                      <label htmlFor="warrantyDetails" className={labelClass}>
+                        Detalhes da(s) garantia(s) do dia
+                      </label>
+                      <textarea
+                        id="warrantyDetails"
+                        rows={2}
+                        className={`${inputClass} py-2 h-auto`}
+                        value={warrantyDetails}
+                        onChange={(e) =>
+                          edit('warrantyDetails', e.target.value)
+                        }
+                      />
+                    </div>
+                  )}
                 </div>
-              )}
-            </section>
 
-            <section className="rounded-2xl border border-white/10 bg-slate-900/60 p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-white">
-                  <Send className="h-4 w-4 text-emerald-400" />
-                  7. Envio Manual por E-mail
+                {/* Linha 5: Observações Gerais */}
+                <div>
+                  <label htmlFor="observations" className={labelClass}>
+                    Observações Relevantes
+                  </label>
+                  <textarea
+                    id="observations"
+                    rows={2}
+                    className={`${inputClass} py-2 h-auto`}
+                    value={observations}
+                    onChange={(e) => edit('observations', e.target.value)}
+                  />
                 </div>
-                {savedRevision && (
+              </div>
+            </div>
+
+            {/* === SEÇÃO 3: VENDAS PERDIDAS === */}
+            <div className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-xl">
+              <div className="p-4 bg-slate-800/60 border-b border-white/10 flex justify-between items-center">
+                <h2 className="text-lg font-bold text-white">
+                  Vendas Perdidas ({filledLostSales.length})
+                </h2>
+                <button
+                  onClick={handleAddLostSale}
+                  className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white text-xs font-bold rounded-xl hover:bg-blue-500 transition-colors"
+                >
+                  <Plus className="h-4 w-4" />
+                  Adicionar
+                </button>
+              </div>
+              <div className="p-4 space-y-4">
+                {lostSales.map((ls, index) => (
+                  <div
+                    key={index}
+                    className="border border-white/10 rounded-xl p-4 bg-slate-950/60 relative"
+                  >
+                    <button
+                      onClick={() => handleRemoveLostSale(index)}
+                      className="absolute top-2 right-2 p-1 rounded-lg text-slate-400 hover:bg-rose-500/10 hover:text-rose-300"
+                      title="Remover"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                    <p className="text-sm font-semibold text-slate-200 mb-3">
+                      Venda Perdida #{index + 1}
+                    </p>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className={labelClass}>Status do Cliente</label>
+                        <select
+                          className={inputClass}
+                          value={ls.client_type}
+                          onChange={(e) =>
+                            handleLostSaleChange(
+                              index,
+                              'client_type',
+                              e.target.value,
+                            )
+                          }
+                        >
+                          <option value="">Selecione...</option>
+                          <option value="Já é cliente da loja">
+                            Já é cliente da loja
+                          </option>
+                          <option value="Cliente da rede">
+                            Cliente da rede
+                          </option>
+                          <option value="Não é cliente">Não é cliente</option>
+                          <option value="Indicado por cliente">
+                            Indicado por cliente
+                          </option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className={labelClass}>
+                          Abordagem (quem abordou)
+                        </label>
+                        <input
+                          type="text"
+                          className={inputClass}
+                          value={ls.approached_by}
+                          onChange={(e) =>
+                            handleLostSaleChange(
+                              index,
+                              'approached_by',
+                              e.target.value,
+                            )
+                          }
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className={labelClass}>
+                          Tinha Receita ou outra situação (informar médico)?
+                        </label>
+                        <input
+                          type="text"
+                          className={inputClass}
+                          value={ls.prescription_info}
+                          onChange={(e) =>
+                            handleLostSaleChange(
+                              index,
+                              'prescription_info',
+                              e.target.value,
+                            )
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className={labelClass}>
+                          Lente indicada (solicitada)
+                        </label>
+                        <input
+                          type="text"
+                          className={inputClass}
+                          value={ls.requested_lens}
+                          onChange={(e) =>
+                            handleLostSaleChange(
+                              index,
+                              'requested_lens',
+                              e.target.value,
+                            )
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className={labelClass}>
+                          Lente oferecida por nós
+                        </label>
+                        <input
+                          type="text"
+                          className={inputClass}
+                          value={ls.offered_lens}
+                          onChange={(e) =>
+                            handleLostSaleChange(
+                              index,
+                              'offered_lens',
+                              e.target.value,
+                            )
+                          }
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className={labelClass}>
+                          Valor total ofertado (incluindo armação)
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          className={inputClass}
+                          value={ls.total_value}
+                          onChange={(e) =>
+                            handleLostSaleChange(
+                              index,
+                              'total_value',
+                              e.target.value,
+                            )
+                          }
+                          onBlur={() =>
+                            handleLostSaleChange(
+                              index,
+                              'total_value',
+                              formatCurrencyField(ls.total_value),
+                            )
+                          }
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className={labelClass}>
+                          Informe o que foi feito (descontos/estratégias) para
+                          evitar a saída:
+                        </label>
+                        <textarea
+                          className={`${inputClass} h-auto py-2`}
+                          rows={3}
+                          value={ls.observations}
+                          onChange={(e) =>
+                            handleLostSaleChange(
+                              index,
+                              'observations',
+                              e.target.value,
+                            )
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* === SEÇÃO 4: RODAPÉ === */}
+            <div className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-xl">
+              <div className="p-4">
+                <div className="mb-4">
+                  <label htmlFor="revisedBy" className={labelClass}>
+                    Relatório Revisado Por{' '}
+                    <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="revisedBy"
+                    required
+                    type="text"
+                    className={inputClass}
+                    value={revisedBy}
+                    onChange={(e) => {
+                      edit('revisedBy', e.target.value)
+                      if (e.target.value.trim()) e.target.setCustomValidity('')
+                    }}
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <button
+                    onClick={() => setPreview(true)}
+                    className="flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 font-bold text-slate-200 hover:bg-white/10 transition-colors p-3"
+                  >
+                    <Eye size={18} />
+                    Visualizar Relatório
+                  </button>
+                  <button
+                    onClick={save}
+                    className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 font-bold hover:bg-blue-500 disabled:opacity-50 transition-colors p-3 text-white"
+                  >
+                    <Save size={18} />
+                    {busy ? 'Salvando…' : 'Salvar Fechamento'}
+                  </button>
                   <button
                     type="button"
-                    onClick={handleViewSavedHtml}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/10"
+                    onClick={sendReport}
+                    disabled={!canSendSavedReport}
+                    className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 font-bold hover:bg-emerald-500 disabled:opacity-50 transition-colors p-3 text-white"
                   >
-                    <Eye className="h-3.5 w-3.5" /> Visualizar HTML salvo
+                    <Mail size={18} />
+                    {sending ? 'Enviando…' : 'Enviar por E-mail'}
                   </button>
+                </div>
+                {sendMessage && <p role="status" className="mt-2 text-sm text-slate-200">{sendMessage}</p>}
+                {!canSendSavedReport && !sending && (
+                  <p className="mt-2 text-sm text-slate-400">
+                    {!canSendReport ? 'Salve o e-mail do destinatário para enviar.' : 'Salve o fechamento antes de enviar.'}
+                  </p>
                 )}
               </div>
-
-              {!emailSendingAvailable && (
-                <div className="rounded-xl border border-amber-500/40 bg-amber-500/15 p-3 text-xs text-amber-200 flex items-start gap-2">
-                  <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-bold">Envio indisponível nesta infraestrutura</div>
-                    <div className="mt-0.5 opacity-90">{emailUnavailableReason}</div>
-                  </div>
-                </div>
-              )}
-
+            </div>
+          </fieldset>
+        )}
+        {preview && (
+          <dialog
+            ref={reportPreview}
+            onClose={() => setPreview(false)}
+            aria-labelledby="closing-preview-title"
+            className="fixed inset-0 z-50 m-auto w-[calc(100%-2rem)] max-w-3xl overflow-hidden rounded-2xl border border-white/10 bg-slate-900 text-slate-100 shadow-2xl backdrop:bg-black/70"
+          >
+            <div className="flex items-center justify-between gap-4 px-4 py-3">
+              <h2 id="closing-preview-title" className="text-lg font-bold">Prévia do e-mail</h2>
               <button
                 type="button"
-                onClick={handleSendEmailClick}
-                disabled={isPending || !savedRevision || !recipient || !emailSendingAvailable}
-                className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-600/80 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-emerald-500 disabled:opacity-40"
-              >
-                <Send className="h-3.5 w-3.5" /> Enviar revisão salva agora (PIN)
-              </button>
-
-              {emailAttempts.length > 0 && (
-                <div className="space-y-1.5 border-t border-white/10 pt-3 text-xs">
-                  <div className="font-bold text-slate-300">Tentativas de envio desta data:</div>
-                  {emailAttempts.map((att) => (
-                    <div key={att.id} className="rounded-lg bg-slate-950/70 border border-white/10 p-2 flex items-center justify-between gap-2">
-                      <div>
-                        <div className="font-semibold text-white">
-                          Gen #{att.generation} • Rev #{att.revision_number} → {att.recipient_email}
-                        </div>
-                        <div className="text-[11px] text-slate-400">
-                          Despacho: {att.dispatch_state} | Entrega: {att.delivery_outcome} | Executor: {att.executor_state}
-                        </div>
-                      </div>
-                      {emailSendingAvailable && att.blocks_new_send && accessToken && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            startTransition(async () => {
-                              const r = await reconcileDailyClosingEmailAction({
-                                storeId,
-                                attemptId: att.id,
-                                authToken: accessToken,
-                              })
-                              setFeedback({ type: r.success ? 'ok' : 'warn', text: r.message })
-                            })
-                          }}
-                          className="rounded border border-cyan-500/30 bg-cyan-500/15 px-2 py-1 text-[11px] font-bold text-cyan-300"
-                        >
-                          Reconciliar
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
-
-          {/* Revision history */}
-          {revisionHistory.length > 0 && (
-            <section className="rounded-2xl border border-white/10 bg-slate-900/50 p-5 space-y-3">
-              <div className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-white">
-                <History className="h-4 w-4 text-slate-400" />
-                Histórico de Revisões Salvas ({formatDateBr(selectedDate)})
-              </div>
-              <div className="space-y-2 text-xs">
-                {revisionHistory.map((rev) => {
-                  const diffEntry = revisionDiffs.find((d) => d.revisionNumber === rev.revision_number)
-                  return (
-                    <div key={rev.id} className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-bold text-white">
-                          Revisão #{rev.revision_number} — por {rev.created_by_employee_name}
-                        </span>
-                        <span className="text-slate-400">{formatDateTimeSp(rev.created_at)}</span>
-                      </div>
-                      {diffEntry && diffEntry.diffs.length > 0 && (
-                        <div className="mt-1.5 text-amber-200 space-y-0.5">
-                          {diffEntry.diffs.map((d, i) => (
-                            <div key={i}>
-                              • {d.field}: {d.previousValue} → {d.currentValue}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            </section>
-          )}
-        </>
-      )}
-
-      {/* HTML preview modal */}
-      {htmlPreview && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl border border-white/15 bg-slate-900 overflow-hidden shadow-2xl">
-            <div className="flex items-center justify-between px-5 py-3 border-b border-white/10">
-              <div className="flex items-center gap-2 text-sm font-bold text-white">
-                <FileText className="h-4 w-4 text-cyan-400" />
-                {htmlPreview.subject}
-              </div>
-              <button
-                type="button"
-                onClick={() => setHtmlPreview(null)}
-                className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-xs font-bold text-slate-200 hover:bg-white/10"
+                onClick={() => reportPreview.current?.close()}
+                className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-sm font-bold hover:bg-white/10"
               >
                 Fechar
               </button>
             </div>
             <iframe
-              title="Pré-visualização HTML do Fechamento Diário"
-              srcDoc={htmlPreview.html}
-              className="w-full flex-1 min-h-[60vh] bg-white"
+              title="Corpo do e-mail do Fechamento Diário"
+              sandbox=""
+              srcDoc={renderOperationalClosingEmailHtml(storeName, loadedDate, { ...form, lostSales: filledLostSales }, numbers)}
+              className="block h-[72dvh] w-full border-0 bg-white"
             />
-          </div>
-        </div>
-      )}
-    </div>
+          </dialog>
+        )}
+      </div>
+    </main>
   )
 }

@@ -1,4 +1,5 @@
 import { formatIsoDateToBr, formatTimestampSaoPaulo } from '@/lib/daily-closing/dates'
+import { getOperationalReportTables, lunchCoverageLabel } from '@/lib/daily-closing/operational-report-text'
 import type {
   DailyClosingRevisionDto,
   MetricValue,
@@ -12,6 +13,56 @@ export function escapeClosingHtml(value: string | null | undefined): string {
     '"': '&quot;',
     "'": '&#39;',
   }[ch] || ch))
+}
+
+export function renderOperationalClosingEmailHtml(
+  storeName: string,
+  date: string,
+  ...report: Parameters<typeof getOperationalReportTables>
+): string {
+  const cell = 'padding:8px 12px;border:1px solid #e2e8f0;vertical-align:top;'
+  const tables = getOperationalReportTables(...report).map(({title, rows, monetary, total, kind}) => {
+    const isLostSale = kind === 'lost-sale'
+    const isSale = kind === 'sales'
+    const renderTable = (content: string) => `<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-size:14px;">${content}</table>`
+    const body = rows.map(([label, value, details]) => {
+      if (label === lunchCoverageLabel) {
+        const highlight = `${cell}background-color:#fee2e2;color:#991b1b;font-weight:bold;`
+        return `<tr bgcolor="#fee2e2">
+          <th scope="row" align="left" style="${highlight}">${escapeClosingHtml(label)}</th>
+          <td style="${highlight}">${escapeClosingHtml(value || '—')}</td>
+        </tr>`
+      }
+      const row = `<tr bgcolor="${isSale ? '#eff6ff' : isLostSale ? '#fff7ed' : '#ffffff'}">
+        <th scope="row" align="left" style="${cell}background-color:${isSale ? '#eff6ff' : isLostSale ? '#fff7ed' : '#f8fafc'};font-weight:${monetary ? 'bold' : 'normal'};">${escapeClosingHtml(label)}</th>
+        <td align="${monetary ? 'right' : 'left'}" style="${cell}${monetary ? 'font-weight:bold;' : ''}">${escapeClosingHtml(value || '—').replace(/\r?\n/g, '<br>')}</td>
+      </tr>`
+      if (!details?.length) return row
+      const breakdown = details.map(([name, detail]) =>
+        `<span style="display:inline-block;margin:0 12px 4px 0;">${escapeClosingHtml(name)} <strong>${escapeClosingHtml(detail)}</strong></span>`
+      ).join(isSale ? '<br>' : ' ')
+      return row + `<tr><td colspan="2" style="${cell}color:#475569;font-size:13px;">${breakdown}</td></tr>`
+    })
+    const heading = `<h2 style="border-left:4px solid ${isLostSale ? '#f97316' : '#3b82f6'};color:${isLostSale ? '#9a3412' : '#173968'};font-size:17px;margin:24px 0 10px;padding-left:10px;">${escapeClosingHtml(title)}</h2>`
+    if (isSale && body.length) {
+      return heading + body.map(sale => `<div style="margin-bottom:10px;">${renderTable(sale)}</div>`).join('')
+    }
+    return heading + `
+      <table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-size:14px;">
+        ${body.join('') || `<tr><td colspan="2" style="${cell}color:#475569;">Sem registros para exibir.</td></tr>`}
+        ${total ? `<tr bgcolor="#eaf3ff"><th scope="row" align="left" style="${cell}">Total</th><td align="right" style="${cell}font-weight:bold;">${escapeClosingHtml(total)}</td></tr>` : ''}
+      </table>`
+  }).join('')
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Fechamento Diário</title></head>
+    <body style="margin:0;background:#f1f5f9;color:#0f172a;font-family:Arial,sans-serif;">
+      <div style="max-width:800px;margin:0 auto;padding:24px;background:#ffffff;">
+        <div style="border-bottom:3px solid #0369a1;padding-bottom:12px;">
+          <h1 style="margin:0 0 6px;color:#0c4a6e;font-size:24px;">Fechamento Diário — ${escapeClosingHtml(formatIsoDateToBr(date))}</h1>
+          <p style="margin:0;color:#475569;font-size:14px;">${escapeClosingHtml(storeName)}</p>
+        </div>
+        ${tables}
+      </div>
+    </body></html>`
 }
 
 export function formatCentsBr(cents: number | null | undefined): string {

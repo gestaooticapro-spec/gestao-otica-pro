@@ -1044,7 +1044,11 @@ export async function getResumoCaixa(storeId: number): Promise<ResumoCaixa | nul
 // ============================================================================
 // 7. AUDITORIA: RESUMO POR DATA ESPECÍFICA (READ-ONLY)
 // ============================================================================
-export async function getResumoCaixaPorData(storeId: number, dataISO: string): Promise<ResumoCaixa | null> {
+export async function getResumoCaixaPorData(
+    storeId: number,
+    dataISO: string,
+    options?: { requireReceipts?: boolean }
+): Promise<ResumoCaixa | null> {
     const supabaseAdmin = createAdminClient()
 
     const { startIso, endIso } = getStoreDayRange(dataISO)
@@ -1062,12 +1066,13 @@ export async function getResumoCaixaPorData(storeId: number, dataISO: string): P
         .maybeSingle() as any)
 
     // 4. PAGAMENTOS do dia
-    const { data: pagamentosVendas } = await supabaseAdmin
+    const { data: pagamentosVendas, error: pagamentosError } = await supabaseAdmin
         .from('pagamentos')
         .select(`id, valor_pago, forma_pagamento, created_at, venda_id, obs, employee_id, parcelas, vendas (customer_id, customers (full_name))`)
         .eq('store_id', storeId)
         .gte('created_at', dataRef.toISOString())
         .lte('created_at', dataFim.toISOString())
+    if (options?.requireReceipts && pagamentosError) throw pagamentosError
     const listaPagamentos = pagamentosVendas || []
     const alteredByPaymentId = await getPaymentChangeAuthorNames(
         supabaseAdmin,
@@ -1075,13 +1080,14 @@ export async function getResumoCaixaPorData(storeId: number, dataISO: string): P
     )
 
     // 5. PARCELAS do dia
-    const { data: parcelasPagas } = await supabaseAdmin
+    const { data: parcelasPagas, error: parcelasError } = await supabaseAdmin
         .from('financiamento_parcelas')
         .select(`id, numero_parcela, valor_parcela, data_pagamento, customer_id, customers (full_name), financiamento_loja(venda_id)`)
         .eq('store_id', storeId)
         .eq('status', 'Pago')
         .gte('data_pagamento', dataISO)
         .lte('data_pagamento', dataISO)
+    if (options?.requireReceipts && parcelasError) throw parcelasError
     const listaParcelas = parcelasPagas || []
     const pagamentosProcessados = new Set<string>()
 

@@ -1,5 +1,9 @@
 'use server'
 
+import { reportSchema, type OperationalReport } from '@/lib/daily-closing/operational-report'
+import { buildOperationalReportText } from '@/lib/daily-closing/operational-report-text'
+import { createSmtpMailer } from '@/lib/server/smtp-mail'
+import { getResumoCaixaPorData } from '@/lib/actions/cashflow.actions'
 import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { createAsyncClient } from '@/lib/supabase/server'
@@ -53,7 +57,7 @@ import {
   reconcileDailyClosingEmailAttempt,
   type EmailAttemptRpcAdapter,
 } from '@/lib/daily-closing/email-supervisor'
-import { renderDailyClosingEmailHtml, renderDailyClosingEmailSubject } from '@/lib/daily-closing/html-renderer'
+import { renderDailyClosingEmailHtml, renderDailyClosingEmailSubject, renderOperationalClosingEmailHtml } from '@/lib/daily-closing/html-renderer'
 
 type VerifiedSessionActor = {
   userId: string
@@ -1331,7 +1335,14 @@ async function computeLiveCalculationForDate(params: {
   })
 
   return {
+    receipts: day.payments.map(p => ({
+      id: p.id,
+      method: p.forma_pagamento,
+      cents: toCents(p.valor_pago),
+      installment: p.parcela_id != null || p.receipt_operation_id != null,
+    })),
     summary: calc.summary,
+    monthSales: calc.monthSales,
     cashboxComparison: calc.cashboxComparison,
     validatedLinks,
     availableMovements: cashbox.availableMovements,
@@ -2430,5 +2441,153 @@ export async function getDailyClosingHtmlPreviewAction(params: {
   return {
     success: true as const,
     data: { subject, html },
+  }
+}
+
+
+export async function readOperationalClosing(storeId: number, date: string) {
+  const auth = await authenticateDailyClosingSession(storeId)
+  if (!auth.ok) throw new Error(auth.message)
+  if (!isValidIsoDate(date)) throw new Error('Data inválida.')
+  const { data, error } = await auth.admin.from('daily_closings')
+    .select('operational_report,updated_at,current_revision_id')
+    .eq('tenant_id', auth.actor.tenantId).eq('store_id', storeId).eq('closing_date', date).maybeSingle()
+  if (error) throw new Error('Não foi possível consultar o fechamento. Confira a migration do relatório operacional.')
+  const legacy = data?.current_revision_id && !data.operational_report
+    ? (await loadSavedRevisionBundle(auth.admin, auth.actor.tenantId, storeId, date)).currentRevision
+    : null
+  const fields = legacy?.manualFields
+  const amount = (v: number | null | undefined) => v == null ? '' : (v / 100).toFixed(2).replace('.', ',')
+  const report = reportSchema.parse(data?.operational_report ?? (fields ? {
+    withdrawalAmount1: amount(fields.withdrawalsCents), withdrawalObservations: fields.withdrawalsNotes,
+    smallExpenses: amount(fields.smallExpensesCents), smallExpensesObservations: fields.smallExpensesNotes,
+    depositAmountCash: amount(fields.cashDepositCents), depositAmountCheck: amount(fields.checkDepositCents),
+    finalCashAmount: amount(fields.cashRemainingCents), depositedBy: fields.depositResponsible,
+    lunchCoveredBy: fields.lunchResponsible, warrantyDetails: fields.warrantyRequests,
+    hadWarranty: fields.warrantyRequests ? true : null, observations: fields.relevantNotes,
+    revisedBy: legacy?.created_by_employee_name,
+    lostSales: fields.lostSales.map(ls => ({client_type: ls.customer_type ?? '', approached_by: ls.attendant_name ?? '',
+      prescription_info: ls.prescription_notes ?? '', requested_lens: ls.lens_notes ?? '',
+      total_value: amount(ls.estimated_value_cents), observations: [ls.customer_name, ls.description, ls.notes].filter(Boolean).join(' — ')}))
+  } : {}))
+  const {data: recipient, error: recipientError} = await auth.admin.from('daily_closing_recipients').select('recipient_email, revision')
+    .eq('tenant_id', auth.actor.tenantId).eq('store_id', storeId).maybeSingle()
+  return {
+    report,
+    email: String(recipient?.recipient_email || ''),
+    recipientRevision: recipientError ? null : Number(recipient?.revision ?? 0),
+    version: data?.updated_at as string | undefined,
+  }
+}
+
+async function readCashTotalsForDay(storeId: number, date: string) {
+  const caixa = await getResumoCaixaPorData(storeId, date, { requireReceipts: true })
+  if (!caixa) return null
+  const byMethod = {
+    Dinheiro: toCents(caixa.vendas.total_dinheiro),
+    Pix: toCents(caixa.vendas.total_pix),
+    Cartão: toCents(caixa.vendas.total_cartao),
+    Outros: toCents(caixa.vendas.total_outros),
+  }
+  return {
+    byMethod,
+    amountCents: Object.values(byMethod).reduce((sum, cents) => sum + cents, 0),
+    count: caixa.movimentacoes_detalhadas.filter(row => row.tipo === 'Venda' || row.tipo === 'Recebimento').length,
+  }
+}
+
+async function readCashTotalsThroughDate(storeId: number, date: string) {
+  const lastDay = Number(date.slice(8))
+  const dates = Array.from({ length: lastDay }, (_, index) =>
+    date.slice(0, 8) + String(index + 1).padStart(2, '0')
+  )
+  const monthCash = {
+    byMethod: { Dinheiro: 0, Pix: 0, Cartão: 0, Outros: 0 },
+    amountCents: 0,
+    count: 0,
+  }
+  let dayCash: Awaited<ReturnType<typeof readCashTotalsForDay>> = null
+  const batchSize = 5
+  for (let start = 0; start < dates.length; start += batchSize) {
+    const batch = dates.slice(start, start + batchSize)
+    const totals = await Promise.all(batch.map(day => readCashTotalsForDay(storeId, day)))
+    if (start + batch.length === dates.length) dayCash = totals[totals.length - 1]
+    for (const daily of totals) {
+      if (!daily) continue
+      monthCash.byMethod.Dinheiro += daily.byMethod.Dinheiro
+      monthCash.byMethod.Pix += daily.byMethod.Pix
+      monthCash.byMethod.Cartão += daily.byMethod.Cartão
+      monthCash.byMethod.Outros += daily.byMethod.Outros
+      monthCash.amountCents += daily.amountCents
+      monthCash.count += daily.count
+    }
+  }
+  return {dayCash, monthCash}
+}
+
+export async function readOperationalNumbers(storeId: number, date: string) {
+  const auth = await authenticateDailyClosingSession(storeId)
+  if (!auth.ok) throw new Error(auth.message)
+  if (!isValidIsoDate(date)) throw new Error('Data inválida.')
+  const [{summary, receipts, monthSales}, cashTotals] = await Promise.all([
+    computeLiveCalculationForDate({
+      admin: auth.admin, tenantId: auth.actor.tenantId, storeId, closingDate: date,
+      manualFields: emptyManualFields(), requestedLinks: [],
+    }),
+    readCashTotalsThroughDate(storeId, date),
+  ])
+  return {summary, receipts, monthSales, ...cashTotals}
+}
+
+export async function saveOperationalClosing(storeId: number, date: string, input: OperationalReport, version?: string) {
+  const auth = await authenticateDailyClosingSession(storeId)
+  if (!auth.ok) throw new Error(auth.message)
+  if (!isValidIsoDate(date)) throw new Error('Data inválida.')
+  const report = reportSchema.parse(input)
+  if (!report.revisedBy.trim()) throw new Error('Informe quem revisou o relatório.')
+  const scope = { tenant_id: auth.actor.tenantId, store_id: storeId, closing_date: date }
+  const lastSaved = version ? Date.parse(version) : 0
+  if (!Number.isFinite(lastSaved)) throw new Error('Busque a data novamente antes de salvar.')
+  const values = {
+    operational_report: report,
+    updated_at: new Date(Math.max(Date.now(), lastSaved + 1)).toISOString(),
+  }
+  const table = auth.admin.from('daily_closings')
+  const query = version ? table.update(values).match(scope).eq('updated_at', version) : table.insert({...scope, ...values})
+  const {data, error} = await query.select('updated_at').maybeSingle()
+  if (error?.code === '23505' || (!data && !error)) throw new Error('Outra pessoa salvou este dia. Busque a data novamente antes de salvar.')
+  if (error) throw new Error('Não foi possível salvar o fechamento.')
+  return data.updated_at as string
+}
+
+export async function sendOperationalClosingEmail(storeId: number, date: string, version: string, recipientRevision: number) {
+  const auth = await authenticateDailyClosingSession(storeId)
+  if (!auth.ok) throw new Error(auth.message)
+  const saved = await readOperationalClosing(storeId, date)
+  if (!saved.version || saved.version !== version || !saved.report.revisedBy.trim()) {
+    throw new Error('Busque a data e salve o fechamento antes de enviar.')
+  }
+  const recipient = normalizeSingleRecipientEmail(saved.email)
+  if (!recipient.ok || saved.recipientRevision !== recipientRevision) {
+    throw new Error('Confira o e-mail do destinatário e busque a data novamente antes de enviar.')
+  }
+  const numbers = await readOperationalNumbers(storeId, date)
+  const { transporter, from } = createSmtpMailer()
+  const storeName = auth.actor.storeName
+  const displayDate = date.split('-').reverse().join('/')
+  const text = buildOperationalReportText(storeName, date, saved.report, numbers)
+  const html = renderOperationalClosingEmailHtml(storeName, date, saved.report, numbers)
+  try {
+    const result = await transporter.sendMail({
+      from,
+      to: recipient.email,
+      subject: `Fechamento Diário — ${storeName.replace(/[\r\n]/g, ' ')} — ${displayDate}`,
+      html,
+      text,
+    })
+    if (!result.accepted.length) throw new Error('Destinatário recusado pelo servidor SMTP.')
+  } catch (error) {
+    console.error('Falha no envio SMTP do fechamento diário', {storeId, date, code: (error as {code?: string})?.code})
+    throw new Error('Não foi possível confirmar o envio do relatório pelo servidor de e-mail.')
   }
 }
