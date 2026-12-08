@@ -10,7 +10,7 @@ export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
   'Criadas as opções por empresa para ativar o campo Indicado por e o módulo de Fechamento Diário (desligadas por padrão), com dependência automática entre os recursos e controle restrito a gerentes de loja e administradores.',
   'Adicionado o campo Indicado por com opção explícita de não indicação em todos os fluxos de venda (PDV Expressa direta, Pix Sicredi, carnê e Experimental pelo Receituário, Catálogo e Avaliação), além de exibição nos detalhes, listagens e relatórios preservando o histórico anterior.',
-  'Aprimorada a recuperação e atomicidade de vendas no PDV Expressa com registro prévio de tentativa, opção de encerrar tentativa pendente após recarregamento sem perda de segurança e preservação das vendas já confirmadas.',
+  'A Venda Expressa registra a tentativa antes da confirmação e permite retomá-la ou encerrá-la após recarregar a tela. Ao começar uma nova venda, o PDV consulta novamente a venda Pix anterior para preservar o acesso se ela tiver sido reaberta.',
   'Implementado o módulo operacional de Fechamento Diário no menu Financeiro da loja com autenticação por PIN, diferenciação entre ausência de operação e saldo líquido zero, separação entre pagamentos aplicados e caixa monetário, conciliação Pix, compras perdidas, confronto manual com o Livro Caixa, revisões com histórico, destinatário único por loja e visualização em HTML (com envio por e-mail mantido indisponível até homologação do supervisor de envio).',
 ]
 

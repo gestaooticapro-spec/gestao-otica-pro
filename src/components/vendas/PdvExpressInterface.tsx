@@ -172,23 +172,23 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
         await getController().checkPendingAttempt(ref)
     }, [getController])
 
-    const refreshStoredAttempts = useCallback(() => {
-        getController().refreshStoredAttempts()
+    const refreshStoredAttempts = useCallback((restartActiveCheck = false) => {
+        getController().refreshStoredAttempts(restartActiveCheck)
     }, [getController])
 
     useEffect(() => {
         refreshStoredAttempts()
         const onStorage = (e: StorageEvent) => {
             if (!e.key || e.key.startsWith(`mb_optical_express_attempt_v1:${storeId}`)) {
-                refreshStoredAttempts()
+                refreshStoredAttempts(true)
             }
         }
         const onFocus = () => {
-            refreshStoredAttempts()
+            refreshStoredAttempts(true)
         }
         const onVisibilityChange = () => {
             if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-                refreshStoredAttempts()
+                refreshStoredAttempts(true)
             }
         }
         window.addEventListener('storage', onStorage)
@@ -309,9 +309,9 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
         setIsPaymentModalOpen(true)
     }, [storeId, currentUserId, pendingAttemptRef, refreshStoredAttempts, cartItems.length, selectedEmployeeId, isIndicatedByActive, indicatedBy])
 
-    const handleReset = (explicitAttemptKey?: unknown) => {
-        const requestedKey = typeof explicitAttemptKey === 'string' ? explicitAttemptKey : null
-        const keyToRemove = requestedKey || activeAttemptKey || null
+    const handleReset = async (attemptKey?: string) => {
+        if (attemptKey && !(await getController().resetAttempt(attemptKey))) return
+        if (!attemptKey) refreshStoredAttempts()
         setIsPaymentModalOpen(false)
         setCartItems([])
         setQuery('')
@@ -322,7 +322,6 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
         setForceIndicatedBy(false)
         setActiveAttemptKey(null)
         setResumedAttemptBody(null)
-        getController().resetAttempt(keyToRemove, requestedKey)
         searchInputRef.current?.focus()
     }
 
@@ -402,7 +401,8 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
                                         <button
                                             type="button"
                                             onClick={() => handleReset(pendingAttemptRef.attemptKey)}
-                                            className="rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/20"
+                                            disabled={isCheckingAttempt}
+                                            className="rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/20 disabled:opacity-50"
                                         >
                                             Começar nova venda
                                         </button>

@@ -974,12 +974,13 @@ test('Achado #7: controlador por chave do PDV mantem botoes desbloqueados em tod
     assert.equal(snap.pendingAttemptState?.view.status, 'committed')
 
     // Attempting resetAttempt on open Pix must preserve the Pix key!
-    ctrl.resetAttempt(KEY_1, KEY_1)
+    const resetOpen = ctrl.resetAttempt(KEY_1)
     assert.equal(readAllStoredExpressAttemptRefs(1, storage, USER_1).length, 1)
     defChecks[1]?.resolve({
       success: true,
       attempt: makeStatusView(KEY_1, 'committed', { modality: 'pix', saleId: 777, saleStatus: 'Em Aberto', pixChargeStatus: 'PENDING' }),
     })
+    assert.equal(await resetOpen, false)
     await flush()
     assert.equal(snap.isCheckingAttempt, false)
   }
@@ -1140,12 +1141,65 @@ test('Achado #7: controlador por chave do PDV mantem botoes desbloqueados em tod
     assert.equal(snap.attemptFeedback, 'Erro temporario ao consultar Pix')
 
     // Attempting resetAttempt on Pix without verified Fechada preserves the key
-    ctrl.resetAttempt(KEY_1, KEY_1)
+    assert.equal(await ctrl.resetAttempt(KEY_1), false)
     assert.equal(readAllStoredExpressAttemptRefs(1, storage, USER_1).length, 1)
     defChecks[3]?.reject(new Error('NETWORK_DOWN'))
     await flush()
     assert.equal(snap.isCheckingAttempt, false)
     assert.equal(snap.pendingAttemptState, null)
     assert.equal(readAllStoredExpressAttemptRefs(1, storage, USER_1).length, 1)
+
+    // A focus refresh races with a click on the previously rendered Fechada sale.
+    const closed = { success: true, attempt: makeStatusView(KEY_1, 'committed', {
+      modality: 'pix', saleId: 888, saleStatus: 'Fechada', pixChargeStatus: 'PAID',
+    }) }
+    const beforeFocus = ctrl.checkPendingAttempt(ref)
+    defChecks[4].resolve(closed)
+    await beforeFocus
+    ctrl.refreshStoredAttempts()
+    assert.equal(snap.isCheckingAttempt, true)
+    assert.equal(await ctrl.resetAttempt(KEY_1), false)
+    assert.equal(readAllStoredExpressAttemptRefs(1, storage, USER_1).length, 1)
+    defChecks[5].resolve({ success: true, attempt: { ...closed.attempt, saleStatus: 'Em Aberto' } })
+    await flush()
+    assert.equal(snap.pendingAttemptState.view.saleStatus, 'Em Aberto')
+    const resetReopened = ctrl.resetAttempt(KEY_1)
+    assert.equal(readAllStoredExpressAttemptRefs(1, storage, USER_1).length, 1)
+
+    defChecks[6].resolve({ success: true, attempt: { ...closed.attempt, saleStatus: 'Em Aberto' } })
+    assert.equal(await resetReopened, false)
+
+    // Focus after a reopen supersedes an undelivered Fechada read.
+    ctrl.refreshStoredAttempts()
+    ctrl.refreshStoredAttempts(true)
+    defChecks[7].resolve(closed)
+    await flush()
+    assert.equal(snap.isCheckingAttempt, true)
+    defChecks[8].resolve({ success: true, attempt: { ...closed.attempt, saleStatus: 'Em Aberto' } })
+    await flush()
+    assert.equal(snap.pendingAttemptState.view.saleStatus, 'Em Aberto')
+
+    // Without a focus event, each click still reads the sale again.
+    for (const response of [
+      { success: true, attempt: { ...closed.attempt, saleStatus: 'Em Aberto' } },
+      { success: true, attempt: { ...closed.attempt, pixChargeStatus: 'PENDING' } },
+      { success: false, message: 'Consulta indisponível' },
+      closed,
+    ]) {
+      const displayClosed = ctrl.checkPendingAttempt(ref)
+      defChecks.at(-1).resolve(closed)
+      await displayClosed
+      assert.equal(await ctrl.resetAttempt(KEY_2), false)
+      const count = defChecks.length
+      const reset = ctrl.resetAttempt(KEY_1)
+      assert.equal(defChecks.length, count + 1)
+      assert.equal(await ctrl.resetAttempt(KEY_1), false)
+      assert.equal(readAllStoredExpressAttemptRefs(1, storage, USER_1).length, 1)
+      defChecks.at(-1).resolve(response)
+      assert.equal(await reset, response === closed)
+      assert.equal(readAllStoredExpressAttemptRefs(1, storage, USER_1).length, response === closed ? 0 : 1)
+    }
+    assert.equal(readAllStoredExpressAttemptRefs(1, storage, USER_1).length, 0)
+    assert.equal(snap.pendingAttemptRef, null)
   }
 })

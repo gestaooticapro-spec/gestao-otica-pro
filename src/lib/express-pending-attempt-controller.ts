@@ -85,7 +85,7 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
     isCheckingAttempt: computeIsBusy(),
   })
 
-  const checkPendingAttempt = async (ref: StoredExpressAttemptRef): Promise<void> => {
+  const checkPendingAttempt = async (ref: StoredExpressAttemptRef): Promise<number | undefined> => {
     const targetKey = ref.attemptKey
     if (closingKeys.has(targetKey)) {
       emit()
@@ -151,6 +151,7 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
 
       pendingAttemptState = { attemptKey: targetKey, view: res.attempt }
       emit()
+      return seq
     } catch {
       if (isLatest(targetKey, seq) && activeHeadKey === targetKey && !closingKeys.has(targetKey)) {
         pendingAttemptState = null
@@ -166,7 +167,7 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
     }
   }
 
-  const refreshStoredAttempts = (): void => {
+  const refreshStoredAttempts = (restartActiveCheck = false): void => {
     const allRefs = deps.readAllRefs(deps.storeId, deps.getUserId())
     pendingAttemptsCount = allRefs.length
     const head = allRefs[0] ?? null
@@ -183,7 +184,7 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
       pendingAttemptState = null
     }
 
-    if (closingKeys.has(head.attemptKey) || hasActiveCheck(head.attemptKey)) {
+    if (closingKeys.has(head.attemptKey) || (!restartActiveCheck && hasActiveCheck(head.attemptKey))) {
       emit()
       return
     }
@@ -295,28 +296,29 @@ export function createExpressPendingAttemptController(deps: ExpressPendingAttemp
     }
   }
 
-  const resetAttempt = (keyToRemove: string | null, explicitAttemptKey: string | null): void => {
-    if (keyToRemove) {
-      const currentView =
-        pendingAttemptRef && pendingAttemptState?.attemptKey === pendingAttemptRef.attemptKey
-          ? pendingAttemptState.view
-          : null
-      const isLockedOpenPix =
-        Boolean(explicitAttemptKey) &&
-        pendingAttemptRef?.attemptKey === explicitAttemptKey &&
-        pendingAttemptRef.modality === 'pix' &&
-        (!currentView ||
-          currentView.status !== 'committed' ||
-          currentView.saleStatus === 'Em Aberto' ||
-          currentView.pixChargeStatus === 'PENDING' ||
-          currentView.saleStatus === null)
-      if (!isLockedOpenPix) {
-        deps.removeRef(deps.storeId, keyToRemove, deps.getUserId())
-        checkingSeqByKey.delete(keyToRemove)
-        nextSeq(keyToRemove)
-      }
+  const resetAttempt = async (attemptKey: string): Promise<boolean> => {
+    if (pendingAttemptRef?.attemptKey !== attemptKey || computeIsBusy()) return false
+
+    const view = pendingAttemptState?.attemptKey === attemptKey ? pendingAttemptState.view : null
+    if (!view?.saleId || view.status !== 'committed') {
+      refreshStoredAttempts()
+      return false
     }
+
+    if (pendingAttemptRef.modality === 'pix') {
+      const userId = deps.getUserId()
+      const seq = await checkPendingAttempt(pendingAttemptRef)
+      const current = pendingAttemptState?.view
+      if (seq === undefined || !isLatest(attemptKey, seq) || activeHeadKey !== attemptKey ||
+          deps.getUserId() !== userId || current?.status !== 'committed' ||
+          current.saleId !== view.saleId || !current.saleStatus || current.saleStatus === 'Em Aberto' ||
+          current.pixChargeStatus === 'PENDING') return false
+    }
+
+    deps.removeRef(deps.storeId, attemptKey, deps.getUserId())
+    nextSeq(attemptKey)
     refreshStoredAttempts()
+    return true
   }
 
   return {

@@ -186,6 +186,7 @@ export default function FechamentoDiarioInterface({
 
   // Editable manual fields & cashbox links for preview/confirmation
   const [manualFields, setManualFields] = useState<ManualClosingFields>(DEFAULT_MANUAL_FIELDS)
+  const [editingAmount, setEditingAmount] = useState<{ field: string; value: string } | null>(null)
   const [linkSelections, setLinkSelections] = useState<
     Record<number, { bucket: CashboxLinkBucket; declaredPurpose: string; justification: string }>
   >({})
@@ -1011,18 +1012,19 @@ export default function FechamentoDiarioInterface({
             {/* Manual form & Lost sales */}
             <section className="rounded-2xl border border-white/10 bg-slate-900/60 p-5 space-y-4">
               <h2 className="text-sm font-black uppercase tracking-wider text-white">
-                4. Valores Manuais e Compras Perdidas (Independentes do Livro Caixa)
+                4. Valores Manuais e Compras Perdidas
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
                   <label className="block text-slate-400 font-semibold mb-1">Retiradas / Sangrias (R$)</label>
                   <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="Em branco = não informado"
-                    value={centsToInput(manualFields.withdrawalsCents)}
+                    type="text"
+                    inputMode="decimal"
+                    value={editingAmount?.field === "withdrawalsCents" ? editingAmount.value : centsToInput(manualFields.withdrawalsCents)}
+                    onFocus={(e) => setEditingAmount({ field: "withdrawalsCents", value: e.target.value })}
+                    onBlur={() => setEditingAmount(null)}
                     onChange={(e) => {
+                      setEditingAmount({ field: "withdrawalsCents", value: e.target.value })
                       setManualFields((p) => ({ ...p, withdrawalsCents: inputToCents(e.target.value) }))
                       setPreview(null)
                     }}
@@ -1032,12 +1034,13 @@ export default function FechamentoDiarioInterface({
                 <div>
                   <label className="block text-slate-400 font-semibold mb-1">Pequenos gastos no caixa (R$)</label>
                   <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="Em branco = não informado"
-                    value={centsToInput(manualFields.smallExpensesCents)}
+                    type="text"
+                    inputMode="decimal"
+                    value={editingAmount?.field === "smallExpensesCents" ? editingAmount.value : centsToInput(manualFields.smallExpensesCents)}
+                    onFocus={(e) => setEditingAmount({ field: "smallExpensesCents", value: e.target.value })}
+                    onBlur={() => setEditingAmount(null)}
                     onChange={(e) => {
+                      setEditingAmount({ field: "smallExpensesCents", value: e.target.value })
                       setManualFields((p) => ({ ...p, smallExpensesCents: inputToCents(e.target.value) }))
                       setPreview(null)
                     }}
@@ -1047,12 +1050,13 @@ export default function FechamentoDiarioInterface({
                 <div>
                   <label className="block text-slate-400 font-semibold mb-1">Depósito em dinheiro (R$)</label>
                   <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="Não substitui comprovante"
-                    value={centsToInput(manualFields.cashDepositCents)}
+                    type="text"
+                    inputMode="decimal"
+                    value={editingAmount?.field === "cashDepositCents" ? editingAmount.value : centsToInput(manualFields.cashDepositCents)}
+                    onFocus={(e) => setEditingAmount({ field: "cashDepositCents", value: e.target.value })}
+                    onBlur={() => setEditingAmount(null)}
                     onChange={(e) => {
+                      setEditingAmount({ field: "cashDepositCents", value: e.target.value })
                       setManualFields((p) => ({ ...p, cashDepositCents: inputToCents(e.target.value) }))
                       setPreview(null)
                     }}
@@ -1062,12 +1066,13 @@ export default function FechamentoDiarioInterface({
                 <div>
                   <label className="block text-slate-400 font-semibold mb-1">Depósito em cheque (R$)</label>
                   <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="Não substitui comprovante"
-                    value={centsToInput(manualFields.checkDepositCents)}
+                    type="text"
+                    inputMode="decimal"
+                    value={editingAmount?.field === "checkDepositCents" ? editingAmount.value : centsToInput(manualFields.checkDepositCents)}
+                    onFocus={(e) => setEditingAmount({ field: "checkDepositCents", value: e.target.value })}
+                    onBlur={() => setEditingAmount(null)}
                     onChange={(e) => {
+                      setEditingAmount({ field: "checkDepositCents", value: e.target.value })
                       setManualFields((p) => ({ ...p, checkDepositCents: inputToCents(e.target.value) }))
                       setPreview(null)
                     }}
@@ -1077,12 +1082,13 @@ export default function FechamentoDiarioInterface({
                 <div>
                   <label className="block text-slate-400 font-semibold mb-1">Dinheiro contado na gaveta (R$)</label>
                   <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="Em branco = não informado"
-                    value={centsToInput(manualFields.cashRemainingCents)}
+                    type="text"
+                    inputMode="decimal"
+                    value={editingAmount?.field === "cashRemainingCents" ? editingAmount.value : centsToInput(manualFields.cashRemainingCents)}
+                    onFocus={(e) => setEditingAmount({ field: "cashRemainingCents", value: e.target.value })}
+                    onBlur={() => setEditingAmount(null)}
                     onChange={(e) => {
+                      setEditingAmount({ field: "cashRemainingCents", value: e.target.value })
                       setManualFields((p) => ({ ...p, cashRemainingCents: inputToCents(e.target.value) }))
                       setPreview(null)
                     }}
@@ -1145,29 +1151,32 @@ export default function FechamentoDiarioInterface({
                   Compras perdidas ({manualFields.lostSales.length})
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <label className="sm:col-span-2 block text-slate-400 font-semibold">O que foi perdido *
                   <input
                     type="text"
-                    placeholder="O que foi perdido (obrigatório)*"
                     value={newLostDesc}
                     onChange={(e) => setNewLostDesc(e.target.value)}
-                    className="sm:col-span-2 rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
+                    className="mt-1 w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
                   />
+                  </label>
+                  <label className="block text-slate-400 font-semibold">Cliente
                   <input
                     type="text"
-                    placeholder="Cliente (opcional)"
                     value={newLostCustomer}
                     onChange={(e) => setNewLostCustomer(e.target.value)}
-                    className="rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
+                    className="mt-1 w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
                   />
+                  </label>
+                  <label className="block text-slate-400 font-semibold">Valor estimado (R$)
                   <input
                     type="number"
                     step="0.01"
                     min="0"
-                    placeholder="Valor estimado R$ (opcional)"
                     value={newLostValue}
                     onChange={(e) => setNewLostValue(e.target.value)}
-                    className="rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
+                    className="mt-1 w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-white outline-none focus:border-cyan-500"
                   />
+                  </label>
                   <button
                     type="button"
                     onClick={handleAddLostSale}
@@ -1375,7 +1384,7 @@ export default function FechamentoDiarioInterface({
             <section className="rounded-2xl border border-white/10 bg-slate-900/60 p-5 space-y-4">
               <div className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-white">
                 <Mail className="h-4 w-4 text-cyan-400" />
-                6. Destinatário Único da Loja (Sem Fallback)
+                6. Destinatário Único da Loja
               </div>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
@@ -1418,7 +1427,7 @@ export default function FechamentoDiarioInterface({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-white">
                   <Send className="h-4 w-4 text-emerald-400" />
-                  7. Envio Manual por E-mail (HTML sem PDF)
+                  7. Envio Manual por E-mail
                 </div>
                 {savedRevision && (
                   <button
