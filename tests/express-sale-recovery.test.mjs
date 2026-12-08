@@ -14,6 +14,7 @@ import {
   normalizeExpressDirectBody,
   normalizeExpressPixBody,
 } from '../src/lib/express-attempt-body.ts'
+import { createExpressPendingAttemptController } from '../src/lib/express-pending-attempt-controller.ts'
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 
@@ -702,5 +703,284 @@ test('Achado #7: discard_expired_express_attempt_bodies adquire locks em ordem g
     assert.equal(afterSecondBoth.normalized_body, null)
   } finally {
     await db.close()
+  }
+})
+
+function makeDeferred() {
+  let resolve
+  let reject
+  const promise = new Promise((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+function makeStatusView(key, status, extra = {}) {
+  return {
+    found: true,
+    attemptKey: key,
+    status,
+    modality: 'direct',
+    payloadVersion: 2,
+    normalizedBody: {
+      v: 2,
+      modality: 'direct',
+      employeeId: 1,
+      items: [],
+      amountCents: 25000,
+      method: 'Dinheiro',
+      installments: 1,
+      paidOn: '2026-12-07',
+      note: null,
+      indicatedByStatus: null,
+      indicatedByName: null,
+    },
+    bodyDiscarded: false,
+    saleId: null,
+    paymentId: null,
+    saleStatus: null,
+    pixChargeStatus: null,
+    reservedAt: '2026-12-07T10:00:00Z',
+    expiresAt: '2026-12-07T10:30:00Z',
+    terminatedAt: null,
+    failureCode: null,
+    failureMessage: null,
+    ...extra,
+  }
+}
+
+test('Achado #7: controlador por chave do PDV mantem botoes desbloqueados em todos os desfechos de encerramentos sobrepostos (A + B)', async () => {
+  const flush = () => new Promise((r) => setTimeout(r, 0))
+
+  async function runTwoKeyOverlap(outcomeForA) {
+    const map = new Map()
+    const storage = {
+      getItem: (k) => (map.has(k) ? map.get(k) : null),
+      setItem: (k, v) => map.set(k, v),
+      removeItem: (k) => map.delete(k),
+    }
+
+    const deferredCloses = new Map()
+    const deferredChecks = new Map()
+    const closeCalls = []
+    const checkCalls = []
+    let latestSnap = null
+
+    writeStoredExpressAttemptRef(
+      { attemptKey: KEY_1, storeId: 1, userId: USER_1, modality: 'direct', createdAt: '2026-12-07T10:00:00Z' },
+      storage
+    )
+
+    const ctrl = createExpressPendingAttemptController({
+      storeId: 1,
+      getUserId: () => USER_1,
+      readAllRefs: (sid, uid) => readAllStoredExpressAttemptRefs(sid, storage, uid),
+      removeRef: (sid, key, uid) => removeStoredExpressAttemptRef(sid, key, storage, uid),
+      getAttemptStatus: async (_sid, key) => {
+        checkCalls.push(key)
+        const d = makeDeferred()
+        const arr = deferredChecks.get(key) || []
+        arr.push(d)
+        deferredChecks.set(key, arr)
+        return d.promise
+      },
+      closeAttempt: async ({ attemptKey }) => {
+        closeCalls.push(attemptKey)
+        const d = makeDeferred()
+        const arr = deferredCloses.get(attemptKey) || []
+        arr.push(d)
+        deferredCloses.set(attemptKey, arr)
+        return d.promise
+      },
+      onStateChange: (snap) => {
+        latestSnap = snap
+      },
+    })
+
+    // Load A initially -> check(A) returns reserved
+    ctrl.refreshStoredAttempts()
+    assert.equal(latestSnap.isCheckingAttempt, true)
+    deferredChecks.get(KEY_1)[0].resolve({ success: true, attempt: makeStatusView(KEY_1, 'reserved') })
+    await flush()
+    assert.equal(latestSnap.isCheckingAttempt, false)
+    assert.equal(latestSnap.pendingAttemptState?.view.status, 'reserved')
+
+    // Start close(A)
+    const pCloseA = ctrl.handleClosePendingAttempt(true)
+    assert.equal(latestSnap.isCheckingAttempt, true)
+
+    // Tab 2 stores newer key B -> focus/storage promotes B and starts check(B)
+    writeStoredExpressAttemptRef(
+      { attemptKey: KEY_2, storeId: 1, userId: USER_1, modality: 'direct', createdAt: '2026-12-07T10:05:00Z' },
+      storage
+    )
+    ctrl.refreshStoredAttempts()
+    assert.equal(latestSnap.pendingAttemptRef?.attemptKey, KEY_2)
+    assert.equal(latestSnap.isCheckingAttempt, true)
+    deferredChecks.get(KEY_2)[0].resolve({ success: true, attempt: makeStatusView(KEY_2, 'reserved') })
+    await flush()
+    assert.equal(latestSnap.isCheckingAttempt, false)
+
+    // Operator starts close(B) while close(A) is STILL in flight
+    const pCloseB = ctrl.handleClosePendingAttempt(true)
+    assert.equal(latestSnap.isCheckingAttempt, true)
+
+    // B finishes first with canStartNew -> removes B, promotes A back, keeps A locked while close(A) is still in flight, zero duplicate check(A)/close(A)!
+    deferredCloses.get(KEY_2)[0].resolve({
+      success: true,
+      outcome: 'closed_no_sale',
+      canStartNew: true,
+      attempt: makeStatusView(KEY_2, 'closed_no_sale'),
+    })
+    await pCloseB
+    assert.equal(latestSnap.pendingAttemptRef?.attemptKey, KEY_1)
+    assert.equal(latestSnap.isCheckingAttempt, true)
+    assert.deepEqual(checkCalls.filter((k) => k === KEY_1), [KEY_1])
+    assert.deepEqual(closeCalls.filter((k) => k === KEY_1), [KEY_1])
+
+    // Duplicate close(A) trigger while A is still in flight is blocked
+    await ctrl.handleClosePendingAttempt(true)
+    assert.deepEqual(closeCalls.filter((k) => k === KEY_1), [KEY_1])
+
+    // Resolve close(A) with the tested outcome!
+    await outcomeForA(deferredCloses.get(KEY_1)[0], pCloseA)
+    await flush()
+    return { latestSnap, storage, ctrl, checkCalls, closeCalls, deferredChecks }
+  }
+
+  // 1. A rejects (network error) -> MUST unlock recovery buttons and keep A stored
+  {
+    const { latestSnap, storage } = await runTwoKeyOverlap(async (d, p) => {
+      d.reject(new Error('NETWORK_LOST'))
+      await p
+    })
+    assert.equal(latestSnap.isCheckingAttempt, false)
+    assert.equal(latestSnap.pendingAttemptRef?.attemptKey, KEY_1)
+    assert.match(latestSnap.attemptFeedback || '', /resposta do encerramento se perdeu/i)
+    assert.equal(readAllStoredExpressAttemptRefs(1, storage, USER_1).length, 1)
+  }
+
+  // 2. A returns { success: false } -> MUST unlock recovery buttons and display error message
+  {
+    const { latestSnap, storage } = await runTwoKeyOverlap(async (d, p) => {
+      d.resolve({ success: false, message: 'Falha simulada ao encerrar A' })
+      await p
+    })
+    assert.equal(latestSnap.isCheckingAttempt, false)
+    assert.equal(latestSnap.pendingAttemptRef?.attemptKey, KEY_1)
+    assert.equal(latestSnap.attemptFeedback, 'Falha simulada ao encerrar A')
+    assert.equal(readAllStoredExpressAttemptRefs(1, storage, USER_1).length, 1)
+  }
+
+  // 3. A returns reservation_found -> MUST unlock recovery buttons and expose reserved view
+  {
+    const { latestSnap, storage } = await runTwoKeyOverlap(async (d, p) => {
+      d.resolve({
+        success: true,
+        outcome: 'reservation_found',
+        canStartNew: false,
+        attempt: makeStatusView(KEY_1, 'reserved'),
+      })
+      await p
+    })
+    assert.equal(latestSnap.isCheckingAttempt, false)
+    assert.equal(latestSnap.pendingAttemptRef?.attemptKey, KEY_1)
+    assert.equal(latestSnap.pendingAttemptState?.view.status, 'reserved')
+    assert.match(latestSnap.attemptFeedback || '', /Reserva localizada/i)
+    assert.equal(readAllStoredExpressAttemptRefs(1, storage, USER_1).length, 1)
+  }
+
+  // 4. A returns canStartNew -> removes A, clears ref, isCheckingAttempt = false
+  {
+    const { latestSnap, storage } = await runTwoKeyOverlap(async (d, p) => {
+      d.resolve({
+        success: true,
+        outcome: 'closed_no_sale',
+        canStartNew: true,
+        attempt: makeStatusView(KEY_1, 'closed_no_sale'),
+      })
+      await p
+    })
+    assert.equal(latestSnap.isCheckingAttempt, false)
+    assert.equal(latestSnap.pendingAttemptRef, null)
+    assert.equal(readAllStoredExpressAttemptRefs(1, storage, USER_1).length, 0)
+  }
+
+  // 5. A returns already_committed -> locks in committed view with isCheckingAttempt = false
+  {
+    const { latestSnap } = await runTwoKeyOverlap(async (d, p) => {
+      d.resolve({
+        success: true,
+        outcome: 'already_committed',
+        canStartNew: false,
+        attempt: makeStatusView(KEY_1, 'committed', { saleId: 999, saleStatus: 'Fechada' }),
+      })
+      await p
+    })
+    assert.equal(latestSnap.isCheckingAttempt, false)
+    assert.equal(latestSnap.pendingAttemptState?.view.status, 'committed')
+    assert.equal(latestSnap.pendingAttemptState?.view.saleId, 999)
+  }
+
+  // 6 & 7. Single-key race + open Pix reset guard
+  {
+    const map = new Map()
+    const storage = {
+      getItem: (k) => (map.has(k) ? map.get(k) : null),
+      setItem: (k, v) => map.set(k, v),
+      removeItem: (k) => map.delete(k),
+    }
+    const defChecks = []
+    const defCloses = []
+    let snap = null
+    writeStoredExpressAttemptRef(
+      { attemptKey: KEY_1, storeId: 1, userId: USER_1, modality: 'pix', createdAt: '2026-12-07T10:00:00Z' },
+      storage
+    )
+    const ctrl = createExpressPendingAttemptController({
+      storeId: 1,
+      getUserId: () => USER_1,
+      readAllRefs: (sid, uid) => readAllStoredExpressAttemptRefs(sid, storage, uid),
+      removeRef: (sid, key, uid) => removeStoredExpressAttemptRef(sid, key, storage, uid),
+      getAttemptStatus: async () => {
+        const d = makeDeferred()
+        defChecks.push(d)
+        return d.promise
+      },
+      closeAttempt: async () => {
+        const d = makeDeferred()
+        defCloses.push(d)
+        return d.promise
+      },
+      onStateChange: (s) => {
+        snap = s
+      },
+    })
+
+    ctrl.refreshStoredAttempts()
+    // Start close(A) while check(A) is in flight; stale check(A) returns reserved, then close(A) confirms already_committed (Pix Em Aberto)
+    const pClose = ctrl.handleClosePendingAttempt(false)
+    defChecks[0].resolve({ success: true, attempt: makeStatusView(KEY_1, 'reserved', { modality: 'pix' }) })
+    await flush()
+    defCloses[0].resolve({
+      success: true,
+      outcome: 'already_committed',
+      canStartNew: false,
+      attempt: makeStatusView(KEY_1, 'committed', { modality: 'pix', saleId: 777, saleStatus: 'Em Aberto', pixChargeStatus: 'PENDING' }),
+    })
+    await pClose
+    assert.equal(snap.isCheckingAttempt, false)
+    assert.equal(snap.pendingAttemptState?.view.status, 'committed')
+
+    // Attempting resetAttempt on open Pix must preserve the Pix key!
+    ctrl.resetAttempt(KEY_1, KEY_1)
+    assert.equal(readAllStoredExpressAttemptRefs(1, storage, USER_1).length, 1)
+    defChecks[1]?.resolve({
+      success: true,
+      attempt: makeStatusView(KEY_1, 'committed', { modality: 'pix', saleId: 777, saleStatus: 'Em Aberto', pixChargeStatus: 'PENDING' }),
+    })
+    await flush()
+    assert.equal(snap.isCheckingAttempt, false)
   }
 })

@@ -21,6 +21,10 @@ import {
     type StoredExpressAttemptRef,
 } from '@/lib/express-attempt-storage'
 import {
+    createExpressPendingAttemptController,
+    type ExpressPendingAttemptSnapshot,
+} from '@/lib/express-pending-attempt-controller'
+import {
     closeExpressSaleAttemptAction,
     getExpressSaleAttemptStatus,
     type ExpressAttemptStatusView,
@@ -112,9 +116,38 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
     const [isCheckingAttempt, setIsCheckingAttempt] = useState(false)
     const [activeAttemptKey, setActiveAttemptKey] = useState<string | null>(null)
     const [resumedAttemptBody, setResumedAttemptBody] = useState<NormalizedExpressBodyV2 | null>(null)
-    const activeHeadKeyRef = useRef<string | null>(null)
-    const closingAttemptKeysRef = useRef<Set<string>>(new Set())
-    const checkSeqRef = useRef(0)
+    const currentUserIdRef = useRef<string | null>(currentUserId)
+    currentUserIdRef.current = currentUserId
+
+    const applySnapshot = useCallback((snapshot: ExpressPendingAttemptSnapshot) => {
+        setPendingAttemptRef(snapshot.pendingAttemptRef)
+        setPendingAttemptsCount(snapshot.pendingAttemptsCount)
+        setPendingAttemptState(snapshot.pendingAttemptState)
+        setAttemptFeedback(snapshot.attemptFeedback)
+        setIsCheckingAttempt(snapshot.isCheckingAttempt)
+    }, [])
+
+    const controllerRef = useRef<ReturnType<typeof createExpressPendingAttemptController> | null>(null)
+    const controllerStoreIdRef = useRef<number>(storeId)
+    const getController = useCallback(() => {
+        if (!controllerRef.current || controllerStoreIdRef.current !== storeId) {
+            controllerStoreIdRef.current = storeId
+            controllerRef.current = createExpressPendingAttemptController({
+                storeId,
+                getUserId: () => currentUserIdRef.current,
+                readAllRefs: (sid, uid) => readAllStoredExpressAttemptRefs(sid, undefined, uid),
+                removeRef: (sid, key, uid) => removeStoredExpressAttemptRef(sid, key, undefined, uid),
+                getAttemptStatus: (sid, key) => getExpressSaleAttemptStatus(sid, key),
+                closeAttempt: (inp) => closeExpressSaleAttemptAction(inp),
+                onStateChange: applySnapshot,
+                onAttemptCleared: () => {
+                    setActiveAttemptKey(null)
+                    setResumedAttemptBody(null)
+                },
+            })
+        }
+        return controllerRef.current
+    }, [storeId, applySnapshot])
 
     const pendingAttemptView =
         pendingAttemptRef && pendingAttemptState?.attemptKey === pendingAttemptRef.attemptKey
@@ -136,90 +169,12 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
     useEffect(() => { searchInputRef.current?.focus() }, [])
 
     const checkPendingAttempt = useCallback(async (ref: StoredExpressAttemptRef) => {
-        if (closingAttemptKeysRef.current.has(ref.attemptKey)) {
-            return
-        }
-        const seq = ++checkSeqRef.current
-        activeHeadKeyRef.current = ref.attemptKey
-        setIsCheckingAttempt(true)
-        setAttemptFeedback(null)
-        try {
-            const res = await getExpressSaleAttemptStatus(storeId, ref.attemptKey)
-            if (
-                checkSeqRef.current !== seq ||
-                activeHeadKeyRef.current !== ref.attemptKey ||
-                closingAttemptKeysRef.current.has(ref.attemptKey)
-            ) {
-                return
-            }
-            if (!res.success) {
-                setPendingAttemptState(null)
-                setAttemptFeedback(res.message)
-                return
-            }
-            const view = res.attempt
-            if (view.status === 'closed_no_sale' || view.status === 'expired' || view.status === 'failed_before_sale') {
-                removeStoredExpressAttemptRef(storeId, ref.attemptKey, undefined, currentUserId)
-                const remaining = readAllStoredExpressAttemptRefs(storeId, undefined, currentUserId)
-                setPendingAttemptsCount(remaining.length)
-                const nextRef = remaining[0] ?? null
-                activeHeadKeyRef.current = nextRef?.attemptKey ?? null
-                setPendingAttemptRef(nextRef)
-                setPendingAttemptState(null)
-                setActiveAttemptKey(null)
-                setResumedAttemptBody(null)
-                if (nextRef) {
-                    if (closingAttemptKeysRef.current.has(nextRef.attemptKey)) {
-                        setIsCheckingAttempt(true)
-                    } else {
-                        void checkPendingAttempt(nextRef)
-                    }
-                }
-                return
-            }
-            setPendingAttemptState((prev) =>
-                prev?.attemptKey === ref.attemptKey && prev.view.status === 'committed' && view.status !== 'committed'
-                    ? prev
-                    : { attemptKey: ref.attemptKey, view }
-            )
-        } catch {
-            if (
-                checkSeqRef.current !== seq ||
-                activeHeadKeyRef.current !== ref.attemptKey ||
-                closingAttemptKeysRef.current.has(ref.attemptKey)
-            ) {
-                return
-            }
-            setPendingAttemptState(null)
-            setAttemptFeedback('Não foi possível confirmar o estado da tentativa anterior. Tente consultar novamente.')
-        } finally {
-            if (
-                checkSeqRef.current === seq &&
-                !closingAttemptKeysRef.current.has(activeHeadKeyRef.current || '')
-            ) {
-                setIsCheckingAttempt(false)
-            }
-        }
-    }, [storeId, currentUserId])
+        await getController().checkPendingAttempt(ref)
+    }, [getController])
 
     const refreshStoredAttempts = useCallback(() => {
-        const allRefs = readAllStoredExpressAttemptRefs(storeId, undefined, currentUserId)
-        setPendingAttemptsCount(allRefs.length)
-        const head = allRefs[0] ?? null
-        activeHeadKeyRef.current = head?.attemptKey ?? null
-        setPendingAttemptRef(head)
-        if (head) {
-            if (closingAttemptKeysRef.current.has(head.attemptKey)) {
-                setIsCheckingAttempt(true)
-            } else {
-                void checkPendingAttempt(head)
-            }
-        } else {
-            checkSeqRef.current += 1
-            setPendingAttemptState(null)
-            setIsCheckingAttempt(false)
-        }
-    }, [storeId, currentUserId, checkPendingAttempt])
+        getController().refreshStoredAttempts()
+    }, [getController])
 
     useEffect(() => {
         refreshStoredAttempts()
@@ -247,84 +202,7 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
     }, [storeId, refreshStoredAttempts])
 
     const handleClosePendingAttempt = async (closeExistingReservation = false) => {
-        if (!pendingAttemptRef || closingAttemptKeysRef.current.has(pendingAttemptRef.attemptKey)) return
-        const targetKey = pendingAttemptRef.attemptKey
-        closingAttemptKeysRef.current.add(targetKey)
-        const seq = ++checkSeqRef.current
-        setIsCheckingAttempt(true)
-        setAttemptFeedback(null)
-        try {
-            const res = await closeExpressSaleAttemptAction({
-                storeId,
-                attemptKey: targetKey,
-                closeExistingReservation,
-            })
-            closingAttemptKeysRef.current.delete(targetKey)
-            if (res.success && res.canStartNew) {
-                removeStoredExpressAttemptRef(storeId, targetKey, undefined, currentUserId)
-                const remaining = readAllStoredExpressAttemptRefs(storeId, undefined, currentUserId)
-                setPendingAttemptsCount(remaining.length)
-                if (activeHeadKeyRef.current === targetKey) {
-                    checkSeqRef.current += 1
-                    const nextRef = remaining[0] ?? null
-                    activeHeadKeyRef.current = nextRef?.attemptKey ?? null
-                    setPendingAttemptRef(nextRef)
-                    setPendingAttemptState(null)
-                    setActiveAttemptKey(null)
-                    setResumedAttemptBody(null)
-                    if (nextRef) {
-                        if (closingAttemptKeysRef.current.has(nextRef.attemptKey)) {
-                            setAttemptFeedback('Tentativa encerrada. O encerramento da outra tentativa pendente já está em andamento.')
-                            setIsCheckingAttempt(true)
-                        } else {
-                            setAttemptFeedback('Tentativa encerrada. Ainda há outra tentativa pendente em outra aba.')
-                            void checkPendingAttempt(nextRef)
-                        }
-                    } else {
-                        setAttemptFeedback('Tentativa encerrada sem venda gravada. Você já pode iniciar uma nova tentativa.')
-                        setIsCheckingAttempt(false)
-                    }
-                }
-                return
-            }
-            if (res.success && res.outcome === 'already_committed') {
-                if (activeHeadKeyRef.current === targetKey) {
-                    checkSeqRef.current += 1
-                    setPendingAttemptState({ attemptKey: targetKey, view: res.attempt })
-                    setAttemptFeedback('A venda original já foi confirmada para esta chave.')
-                    setIsCheckingAttempt(false)
-                }
-                return
-            }
-            if (checkSeqRef.current !== seq || activeHeadKeyRef.current !== targetKey) {
-                return
-            }
-            if (!res.success) {
-                setAttemptFeedback(res.message)
-                return
-            }
-            if (res.outcome === 'reservation_found') {
-                setPendingAttemptState((prev) =>
-                    prev?.attemptKey === targetKey && prev.view.status === 'committed'
-                        ? prev
-                        : { attemptKey: targetKey, view: res.attempt }
-                )
-                setAttemptFeedback('Reserva localizada no servidor. Retome a venda ou confirme o encerramento.')
-                return
-            }
-        } catch {
-            if (checkSeqRef.current === seq && activeHeadKeyRef.current === targetKey) {
-                setAttemptFeedback('A resposta do encerramento se perdeu. Consulte novamente pela mesma chave antes de tentar outra venda.')
-            }
-        } finally {
-            closingAttemptKeysRef.current.delete(targetKey)
-            if (
-                checkSeqRef.current === seq &&
-                !closingAttemptKeysRef.current.has(activeHeadKeyRef.current || '')
-            ) {
-                setIsCheckingAttempt(false)
-            }
-        }
+        await getController().handleClosePendingAttempt(closeExistingReservation)
     }
 
     const handleResumeReservedAttempt = () => {
@@ -434,20 +312,6 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
     const handleReset = (explicitAttemptKey?: unknown) => {
         const requestedKey = typeof explicitAttemptKey === 'string' ? explicitAttemptKey : null
         const keyToRemove = requestedKey || activeAttemptKey || null
-        if (keyToRemove) {
-            const isLockedOpenPix =
-                requestedKey &&
-                pendingAttemptRef?.attemptKey === requestedKey &&
-                pendingAttemptRef.modality === 'pix' &&
-                (!pendingAttemptView ||
-                    pendingAttemptView.status !== 'committed' ||
-                    pendingAttemptView.saleStatus === 'Em Aberto' ||
-                    pendingAttemptView.pixChargeStatus === 'PENDING' ||
-                    pendingAttemptView.saleStatus === null)
-            if (!isLockedOpenPix) {
-                removeStoredExpressAttemptRef(storeId, keyToRemove, undefined, currentUserId)
-            }
-        }
         setIsPaymentModalOpen(false)
         setCartItems([])
         setQuery('')
@@ -458,8 +322,7 @@ export default function PdvExpressInterface({ storeId, employees }: Props) {
         setForceIndicatedBy(false)
         setActiveAttemptKey(null)
         setResumedAttemptBody(null)
-        checkSeqRef.current += 1
-        refreshStoredAttempts()
+        getController().resetAttempt(keyToRemove, requestedKey)
         searchInputRef.current?.focus()
     }
 
