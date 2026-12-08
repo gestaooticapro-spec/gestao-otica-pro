@@ -8,7 +8,6 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
-  'Corrigido o bloqueio de vendas Experimental e Expressa quando a indicação não foi preenchida.',
   'O pré-atendimento do Portal da Torre usa a mesma digitação de graus das ordens de serviço e mostra o resultado junto do botão de envio.',
   'O Portal da Torre permite consultar atendimentos, acessar as medidas do cliente e preparar no computador atendimentos para a Torre.',
   'Criadas as opções por empresa para ativar o campo Indicado por e o módulo de Fechamento Diário (desligadas por padrão), com dependência automática entre os recursos e controle restrito a gerentes de loja e administradores.',
