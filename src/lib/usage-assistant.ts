@@ -69,6 +69,7 @@ export function getUsageDestinations(storeId: number, role: UsageRole, settings:
 }
 
 const requestSchema = z.object({
+  scope: z.literal('tower').optional(),
   storeId: z.number().int().positive().safe(),
   message: z.string().trim().min(1).max(USAGE_QUESTION_LIMIT),
   history: z.array(z.object({

@@ -91,6 +91,13 @@ Neosmart. O MB Optical deve conservar somente o backoffice e os endpoints de
 integração, incluindo os contratos versionados `/api/tower/v1/web/*`. A UI
 antiga da Torre só deve ser removida daqui depois da homologação do piloto.
 
+A ajuda do Portal da Torre usa a cópia versionada em
+[docs/conhecimento-torre-neosmart.md](docs/conhecimento-torre-neosmart.md).
+Ao atualizar os procedimentos, sincronize a cópia a partir de
+`..\torre-neosmart\docs\conhecimento-torre-neosmart.md` antes de publicar o GOP.
+O chat usa as credenciais de IA do assistente existente e orienta o uso a partir
+da base, sem acesso a registros operacionais ou comandos da Torre.
+
 ## WhatsApp
 
 O projeto tem duas partes separadas:

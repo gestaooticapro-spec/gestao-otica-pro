@@ -10,7 +10,7 @@ loader._load = function (...args: any[]) {
   if (args[0] === 'server-only') return {}
   return originalLoad.apply(this, args)
 }
-const { generateUsageAnswer } = require('../src/lib/server/usage-assistant') as typeof import('../src/lib/server/usage-assistant')
+const { generateUsageAnswer, generateTowerUsageAnswer } = require('../src/lib/server/usage-assistant') as typeof import('../src/lib/server/usage-assistant')
 loader._load = originalLoad
 
 const destinations = getUsageDestinations(3, 'store_operator', null)
@@ -322,5 +322,24 @@ test('cancelar a conversa impede consulta paga posterior', async () => {
     await assert.rejects(generateUsageAnswer({ ...input(), signal: controller.signal }), /usage_assistant_aborted/)
     assert.equal(calls.length, 1)
     assert.ok(calls[0].url.includes('generativelanguage'))
+  })
+})
+
+test('ajuda da Torre usa a base própria e não disponibiliza ações ao modelo', async () => {
+  await withProviders(async (calls) => {
+    process.env.OPENAI_API_KEY = 'mock-key'
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url: String(url), init: init! })
+      return openAIResponse()
+    }
+    const { message, history, signal } = input()
+    const result = await generateTowerUsageAnswer({ message, history, signal })
+    assert.deepEqual(result.destinations, [])
+    assert.equal(calls.length, 1)
+    const body = JSON.parse(String(calls[0].init.body))
+    assert.match(body.input[0].content, /Como baixar e abrir no tablet/)
+    assert.doesNotMatch(body.input[0].content, /CONDIÇÃO FINANCEIRA IMPORTANTE/)
+    assert.equal(body.tools, undefined)
+    assert.equal(body.store, false)
   })
 })

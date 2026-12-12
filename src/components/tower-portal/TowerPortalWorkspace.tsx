@@ -12,6 +12,7 @@ import type {
   TowerPortalSessionListItem,
   TowerPreAttendanceItem,
 } from '@/lib/actions/tower-portal.actions'
+import { TowerUsageAssistant } from '@/components/help/UsageAssistant'
 import TowerSessionsTab from '@/components/tower-portal/TowerSessionsTab'
 import TowerCustomersMeasurementsTab from '@/components/tower-portal/TowerCustomersMeasurementsTab'
 import TowerPreAttendanceTab from '@/components/tower-portal/TowerPreAttendanceTab'
@@ -43,6 +44,8 @@ const views = {
 } satisfies Record<TabId, { label: string; description: string; icon: typeof Activity }>
 
 const viewIds = Object.keys(views) as TabId[]
+const menuItemClass = 'relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-center text-[11px] font-semibold transition-colors sm:flex-row sm:gap-2 sm:text-sm xl:justify-start xl:px-3'
+const inactiveMenuItemClass = 'border-transparent text-slate-400 hover:bg-white/5 hover:text-white'
 const focusClass = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300'
 
 function formatDateTime(value: string) {
@@ -95,7 +98,7 @@ export default function TowerPortalWorkspace({ headerStatus, initialSessions, in
               <p className="truncate text-xs text-slate-400">{headerStatus.storeName}</p>
             </div>
           </div>
-          <nav aria-label="Navegação do Portal da Torre" className="grid grid-cols-3 gap-1.5 px-3 pb-3 sm:px-5 xl:grid-cols-1 xl:gap-2">
+          <nav aria-label="Navegação do Portal da Torre" className="grid grid-cols-2 gap-1.5 px-3 pb-3 sm:grid-cols-4 sm:px-5 xl:grid-cols-1 xl:gap-2">
             {viewIds.map(id => {
               const { icon: Icon, label } = views[id]
               const active = id === activeTab
@@ -105,9 +108,9 @@ export default function TowerPortalWorkspace({ headerStatus, initialSessions, in
                   type="button"
                   aria-current={active ? 'page' : undefined}
                   onClick={() => openView(id)}
-                  className={`relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-center text-[11px] font-semibold transition-colors sm:flex-row sm:gap-2 sm:text-sm xl:justify-start xl:px-3 ${focusClass} ${active
+                  className={`${menuItemClass} ${focusClass} ${active
                     ? 'border-cyan-300/30 bg-cyan-300/10 text-cyan-100'
-                    : 'border-transparent text-slate-400 hover:bg-white/5 hover:text-white'}`}
+                    : inactiveMenuItemClass}`}
                 >
                   {active && <span aria-hidden="true" className="absolute inset-y-3 left-0 w-0.5 rounded-r bg-cyan-300" />}
                   <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
@@ -120,6 +123,7 @@ export default function TowerPortalWorkspace({ headerStatus, initialSessions, in
                 </button>
               )
             })}
+            <TowerUsageAssistant storeId={headerStatus.storeId} storeName={headerStatus.storeName} className={`${menuItemClass} ${inactiveMenuItemClass} ${focusClass}`} />
           </nav>
 
           {headerStatus.userName && (

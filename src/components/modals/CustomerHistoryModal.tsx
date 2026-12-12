@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { X, Loader2, Search, User, Wallet, Glasses, MessageCircle, Calendar, CreditCard, AlertCircle, ChevronRight } from 'lucide-react'
 import { sendManualWhatsAppFromClient } from '@/lib/whatsapp/manual-client'
 import { toast } from 'sonner'
+import SsoticaHistory from '@/components/history/SsoticaHistory'
 import {
     sendCustomerFinancialSummaryWhatsApp,
     sendCustomerPrescriptionSummaryWhatsApp,
@@ -489,6 +490,7 @@ export default function CustomerHistoryModal({ isOpen, onClose, storeId }: Custo
                                 ) : activeTab === 'financeiro' ? (
                                     // === TAB FINANCEIRO ===
                                     <div className="space-y-4">
+                                        <SsoticaHistory storeId={storeId} customerId={selectedCustomer.id} />
                                         {financialData && financialData.totais.totalParcelas > 0 ? (
                                             <>
                                                 {/* Resumo Geral */}

@@ -45,7 +45,14 @@ function AssistantAnswer({ message, onOpen }: { message: Message; onOpen: (desti
   </>
 }
 
-function UsageAssistantDialog({ storeId, storeName, onClose }: { storeId: number; storeName: string; onClose: () => void }) {
+type AssistantProps = {
+  storeId: number
+  storeName: string
+  tower?: boolean
+  onAction?: (action: Extract<UsageDestination, { kind: 'action' }>['action']) => void
+}
+
+function UsageAssistantDialog({ storeId, storeName, tower, onAction, onClose }: AssistantProps & { onClose: () => void }) {
   const titleId = useId()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -57,7 +64,6 @@ function UsageAssistantDialog({ storeId, storeName, onClose }: { storeId: number
   const [pendingQuestion, setPendingQuestion] = useState('')
   const [error, setError] = useState('')
   const loading = Boolean(pendingQuestion)
-  const { openParcelaModal, openCustomerHistoryModal } = useModals()
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -81,10 +87,7 @@ function UsageAssistantDialog({ storeId, storeName, onClose }: { storeId: number
 
   const openDestination = (destination: UsageDestination) => {
     onClose()
-    if (destination.kind === 'action') {
-      if (destination.action === 'installments') openParcelaModal()
-      if (destination.action === 'customer-info') openCustomerHistoryModal()
-    }
+    if (destination.kind === 'action') onAction?.(destination.action)
   }
 
   const send = async (question: string) => {
@@ -103,6 +106,7 @@ function UsageAssistantDialog({ storeId, storeName, onClose }: { storeId: number
         signal: controller.signal,
         body: JSON.stringify({
           storeId,
+          scope: tower ? 'tower' : undefined,
           message,
           history: messages.slice(-USAGE_HISTORY_LIMIT).map(item => ({ role: item.role, content: item.content })),
         }),
@@ -113,7 +117,7 @@ function UsageAssistantDialog({ storeId, storeName, onClose }: { storeId: number
       }
       if (!controller.signal.aborted) {
         setMessages(previous => [...previous, { role: 'user', content: message }, {
-          role: 'assistant', content: result.answer, destinations: result.destinations, question: message, feedbackId: crypto.randomUUID(),
+          role: 'assistant', content: result.answer, destinations: result.destinations, question: message, feedbackId: tower ? undefined : crypto.randomUUID(),
         }])
       }
     } catch (cause) {
@@ -142,7 +146,11 @@ function UsageAssistantDialog({ storeId, storeName, onClose }: { storeId: number
       update('sent')
     } catch { update('error') }
   }
-  const suggestions = [
+  const suggestions = tower ? [
+    'Como enviar um pré-atendimento para a Torre?',
+    'Enviei pelo portal. Como abrir o atendimento no tablet?',
+    'Como provar armações no Visagismo?',
+  ] : [
     'Como faço uma venda de óculos?',
     'Como receber uma entrada depois de gerar o carnê?',
     'Como acompanho os óculos no laboratório?',
@@ -159,7 +167,7 @@ function UsageAssistantDialog({ storeId, storeName, onClose }: { storeId: number
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex shrink-0 items-center gap-3 border-b border-white/10 bg-gradient-to-r from-cyan-950/80 to-slate-900 px-4 py-4 sm:px-6">
         <div className="rounded-xl border border-cyan-300/20 bg-cyan-300/10 p-2.5 text-cyan-200"><Sparkles className="h-5 w-5" aria-hidden="true" /></div>
-        <div className="min-w-0 flex-1"><h2 id={titleId} className="text-base font-bold">Pergunte pra IA</h2><p className="truncate text-xs text-slate-400">Ajuda para usar o sistema · {storeName}</p></div>
+        <div className="min-w-0 flex-1"><h2 id={titleId} className="text-base font-bold">Pergunte pra IA</h2><p className="truncate text-xs text-slate-400">{tower ? 'Ajuda da Torre NeoSmart' : 'Ajuda para usar o sistema'} · {storeName}</p></div>
         <button type="button" disabled={loading} title="Nova conversa" aria-label="Iniciar nova conversa" onClick={() => { setMessages([]); setInput(''); setError(''); inputRef.current?.focus() }} className="rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-30"><RotateCcw className="h-4 w-4" /></button>
         <button type="button" onClick={onClose} title="Fechar conversa" aria-label="Fechar conversa" className="rounded-lg p-2 text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"><X className="h-5 w-5" /></button>
       </header>
@@ -176,7 +184,7 @@ function UsageAssistantDialog({ storeId, storeName, onClose }: { storeId: number
             <p className={`mb-2 text-[10px] font-bold uppercase tracking-wider ${message.role === 'user' ? 'text-cyan-300' : 'text-slate-400'}`}>{message.role === 'user' ? 'Você' : 'Assistente de uso'}</p>
             {message.role === 'assistant' ? <>
               <AssistantAnswer message={message} onOpen={openDestination} />
-              <div className="mt-4 border-t border-white/10 pt-3">
+              {message.feedbackId && <div className="mt-4 border-t border-white/10 pt-3">
                 {message.feedback === 'sent' ? <p role="status" className="text-xs text-emerald-300">Obrigado pelo seu feedback! Vamos trabalhar para melhorar sua experiência.</p> : <>
                   <button type="button" disabled={message.feedback === 'sending'} onClick={() => void reportAnswer(message)} className="inline-flex items-center gap-2 text-left text-xs text-slate-400 hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-50">
                     {message.feedback === 'sending' ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -184,7 +192,7 @@ function UsageAssistantDialog({ storeId, storeName, onClose }: { storeId: number
                   </button>
                   {message.feedback === 'error' && <p role="alert" className="mt-2 text-xs text-amber-300">Não foi possível registrar. Clique novamente para tentar.</p>}
                 </>}
-              </div>
+              </div>}
             </> : <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-100">{message.content}</p>}
           </div>)}
           {loading && <>
@@ -201,18 +209,35 @@ function UsageAssistantDialog({ storeId, storeName, onClose }: { storeId: number
           <textarea ref={inputRef} value={input} maxLength={USAGE_QUESTION_LIMIT} rows={2} disabled={loading} aria-label="Sua dúvida sobre o sistema" placeholder="Escreva sua dúvida…" onChange={event => setInput(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(input) } }} className="max-h-32 min-h-12 flex-1 resize-none bg-transparent px-2 py-1 text-sm leading-6 text-white outline-none placeholder:text-slate-500 disabled:opacity-50" />
           <button type="submit" disabled={loading || !input.trim()} aria-label="Enviar pergunta" className="rounded-lg bg-cyan-400 p-3 text-slate-950 transition hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500">{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</button>
         </div>
-        <p className="mt-2 text-center text-[11px] leading-4 text-slate-500">Você pode continuar o assunto. A conversa termina ao fechar esta janela.</p>
+        <p className="mt-2 text-center text-[11px] leading-4 text-slate-500">{tower ? 'Não inclua dados de clientes, receitas, senhas ou PINs.' : 'Você pode continuar o assunto. A conversa termina ao fechar esta janela.'}</p>
       </form>
     </div>
   </dialog>, document.body)
 }
 
-export default function UsageAssistant({ storeId, storeName }: { storeId: number; storeName: string }) {
+function UsageAssistantLauncher({ className, ...props }: AssistantProps & { className?: string }) {
+  const { storeId, tower } = props
   const [open, setOpen] = useState(false)
-  return <div className="mt-3">
-    <button type="button" onClick={() => setOpen(true)} className="inline-flex max-w-sm items-center justify-center gap-2 rounded-xl border border-cyan-300/15 bg-slate-950/40 px-4 py-2.5 text-xs font-medium leading-5 text-cyan-100/80 backdrop-blur-sm transition hover:border-cyan-300/40 hover:bg-cyan-400/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300" aria-haspopup="dialog">
-      <Sparkles className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" /><span>Não sabe como usar alguma função? <strong className="font-bold text-cyan-200">Pergunte pra IA</strong></span>
+  const button = (
+    <button type="button" onClick={() => setOpen(true)} className={className ?? 'inline-flex max-w-sm items-center justify-center gap-2 rounded-xl border border-cyan-300/15 bg-slate-950/40 px-4 py-2.5 text-xs font-medium leading-5 text-cyan-100/80 backdrop-blur-sm transition hover:border-cyan-300/40 hover:bg-cyan-400/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300'} aria-haspopup="dialog">
+            {tower ? <><Sparkles className="h-[18px] w-[18px] shrink-0" aria-hidden="true" /><span>Pergunte pra IA</span></> : <>
+        <Sparkles className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
+        <span>Não sabe como usar alguma função? <strong className="font-bold text-cyan-200">Pergunte pra IA</strong></span>
+      </>}
     </button>
-    {open && <UsageAssistantDialog key={storeId} storeId={storeId} storeName={storeName} onClose={() => setOpen(false)} />}
-  </div>
+  )
+  const dialog = open && <UsageAssistantDialog key={storeId} {...props} onClose={() => setOpen(false)} />
+  return tower ? <>{button}{dialog}</> : <div className="mt-3">{button}{dialog}</div>
+}
+
+export default function UsageAssistant(props: Pick<AssistantProps, 'storeId' | 'storeName'>) {
+  const { openParcelaModal, openCustomerHistoryModal } = useModals()
+  return <UsageAssistantLauncher {...props} onAction={action => {
+    if (action === 'installments') openParcelaModal()
+    if (action === 'customer-info') openCustomerHistoryModal()
+  }} />
+}
+
+export function TowerUsageAssistant(props: Pick<AssistantProps, 'storeId' | 'storeName'> & { className: string }) {
+  return <UsageAssistantLauncher {...props} tower />
 }

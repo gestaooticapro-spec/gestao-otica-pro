@@ -7,6 +7,7 @@ import { realizarBuscaUniversal, type ResultadoBusca } from '@/lib/actions/consu
 import { Search, Loader2, User, ShoppingCart, FileText, ArrowRight, Tag, Barcode, Package, Wrench } from 'lucide-react'
 import Link from 'next/link'
 import { currentPathWithSearch, withReturnTo } from '@/lib/return-navigation'
+import SsoticaHistory from '@/components/history/SsoticaHistory'
 
 const currency = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const date = (d: string) => new Date(d).toLocaleDateString('pt-BR')
@@ -19,8 +20,7 @@ export default function BuscaUniversal({ storeId }: { storeId: number }) {
     const searchParams = useSearchParams()
     const currentUrl = currentPathWithSearch(pathname, searchParams)
 
-    const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const valor = e.target.value
+    const handleSearch = (valor: string) => {
         setTermo(valor)
 
         const isNum = /^\d+$/.test(valor)
@@ -53,7 +53,7 @@ export default function BuscaUniversal({ storeId }: { storeId: number }) {
                             <input
                                 type="text"
                                 value={termo}
-                                onChange={handleSearch}
+                                onChange={e => handleSearch(e.target.value)}
                                 placeholder="Digite nome, CPF, código de barras ou número da OS..."
                                 className="w-full h-12 pl-12 pr-14 rounded-xl border border-white/10 bg-black/40 backdrop-blur-md shadow-inner text-lg font-bold text-white placeholder-slate-500 focus:ring-2 focus:ring-slate-400/30 focus:border-slate-400/30 transition-all outline-none"
                                 autoFocus
@@ -74,6 +74,7 @@ export default function BuscaUniversal({ storeId }: { storeId: number }) {
             </div>
 
             {/* 2. RESULTADOS */}
+            <SsoticaHistory storeId={storeId} search={termo} onSearchConsumer={() => handleSearch('CONSUMIDOR')} />
             {resultados && (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
 
@@ -138,10 +139,10 @@ export default function BuscaUniversal({ storeId }: { storeId: number }) {
                         ) : (
                             <div className="space-y-2">
                                 {resultados.vendas.map(v => (
-                                    <Link key={v.id} href={withReturnTo(`/dashboard/loja/${storeId}/vendas/${v.id}/experimental`, currentUrl)}>
+                                    <Link key={v.id} href={withReturnTo(`/dashboard/loja/${storeId}/vendas/${v.id}/${v.historica ? 'historico-importado' : 'experimental'}`, currentUrl)}>
                                         <div className="group bg-white/5 backdrop-blur-sm p-3 rounded-xl shadow-lg border border-white/10 hover:border-emerald-500/40 hover:bg-white/10 transition-all cursor-pointer">
                                             <div className="flex justify-between items-center mb-1">
-                                                <span className="font-black text-white text-sm">#{v.id}</span>
+                                                <span className="font-black text-white text-sm">{v.numeroOrigem ? `#${v.numeroOrigem} · Origem` : `#${v.id}`}</span>
                                                 <span className="text-[10px] font-bold text-slate-400 uppercase">{v.status}</span>
                                             </div>
                                             <p className="text-xs text-slate-400 truncate mb-2">{v.cliente}</p>

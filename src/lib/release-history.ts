@@ -8,6 +8,8 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
+  'A ficha do cliente permite consultar parcelas antigas do SSÓtica. A Busca Universal localiza vendas históricas pelo número de origem e abre o histórico, inclusive para o cadastro Consumidor Final.',
+  'O Portal da Torre ganhou um chat de ajuda com orientações para usar o portal, o tablet e as experiências da Torre.',
   'A impressão libera os controles do recibo, a montagem externa informa quando aguarda retorno e o fechamento finaliza a identificação das comissões da carteira já pagas.',
   'Corrigidos o retorno da montagem externa, a comissão provisória, os encargos na renegociação e a conferência dos valores do recibo.',
   'Cada colaborador pode receber a comissão da carteira conforme a baixa das parcelas. Nas vendas próprias, o principal recebido usa a taxa Garantida. Na comissão global, valem as taxas globais do colaborador.',

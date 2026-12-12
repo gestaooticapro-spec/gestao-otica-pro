@@ -58,7 +58,7 @@ const nextConfig = {
     experimental: {
         outputFileTracingIncludes: {
             '/apresentacao': ['./public/apresentacao/index.html'],
-            '/api/usage-assistant': ['./docs/BASE_CONHECIMENTO_GESTAO_OTICA_PRO.md'],
+            '/api/usage-assistant': ['./docs/BASE_CONHECIMENTO_GESTAO_OTICA_PRO.md', './docs/conhecimento-torre-neosmart.md'],
             '/api/public-usage-assistant': ['./docs/BASE_CONHECIMENTO_GESTAO_OTICA_PRO.md'],
         },
         serverActions: {

@@ -16,6 +16,7 @@ import { getDependentes, deleteDependente, saveDependente } from '@/lib/actions/
 import { useBackgroundPreference, BackgroundToggle } from '@/components/ui/BackgroundToggle';
 import CustomerPrescriptionHistoryModal from '@/components/modals/CustomerPrescriptionHistoryModal';
 import { maskCpfCnpj } from '@/lib/customer-document';
+import SsoticaHistory from '@/components/history/SsoticaHistory';
 
 type Customer = Database['public']['Tables']['customers']['Row'];
 type Dependente = Database['public']['Tables']['dependentes']['Row'];
@@ -699,6 +700,7 @@ export default function StoreClientPage() {
                                 </div>
                             ) : (
                                 <>
+                                    {activeTab === 'principal' && currentCustomer?.id && <SsoticaHistory storeId={storeId} customerId={currentCustomer.id} />}
                                     {activeTab === 'principal' && (
                                         <div className={cardStyle}>
                                             <AbaPrincipal

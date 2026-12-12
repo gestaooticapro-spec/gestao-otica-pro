@@ -114,7 +114,7 @@ export async function getAlertasOperacionais(storeId: number): Promise<Dashboard
 
 export type ResultadoBusca = {
     clientes: { id: number; nome: string; cpf: string | null; fone: string | null }[]
-    vendas: { id: number; data: string; valor: number; status: string; cliente: string }[]
+    vendas: { id: number; data: string; valor: number; status: string; cliente: string; historica: boolean; numeroOrigem: string | null }[]
     os: { id: number; venda_id: number | null; protocolo: string | null; data: string; cliente: string; status: string }[]
     produtos: { id: number; tipo: string; nome: string; preco: number; estoque: number; codigo: string | null }[]
 }
@@ -201,13 +201,13 @@ export async function realizarBuscaUniversal(termo: string, storeId: number): Pr
         // CORREÇÃO: Cast as any na query de vendas
         let queryVendasA = (supabaseAdmin
             .from('vendas') as any)
-            .select('id, created_at, valor_final, status, customers!inner(full_name)')
+            .select('id, created_at, valor_final, status, is_historical_import, import_source_record_key, customers!inner(full_name)')
             .eq('store_id', storeId)
-            .limit(5)
+            .limit(cleanTerm.toLowerCase() === 'consumidor' ? 100 : 5)
             .order('created_at', { ascending: false })
 
         if (isNumeric) {
-            queryVendasA = queryVendasA.eq('id', cleanTerm)
+            queryVendasA = queryVendasA.or(`id.eq.${cleanTerm},and(is_historical_import.eq.true,import_source_system.eq.ssotica,import_source_record_key.eq.${cleanTerm})`)
         } else {
             queryVendasA = queryVendasA.ilike('customers.full_name', `%${cleanTerm}%`)
         }
@@ -216,7 +216,7 @@ export async function realizarBuscaUniversal(termo: string, storeId: number): Pr
         if (responsavelIds.length > 0) {
             promisesVendas.push(
                 (supabaseAdmin.from('vendas') as any)
-                    .select('id, created_at, valor_final, status, customers(full_name)')
+                    .select('id, created_at, valor_final, status, is_historical_import, import_source_record_key, customers(full_name)')
                     .eq('store_id', storeId)
                     .in('customer_id', responsavelIds)
                     .limit(5)
@@ -234,6 +234,8 @@ export async function realizarBuscaUniversal(termo: string, storeId: number): Pr
                     data: v.created_at,
                     valor: v.valor_final,
                     status: v.status,
+                    historica: Boolean(v.is_historical_import),
+                    numeroOrigem: v.import_source_record_key || null,
                     cliente: v.customers?.full_name || 'N/A'
                 })
             }
