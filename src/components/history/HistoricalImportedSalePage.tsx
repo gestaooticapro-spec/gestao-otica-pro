@@ -17,7 +17,7 @@ const formatDate = (value: string | null | undefined) => {
 
 export default function HistoricalImportedSalePage({ data, storeId }: { data: VendaPageData; storeId: number }) {
   const router = useRouter()
-  const { venda, customer, financiamento, vendaItens } = data
+  const { venda, customer, financiamento, vendaItens, composicaoSsotica: origem } = data
   const entradaHistorica = Number((venda as any).historical_entry_amount || 0)
   const parcelasPendentes = financiamento?.financiamento_parcelas.filter((parcela: any) => {
     const status = String(parcela.status || '').toLowerCase()
@@ -59,13 +59,28 @@ export default function HistoricalImportedSalePage({ data, storeId }: { data: Ve
           <div className="rounded-xl border border-amber-500/20 bg-black/20 px-4 py-3 text-right">
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{situacaoCarne}</p>
             <p className="text-xl font-black text-amber-300">{formatCurrency(saldoCarneAberto)}</p>
-            <p className="mt-1 text-[10px] text-slate-500">Saldo da venda: {formatCurrency(0)}</p>
+            {!origem && <p className="mt-1 text-[10px] text-slate-500">Saldo da venda: {formatCurrency(0)}</p>}
           </div>
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-4"><ShoppingBag className="mb-2 h-4 w-4 text-indigo-300" /><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Valor original</p><p className="mt-1 text-lg font-black text-white">{formatCurrency(venda.valor_total)}</p></div>
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-4"><Landmark className="mb-2 h-4 w-4 text-emerald-300" /><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Entrada anterior</p><p className="mt-1 text-lg font-black text-white">{formatCurrency(entradaHistorica)}</p></div>
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+            <ShoppingBag className="mb-2 h-4 w-4 text-indigo-300" />
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{origem ? 'Valor final da venda' : 'Valor original'}</p>
+            <p className="mt-1 text-lg font-black text-white">{formatCurrency(origem ? venda.valor_final : venda.valor_total)}</p>
+            {origem && Boolean(venda.valor_desconto) && (
+              <div className="mt-2 text-sm text-slate-300">
+                <p>Valor original {formatCurrency(venda.valor_total)}</p>
+                <p>{venda.valor_desconto < 0 ? 'Acréscimo' : 'Desconto'} {formatCurrency(Math.abs(venda.valor_desconto))}</p>
+              </div>
+            )}
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+            <Landmark className="mb-2 h-4 w-4 text-emerald-300" />
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{origem && !origem.entrada ? 'Pagamento no SSÓtica' : 'Entrada anterior'}</p>
+            <p className="mt-1 text-lg font-black text-white">{origem ? `${origem.meio} · ${formatCurrency(origem.valor)}` : formatCurrency(entradaHistorica)}</p>
+            {origem && <p className="mt-2 text-sm text-slate-300">Carnê original {formatCurrency(origem.carne)}</p>}
+          </div>
           <div className="rounded-2xl border border-white/10 bg-white/5 p-4"><Calendar className="mb-2 h-4 w-4 text-sky-300" /><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Data da venda</p><p className="mt-1 text-lg font-black text-white">{formatDate(venda.created_at)}</p></div>
         </div>
 
