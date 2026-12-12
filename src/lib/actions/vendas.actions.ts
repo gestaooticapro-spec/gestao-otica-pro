@@ -95,6 +95,7 @@ export type SaveSOResult = {
 // ==============================================================================
 
 export type VendaPageData = {
+  composicaoSsotica?: { meio: string; valor: number; entrada: boolean; carne: number }
   venda: Venda
   customer: Customer | null
   employee: Employee | null
@@ -1413,7 +1414,30 @@ export async function getVendaPageData(
       }
     }
 
+    // Espelho informativo apenas para as vendas conciliadas da Discovery.
+    let composicaoSsotica: VendaPageData['composicaoSsotica']
+    const historica = venda as Venda
+    if (historica.is_historical_import && historica.import_source_system === 'ssotica'
+      && historica.import_batch_id === '56128039-84f2-7c55-7555-362bef57e4a1'
+      && historica.tenant_id && historica.import_source_record_key && [14, 15].includes(storeId)) {
+      const { data: original, error } = await supabaseAdmin
+        .from('ssotica_composicao_venda' as never)
+        .select('meio,valor,entrada,carne')
+        .eq('tenant_id', historica.tenant_id)
+        .eq('store_id', storeId)
+        .eq('lote', historica.import_batch_id)
+        .eq('origem', historica.import_source_record_key)
+        .eq('venda_id', vendaId)
+        .maybeSingle()
+      if (error) console.error('Falha ao consultar composição do SSÓtica', error.code)
+      const resumo = original as VendaPageData['composicaoSsotica'] | null
+      if (resumo && Math.round((resumo.valor + resumo.carne) * 100) === Math.round(historica.valor_final * 100)) {
+        composicaoSsotica = resumo
+      }
+    }
+
     const data: VendaPageData = {
+      composicaoSsotica,
       venda,
       customer: customerRes.data,
       employee: employeeRes.data,

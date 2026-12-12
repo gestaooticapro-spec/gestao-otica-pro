@@ -8,6 +8,7 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
+  'O histórico da Discovery detalha o acréscimo e a forma de pagamento das vendas conferidas no SSÓtica, sem lançar novos recebimentos.',
   'A coluna A receber do carnê mostra o saldo restante após cada pagamento parcial e zero nas parcelas quitadas.',
   'O carnê detalha as parcelas pagas no SSÓtica com valor recebido, data, forma de pagamento e ajustes.',
   'O histórico mostra uma única vez as receitas do SSÓtica vinculadas às ordens de serviço.',
