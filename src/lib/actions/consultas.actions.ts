@@ -121,7 +121,7 @@ export type ResultadoBusca = {
 
 export async function realizarBuscaUniversal(termo: string, storeId: number): Promise<ResultadoBusca> {
     const supabaseAdmin = createAdminClient()
-    const cleanTerm = termo.trim()
+    const cleanTerm = termo.trim().replace(/^#\s*(?=\d+$)/, '')
 
     const resultados: ResultadoBusca = { clientes: [], vendas: [], os: [], produtos: [] }
 
@@ -207,7 +207,7 @@ export async function realizarBuscaUniversal(termo: string, storeId: number): Pr
             .order('created_at', { ascending: false })
 
         if (isNumeric) {
-            queryVendasA = queryVendasA.or(`id.eq.${cleanTerm},and(is_historical_import.eq.true,import_source_system.eq.ssotica,import_source_record_key.eq.${cleanTerm})`)
+            queryVendasA = queryVendasA.or(`id.eq.${cleanTerm},and(import_source_system.eq.ssotica,import_source_record_key.eq.${cleanTerm})`)
         } else {
             queryVendasA = queryVendasA.ilike('customers.full_name', `%${cleanTerm}%`)
         }

@@ -28,6 +28,9 @@ export default function HistoricalImportedSalePage({ data, storeId }: { data: Ve
     0
   )
   const temParcelasPendentes = parcelasPendentes.length > 0
+  const temParcelas = Boolean(financiamento?.financiamento_parcelas.length)
+  const situacaoCarne = !temParcelas ? 'Sem parcelas importadas'
+    : temParcelasPendentes ? 'Carnê em aberto' : 'Carnê quitado'
 
   const handleBack = () => {
     if (window.history.length > 1) router.back()
@@ -45,11 +48,16 @@ export default function HistoricalImportedSalePage({ data, storeId }: { data: Ve
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">Venda histórica importada</p>
               <h1 className="mt-1 text-xl font-black text-white">{customer?.full_name || 'Cliente'} <span className="font-mono text-amber-300">#{venda.id}</span></h1>
-              <p className="mt-1 text-xs text-slate-400">Registro trazido de {String((venda as any).import_source_system || 'sistema anterior')} em {formatDate(venda.created_at)}.</p>
+              <p className="mt-1 text-xs text-slate-400">
+                {venda.import_source_system === 'ssotica' && venda.import_source_record_key
+                  ? `SSÓtica #${venda.import_source_record_key}`
+                  : venda.import_source_system || 'Sistema anterior'}
+                {' · Venda de '}{formatDate(venda.created_at)}
+              </p>
             </div>
           </div>
           <div className="rounded-xl border border-amber-500/20 bg-black/20 px-4 py-3 text-right">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Carnê em aberto</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{situacaoCarne}</p>
             <p className="text-xl font-black text-amber-300">{formatCurrency(saldoCarneAberto)}</p>
             <p className="mt-1 text-[10px] text-slate-500">Saldo da venda: {formatCurrency(0)}</p>
           </div>

@@ -551,8 +551,8 @@ export async function generateCustomerPrescriptionSummaryPDF(data: CustomerPresc
     doc.setFontSize(6.2)
     doc.setTextColor(15, 23, 42)
     const cardTitle = data.subjectLabel.trim() !== data.customerName.trim()
-      ? `${data.subjectLabel} - ${formatDateBR(rx.dataCompra)}`
-      : formatDateBR(rx.dataCompra)
+      ? `${data.subjectLabel} - ${(rx.dataCompra ? formatDateBR(rx.dataCompra) : "Data do exame não informada")}`
+      : (rx.dataCompra ? formatDateBR(rx.dataCompra) : "Data do exame não informada")
     doc.text(cardTitle, 13, y + 4.5)
 
     doc.setFont('helvetica', 'normal')

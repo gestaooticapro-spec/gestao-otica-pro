@@ -1,5 +1,7 @@
 
 'use server'
+import type { ImportedReceipt } from '@/lib/imported-receipt'
+import { importedPrescription, linkedOrder, mergeOrderNotes, orderHistoryDate } from '@/lib/imported-prescription'
 import { operationalAccess } from '@/lib/server/operational-store'
 
 
@@ -102,7 +104,7 @@ export type VendaPageData = {
   // Um recebimento pode ser distribuído entre várias parcelas. Esta lista
   // preserva o valor efetivamente entregue pelo cliente, antes da distribuição.
   receiptOperations: any[]
-  financiamento: (Financiamento & { financiamento_parcelas: Array<FinanciamentoParcela & { reversible_receipt_operation?: any }> }) | null
+  financiamento: (Financiamento & { financiamento_parcelas: Array<FinanciamentoParcela & { reversible_receipt_operation?: any; imported_receipt?: ImportedReceipt | null }> }) | null
   storeSettings: StoreSettings
   dependentes: Dependente[]
   oftalmologistas: Oftalmologista[]
@@ -1385,11 +1387,27 @@ export async function getVendaPageData(
 
     if (financiamentoData?.id && Array.isArray(financiamentoData.financiamento_parcelas)) {
       const reversalMetadata = await getReceiptReversalMetadata(supabaseAdmin, [financiamentoData.id])
+      const importedById = new Map<number, ImportedReceipt>()
+      const sale = venda as Venda
+      if (sale.import_source_system === 'ssotica' && sale.tenant_id) {
+        const { data: receipts, error: receiptError } = await supabaseAdmin
+          .from('ssotica_recebimentos_importados' as never)
+          .select('parcela_id, recebido, recebido_em, forma, acrescimo, desconto, multa, juros')
+          .eq('tenant_id', sale.tenant_id)
+          .eq('store_id', storeId)
+          .eq('venda_id', sale.id)
+          .eq('financiamento_id', financiamentoData.id)
+        if (receiptError) console.error('Detalhes de baixa do SSÓtica indisponíveis', receiptError.code)
+        for (const receipt of (receipts || []) as ImportedReceipt[]) {
+          importedById.set(Number(receipt.parcela_id), receipt)
+        }
+      }
 
       financiamentoData = {
         ...financiamentoData,
         financiamento_parcelas: financiamentoData.financiamento_parcelas.map((parcela: any) => ({
           ...parcela,
+          imported_receipt: importedById.get(Number(parcela.id)) || null,
           reversible_receipt_operation: reversalMetadata.get(Number(parcela.id)) || null,
         })),
       }
@@ -3087,7 +3105,9 @@ export async function getSalesList(storeId: number, options?: SalesFilterOptions
   const supabaseAdmin = createAdminClient({ noStore: true })
 
   const mode = options?.mode || 'pendencias'
-  const search = options?.search
+  const term = options?.search?.trim()
+  const search = term?.replace(/^#\s*(?=\d+$)/, '')
+  const saleNumber = mode === 'historico' && search && /^\d+$/.test(search) ? search : null
 
   try {
     let query = supabaseAdmin
@@ -3131,6 +3151,9 @@ export async function getSalesList(storeId: number, options?: SalesFilterOptions
       
       if (isNumeric) {
         conditions.push(`id.eq.${search}`)
+        if (saleNumber) {
+          conditions.push(`and(import_source_system.eq.ssotica,import_source_record_key.eq.${saleNumber})`)
+        }
       }
       
       if (customerIds.length > 0) {
@@ -3172,6 +3195,12 @@ export async function getSalesList(storeId: number, options?: SalesFilterOptions
     const { data, error } = await query
 
     if (error) throw error
+    if (saleNumber && data) {
+      const exactMatch = (sale: { id: number; import_source_system: string | null; import_source_record_key: string | null }) =>
+        String(sale.id) === saleNumber ||
+        (sale.import_source_system === 'ssotica' && sale.import_source_record_key === saleNumber)
+      data.sort((a, b) => Number(exactMatch(b)) - Number(exactMatch(a)))
+    }
 
     return { success: true, data }
   } catch (error: any) {
@@ -4811,7 +4840,7 @@ export async function getCustomerPrescriptionHistory(
     let query = supabaseAdmin
       .from('service_orders')
       .select(`
-            id, created_at,
+            id, created_at, venda_id, obs_os, data_receita, protocolo_fisico, venda_origem:vendas!service_orders_venda_id_fkey(import_source_system),
             receita_longe_od_esferico, receita_longe_od_cilindrico, receita_longe_od_eixo,
             receita_longe_oe_esferico, receita_longe_oe_cilindrico, receita_longe_oe_eixo,
             receita_perto_od_esferico, receita_perto_od_cilindrico, receita_perto_od_eixo,
@@ -4850,9 +4879,10 @@ export async function getCustomerPrescriptionHistory(
 
     const serviceOrderHistory = (data || []).map((item: any) => ({
       ...item,
+      created_at: orderHistoryDate(item),
       source: 'service_order' as const,
-      source_label: 'OS anterior',
-      service_description: null,
+      source_label: item.venda_origem?.import_source_system === 'ssotica' ? 'OS ' + item.protocolo_fisico + ' · SSÓtica' : 'OS anterior',
+      service_description: item.venda_origem?.import_source_system === 'ssotica' ? item.obs_os : null,
     }))
 
     // Receitas migradas pertencem apenas ao titular: dependentes nao existiam no sistema legado.
@@ -4861,7 +4891,7 @@ export async function getCustomerPrescriptionHistory(
     const { data: legacyData, error: legacyError } = await (supabaseAdmin
       .from('customer_prescription_history') as any)
       .select(`
-        id, created_at, prescription_date, service_description,
+        id, source_system, historical_sale_id, source_service_order_id, created_at, prescription_date, service_description,
         receita_longe_od_esferico, receita_longe_od_cilindrico, receita_longe_od_eixo,
         receita_longe_oe_esferico, receita_longe_oe_cilindrico, receita_longe_oe_eixo,
         receita_perto_od_esferico, receita_perto_od_cilindrico, receita_perto_od_eixo,
@@ -4877,17 +4907,26 @@ export async function getCustomerPrescriptionHistory(
       return serviceOrderHistory
     }
 
-    const legacyHistory = (legacyData || []).map((item: any) => ({
-      ...item,
-      created_at: item.prescription_date || item.created_at,
-      receita_adicao: item.receita_adicao_od || item.receita_adicao_oe || null,
-      oftalmologistas: null,
-      source: 'legacy_import' as const,
-      source_label: 'Sistema anterior',
-    }))
+    const legacyHistory = (legacyData || []).filter((item: any) => {
+      const order = linkedOrder(serviceOrderHistory, item)
+      if (!order) return true
+      order.service_description = mergeOrderNotes(order.service_description, importedPrescription(item).description)
+      return false
+    }).map((item: any) => {
+      const imported = importedPrescription(item)
+      return {
+        ...item,
+        created_at: imported.date,
+        service_description: imported.description,
+        receita_adicao: item.receita_adicao_od || item.receita_adicao_oe || null,
+        oftalmologistas: null,
+        source: 'legacy_import' as const,
+        source_label: 'Sistema anterior',
+      }
+    })
 
     return [...serviceOrderHistory, ...legacyHistory]
-      .sort((left, right) => new Date(right.created_at).getTime() - new Date(left.created_at).getTime()) as PrescriptionHistoryItem[]
+      .sort((left, right) => (Date.parse(right.created_at) || 0) - (Date.parse(left.created_at) || 0)) as PrescriptionHistoryItem[]
   } catch (e) {
     return []
   }

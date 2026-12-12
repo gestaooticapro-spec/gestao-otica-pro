@@ -84,7 +84,7 @@ export default function PrescriptionHistoryModal({
                 <div className="flex justify-between items-start mb-3 border-b border-gray-100 pb-2">
                   <div className="flex gap-4">
                     <span className="flex items-center gap-1 text-xs font-bold text-blue-700 bg-blue-50 px-2 py-1 rounded">
-                      <Calendar className="h-3 w-3" /> {formatDate(item.created_at)}
+                      <Calendar className="h-3 w-3" /> {item.created_at ? formatDate(item.created_at) : "Data do exame não informada"}
                     </span>
                     <span className={`flex items-center gap-1 text-xs font-medium px-2 py-1 rounded ${item.source === 'legacy_import' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
                       {item.source_label}

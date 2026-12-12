@@ -184,7 +184,7 @@ export default function CustomerPrescriptionHistoryModal({
 
     async function handleDelete(rx: PrescriptionSummary, patient: string) {
         if (!customerId || rx.origem !== 'avulso' || deletingId !== null) return
-        if (!window.confirm(`Apagar permanentemente o grau avulso de ${patient}, de ${formatDate(rx.dataCompra)}?`)) return
+        if (!window.confirm(`Apagar permanentemente o grau avulso de ${patient}, de ${rx.dataCompra ? formatDate(rx.dataCompra) : "Data do exame não informada"}?`)) return
 
         const request = ++deleteRequest.current
         setDeletingId(rx.id)
@@ -317,7 +317,7 @@ export default function CustomerPrescriptionHistoryModal({
                                             </div>
                                             <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/20 bg-sky-500/10 px-2.5 py-1 text-[11px] font-bold text-sky-200">
                                                 <Calendar className="h-3.5 w-3.5" />
-                                                {formatDate(rx.dataCompra)}
+                                                {rx.dataCompra ? formatDate(rx.dataCompra) : "Data do exame não informada"}
                                             </div>
                                             <p className="text-[11px] text-slate-500">
                                                 {originLabel(rx)}

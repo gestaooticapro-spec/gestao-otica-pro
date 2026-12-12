@@ -142,7 +142,7 @@ export default function BuscaUniversal({ storeId }: { storeId: number }) {
                                     <Link key={v.id} href={withReturnTo(`/dashboard/loja/${storeId}/vendas/${v.id}/${v.historica ? 'historico-importado' : 'experimental'}`, currentUrl)}>
                                         <div className="group bg-white/5 backdrop-blur-sm p-3 rounded-xl shadow-lg border border-white/10 hover:border-emerald-500/40 hover:bg-white/10 transition-all cursor-pointer">
                                             <div className="flex justify-between items-center mb-1">
-                                                <span className="font-black text-white text-sm">{v.numeroOrigem ? `#${v.numeroOrigem} · Origem` : `#${v.id}`}</span>
+                                                <span className="font-black text-white text-sm">{v.numeroOrigem ? `MB #${v.id} · Origem #${v.numeroOrigem}` : `#${v.id}`}</span>
                                                 <span className="text-[10px] font-bold text-slate-400 uppercase">{v.status}</span>
                                             </div>
                                             <p className="text-xs text-slate-400 truncate mb-2">{v.cliente}</p>

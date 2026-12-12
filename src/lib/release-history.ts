@@ -8,6 +8,12 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
+  'A coluna A receber do carnê mostra o saldo restante após cada pagamento parcial e zero nas parcelas quitadas.',
+  'O carnê detalha as parcelas pagas no SSÓtica com valor recebido, data, forma de pagamento e ajustes.',
+  'O histórico mostra uma única vez as receitas do SSÓtica vinculadas às ordens de serviço.',
+  'O histórico de receitas do SSÓtica distingue a validade da receita da data do exame e indica quando essa data está ausente.',
+  'O Histórico de Vendas e a Busca Universal mostram os números do MB Optical e do SSÓtica e permitem buscar por qualquer um deles, inclusive nas vendas importadas que continuam em operação.',
+  'A venda histórica mostra “Carnê quitado” quando todas as parcelas estão pagas.',
   'A ficha do cliente permite consultar parcelas antigas do SSÓtica. A Busca Universal localiza vendas históricas pelo número de origem e abre o histórico, inclusive para o cadastro Consumidor Final.',
   'O Portal da Torre ganhou um chat de ajuda com orientações para usar o portal, o tablet e as experiências da Torre.',
   'A impressão libera os controles do recibo, a montagem externa informa quando aguarda retorno e o fechamento finaliza a identificação das comissões da carteira já pagas.',

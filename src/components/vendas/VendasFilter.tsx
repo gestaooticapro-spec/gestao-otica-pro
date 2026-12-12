@@ -61,8 +61,8 @@ export default function VendasFilter() {
     // EFEITO REATIVO (DEBOUNCE) PARA A BUSCA
     useEffect(() => {
         const timer = setTimeout(() => {
-            // Só aplica o filtro automaticamente se limpar o campo ou digitar >= 3 letras
-            if (search.length >= 3 || search.length === 0) {
+            const buscaPorNumero = mode === 'historico' && /^#?\s*\d+$/.test(search.trim())
+            if (buscaPorNumero || search.length >= 3 || search.length === 0) {
                 // Verifica se a URL já está com esse valor de busca para não rodar à toa
                 const urlSearch = searchParams.get('search') || '';
                 if (search !== urlSearch) {
@@ -153,7 +153,7 @@ export default function VendasFilter() {
                         type="text"
                         value={search}
                         onChange={e => setSearch(e.target.value)}
-                        placeholder="Buscar por nome do cliente (mín. 3 letras)..."
+                        placeholder={mode === 'historico' ? 'Cliente, nº MB, nº SSÓtica ou OS' : 'Buscar por nome do cliente (mín. 3 letras)...'}
                         className="w-full h-10 pl-9 pr-14 rounded-lg bg-slate-900/50 border border-white/10 text-white text-sm focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/50 placeholder:text-slate-600 transition-all font-medium"
                     />
                     {search && (
