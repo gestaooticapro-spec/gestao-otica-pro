@@ -25,17 +25,19 @@ import { Database } from '@/lib/database.types'
 import { Calendar, ClipboardList, AlertTriangle, CheckCircle2, Wallet, DollarSign, X, RefreshCw, Trash2, Calculator, Loader2, MessageCircle, Printer, RotateCcw, QrCode } from 'lucide-react'
 import EmployeeAuthModal from '@/components/modals/EmployeeAuthModal'
 import UpdateCpfModal from '@/components/modals/UpdateCpfModal'
+import type { ImportedReceipt } from '@/lib/imported-receipt'
 import CollapsibleBox from './CollapsibleBox'
 import { getNewInstallmentLateNotice } from '@/lib/actions/installment-late-charges.actions'
 import { InstallmentLateCharges } from '@/components/financeiro/InstallmentLateCharges'
 import { useStoreModules } from '@/lib/contexts/StoreModulesContext'
 import { toast } from 'sonner'
 import { getLocalDateKey, getSuggestedFirstDueDate } from '@/lib/financing-dates'
-import { getDefaultPartialReceiptStrategy, getInstallmentChargeTotal, getInstallmentOutstanding, getInstallmentReceiptPreview } from '@/lib/installment-balance'
+import { getDefaultPartialReceiptStrategy, getInstallmentOutstanding, getInstallmentReceiptPreview } from '@/lib/installment-balance'
 import { getPixInstallmentActionLabel, shouldOpenExistingPixInstallmentCharge } from '@/lib/pix/installment-charge-presentation'
 
 type Financiamento = Database['public']['Tables']['financiamento_loja']['Row']
 type FinanciamentoParcela = Database['public']['Tables']['financiamento_parcelas']['Row'] & {
+    imported_receipt?: ImportedReceipt | null
     reversible_receipt_operation?: ReversibleReceiptOperation | null
     valor_pago?: number | null
 }
@@ -324,6 +326,7 @@ export default function FinanciamentoBox({
         : diferencaRenegociacao < 0
             ? 'O novo saldo não pode superar o saldo atual do carnê.'
             : 'O valor só pode ser reduzido quando a venda estiver Em Aberto.'
+    const carneQuitado = isQuitado && Boolean(financiamento?.financiamento_parcelas.length)
     const temParcelaPaga = financiamento?.financiamento_parcelas.some(p => p.status === 'Pago')
     const hasNextPendingInstallment = (parcela: FinanciamentoParcela) =>
         (financiamento?.financiamento_parcelas || []).some((candidate) =>
@@ -334,29 +337,16 @@ export default function FinanciamentoBox({
     const recebimentosDoCarne = receiptOperations.filter((operation) => operation.state === 'completed' && !operation.reversed_at)
     const parcelasPorId = new Map((financiamento?.financiamento_parcelas || []).map((parcela) => [parcela.id, parcela]))
     const installmentIdsKey = (financiamento?.financiamento_parcelas || []).map((parcela) => parcela.id).join(',')
-    const recebidoAntesPorParcela = new Map<number, number>()
-    const recebimentosPorParcela = new Map<number, Array<{ valor: number; saldoAntes: number; data: string; forma: string; transferido: number }>>()
+    const recebimentosPorParcela = new Map<number, Array<{ valor: number; data: string; forma: string; transferido: number }>>()
     for (const operation of [...recebimentosDoCarne].sort((a, b) => String(a.received_on).localeCompare(String(b.received_on)) || a.id - b.id)) {
         const origem = parcelasPorId.get(operation.origin_installment_id)
         if (!origem) continue
-        const pagoAntes = recebidoAntesPorParcela.get(origem.id) || 0
-        const snapshotOrigem = Array.isArray(operation.installments_before)
-            ? operation.installments_before.find((item) => Number(item.id) === Number(origem.id))
-            : undefined
-        const saldoAntes = snapshotOrigem
-            ? getInstallmentOutstanding(snapshotOrigem)
-            : Math.max(0, getInstallmentChargeTotal(origem) - pagoAntes - Number(origem.valor_transferido_saida || 0))
         recebimentosPorParcela.set(origem.id, [...(recebimentosPorParcela.get(origem.id) || []), {
             valor: Number(operation.received_amount || 0),
-            saldoAntes,
             data: operation.received_on,
             forma: operation.payment_method,
             transferido: Number(operation.transferred_amount || 0),
         }])
-        for (const pagamento of pagamentos.filter((item) => Number(item.receipt_operation_id) === operation.id && item.parcela_id)) {
-            const parcelaId = Number(pagamento.parcela_id)
-            recebidoAntesPorParcela.set(parcelaId, (recebidoAntesPorParcela.get(parcelaId) || 0) + Number(pagamento.valor_pago || 0))
-        }
     }
     const valorRecebidoCarne = (financiamento?.financiamento_parcelas || [])
         .reduce((total, parcela) => total + Number(parcela.valor_pago || 0), 0)
@@ -539,7 +529,7 @@ export default function FinanciamentoBox({
                                 <ClipboardList className="h-4 w-4" />
                             </div>
                             <div>
-                                <h3 className="text-sm font-bold text-amber-400">Carnê Ativo</h3>
+                                <h3 className="text-sm font-bold text-amber-400">{carneQuitado ? 'Carnê quitado' : 'Carnê Ativo'}</h3>
                             </div>
                         </div>
                         {!disabled && !isQuitado && !isHistoricalImport && (
@@ -592,9 +582,9 @@ export default function FinanciamentoBox({
                             const valorRestante = getInstallmentOutstanding(p)
                             const isParcialmentePaga = !isPago && valorPago > 0.01
                             const recibosDaParcela = recebimentosPorParcela.get(p.id) || []
+                            const anterior = p.imported_receipt
                             const idsDasOperacoes = new Set(pagamentos.filter(payment => payment.parcela_id === p.id).map(payment => payment.receipt_operation_id))
                             const operacoesParaEnviar = recebimentosDoCarne.filter(operation => idsDasOperacoes.has(operation.id))
-                            const valorAReceber = recibosDaParcela[0]?.saldoAntes ?? valorRestante
                             const isAtrasado = !isPago && new Date(p.data_vencimento) < new Date(new Date().setHours(0, 0, 0, 0));
                             const pixCharge = pixCharges[Number(p.id)]
                             const shouldOpenPixCharge = pixProvider === 'sicredi'
@@ -628,9 +618,8 @@ export default function FinanciamentoBox({
                                             ) : null}
                                         </div>
                                     </div>
-                                    <div className={`text-xs font-bold ${valorAReceber > 0.01 ? 'text-amber-300' : 'text-slate-500'}`}>
-                                        R$ {formatCurrency(valorAReceber)}
-                                        {isParcialmentePaga ? <p className="mt-0.5 text-[9px] font-medium text-slate-500">Atual: {formatCurrency(valorRestante)}</p> : null}
+                                    <div className={`text-xs font-bold ${valorRestante > 0.01 ? 'text-amber-300' : 'text-slate-500'}`}>
+                                        R$ {formatCurrency(valorRestante)}
                                     </div>
                                     <div className="space-y-1">
                                         {recibosDaParcela.length ? recibosDaParcela.map((recibo, index) => (
@@ -639,7 +628,18 @@ export default function FinanciamentoBox({
                                                 <p className="text-[9px] text-slate-500">{formatDate(recibo.data)} · {recibo.forma}</p>
                                                 {recibo.transferido > 0.01 ? <p className="text-[9px] font-bold text-amber-300">R$ {formatCurrency(recibo.transferido)} transferidos para a próxima</p> : null}
                                             </div>
-                                        )) : <span className="text-slate-600">—</span>}
+                                        )) : anterior ? (
+                                            <div>
+                                                <p className="text-xs font-bold text-emerald-400">R$ {formatCurrency(anterior.recebido)}</p>
+                                                <p className="text-[10px] text-slate-300">
+                                                    {formatDate(anterior.recebido_em)}{anterior.forma ? ' · ' + anterior.forma : ''} · SSÓtica
+                                                </p>
+                                                {anterior.acrescimo > 0 && <p className="text-[10px] text-amber-300">Inclui R$ {formatCurrency(anterior.acrescimo)} de acréscimo</p>}
+                                                {anterior.multa > 0 && <p className="text-[10px] text-amber-300">Inclui R$ {formatCurrency(anterior.multa)} de multa</p>}
+                                                {anterior.juros > 0 && <p className="text-[10px] text-amber-300">Inclui R$ {formatCurrency(anterior.juros)} de juros</p>}
+                                                {anterior.desconto > 0 && <p className="text-[10px] text-sky-300">Desconto de R$ {formatCurrency(anterior.desconto)}</p>}
+                                            </div>
+                                        ) : <span className="text-slate-600">—</span>}
                                     </div>
                                     <div className="flex justify-end">
                                         <div className="flex items-center justify-end gap-2">
@@ -1018,7 +1018,7 @@ export default function FinanciamentoBox({
                     icon={<Wallet className="h-5 w-5 text-amber-400" />}
                     color="amber"
                     defaultOpen={true}
-                    badge="EMITIDO"
+                    badge={carneQuitado ? 'QUITADO' : 'EMITIDO'}
                     subtitle={
                         <div className="absolute inset-0 pointer-events-none hidden md:flex items-center">
                             {/* This inner div mimics the column spacing of the Pagamentos table above */}

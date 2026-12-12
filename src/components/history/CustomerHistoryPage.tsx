@@ -11,6 +11,7 @@ import { useStoreModules } from '@/lib/contexts/StoreModulesContext'
 import { getCustomerParcelasFiltradas } from '@/lib/actions/parcelas.actions'
 import { sendInstallmentReceiptWhatsApp } from '@/lib/actions/manual-whatsapp.actions'
 import { toast } from 'sonner'
+import SsoticaHistory from './SsoticaHistory'
 
 interface CustomerHistoryPageProps {
     data: CustomerXRayData
@@ -360,6 +361,7 @@ export default function CustomerHistoryPage({ data, storeId }: CustomerHistoryPa
 
 
             {/* ROW 2: MAIN — History List | Sale Details */}
+            <SsoticaHistory storeId={storeId} customerId={customer.id} />
             <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-4">
 
                 {/* LEFT: SALES LIST */}

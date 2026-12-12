@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { X, Loader2, Search, User, Wallet, Glasses, MessageCircle, Calendar, CreditCard, AlertCircle, ChevronRight } from 'lucide-react'
 import { sendManualWhatsAppFromClient } from '@/lib/whatsapp/manual-client'
 import { toast } from 'sonner'
+import SsoticaHistory from '@/components/history/SsoticaHistory'
 import {
     sendCustomerFinancialSummaryWhatsApp,
     sendCustomerPrescriptionSummaryWhatsApp,
@@ -207,7 +208,7 @@ export default function CustomerHistoryModal({ isOpen, onClose, storeId }: Custo
         let msg = `Ultimos graus de ${selectedPrescriptionGroupLabel}:\n`
 
         prescriptionData.slice(0, 5).forEach((rx) => {
-            const data = formatMonthYear(rx.dataCompra)
+            const data = rx.dataCompra ? formatMonthYear(rx.dataCompra) : "Data do exame não informada"
 
             // Formata OD completo
             const odParts = []
@@ -489,6 +490,7 @@ export default function CustomerHistoryModal({ isOpen, onClose, storeId }: Custo
                                 ) : activeTab === 'financeiro' ? (
                                     // === TAB FINANCEIRO ===
                                     <div className="space-y-4">
+                                        <SsoticaHistory storeId={storeId} customerId={selectedCustomer.id} />
                                         {financialData && financialData.totais.totalParcelas > 0 ? (
                                             <>
                                                 {/* Resumo Geral */}
@@ -670,7 +672,7 @@ export default function CustomerHistoryModal({ isOpen, onClose, storeId }: Custo
                                                         <div>
                                                             <span className="text-xs font-bold text-sky-300 bg-sky-500/20 px-2 py-1 rounded flex items-center gap-1 w-fit border border-sky-500/20">
                                                                 <Calendar className="h-3 w-3" />
-                                                                {formatDate(rx.dataCompra)}
+                                                                {rx.dataCompra ? formatDate(rx.dataCompra) : "Data do exame não informada"}
                                                             </span>
                                                             {rx.medico && (
                                                                 <p className="text-xs text-slate-500 mt-1">Dr(a). {rx.medico}</p>

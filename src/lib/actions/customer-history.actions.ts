@@ -1,5 +1,6 @@
 // Caminho: src/lib/actions/customer-history.actions.ts
 'use server'
+import { importedPrescription, linkedOrder, mergeOrderNotes, orderHistoryDate } from '@/lib/imported-prescription'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -306,7 +307,7 @@ export async function getCustomerPrescriptionSummary(
         .select(`
             id,
             created_at,
-            venda_id,
+            venda_id, data_receita, protocolo_fisico, venda_origem:vendas!service_orders_venda_id_fkey(import_source_system),
             obs_os,
             dependente_id,
             receita_longe_od_esferico,
@@ -384,7 +385,7 @@ export async function getCustomerPrescriptionSummary(
 
         groupedMap.get(groupId)?.receitas.push({
             id: os.id,
-            dataCompra: os.created_at,
+            dataCompra: orderHistoryDate(os),
             descricaoServico: observacoes.length > 0 ? observacoes.join(' | ') : null,
             longeOdEsf: os.receita_longe_od_esferico,
             longeOdCil: os.receita_longe_od_cilindrico,
@@ -417,7 +418,7 @@ export async function getCustomerPrescriptionSummary(
     const { data: legacyData, error: legacyError } = await (supabaseAdmin
         .from('customer_prescription_history') as any)
         .select(`
-            id, created_at, prescription_date, service_description,
+            id, source_system, historical_sale_id, source_service_order_id, created_at, prescription_date, service_description,
             receita_longe_od_esferico, receita_longe_od_cilindrico, receita_longe_od_eixo,
             receita_longe_oe_esferico, receita_longe_oe_cilindrico, receita_longe_oe_eixo,
             receita_perto_od_esferico, receita_perto_od_cilindrico, receita_perto_od_eixo,
@@ -431,11 +432,18 @@ export async function getCustomerPrescriptionSummary(
 
     if (!legacyError) {
         for (const item of legacyData || []) {
+            const imported = importedPrescription(item)
+            const order = linkedOrder(data || [], item)
+            const current = order && titular.receitas.find(rx => rx.origem !== 'legado' && rx.id === order.id)
+            if (current) {
+                current.descricaoServico = mergeOrderNotes(current.descricaoServico, imported.description)
+                continue
+            }
             titular.receitas.push({
                 id: item.id,
-                dataCompra: item.prescription_date || item.created_at,
+                dataCompra: imported.date,
                 origem: 'legado',
-                descricaoServico: item.service_description || null,
+                descricaoServico: imported.description,
                 longeOdEsf: item.receita_longe_od_esferico,
                 longeOdCil: item.receita_longe_od_cilindrico,
                 longeOdEixo: item.receita_longe_od_eixo,
@@ -452,7 +460,7 @@ export async function getCustomerPrescriptionSummary(
                 medico: null,
             })
         }
-        titular.receitas.sort((a, b) => new Date(b.dataCompra).getTime() - new Date(a.dataCompra).getTime())
+        titular.receitas.sort((a, b) => (Date.parse(b.dataCompra) || 0) - (Date.parse(a.dataCompra) || 0))
     }
 
     return [titular, ...dependentes]

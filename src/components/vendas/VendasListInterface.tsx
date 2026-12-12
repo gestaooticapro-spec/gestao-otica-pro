@@ -172,13 +172,19 @@ export default function VendasListInterface({ vendas, storeId, mode, startDate, 
                                     </tr>
                                 ) : (
                                     vendas.map((venda: any) => {
+                                      const numeroSsotica = mode === 'historico' && venda.import_source_system === 'ssotica'
+                                          ? venda.import_source_record_key
+                                          : null
                                       const saldoDaVenda = venda.is_historical_import === true ? 0 : Number(venda.valor_restante || 0)
 
                                       return (
                                         <tr key={venda.id} className="hover:bg-white/5 transition-colors group">
                                             <td className="p-3">
                                                 <div className="flex flex-wrap items-center gap-1.5">
-                                                    <div className="font-black text-sm text-white">#{venda.id}</div>
+                                                    <div className="font-black text-sm text-white whitespace-nowrap">{numeroSsotica && 'MB '}#{venda.id}</div>
+                                                    {numeroSsotica && (
+                                                        <span className="text-xs font-semibold text-sky-300 whitespace-nowrap">SSÓtica #{numeroSsotica}</span>
+                                                    )}
                                                     {venda.service_orders?.map((os: any) => (
                                                         <div key={os.id} className="text-[9px] font-black bg-amber-500/20 text-amber-500 px-1 rounded border border-amber-500/30 whitespace-nowrap" title={`OS Protocolo: ${os.protocolo_fisico || 'N/A'}`}>
                                                             OS #{os.id}
@@ -229,7 +235,7 @@ export default function VendasListInterface({ vendas, storeId, mode, startDate, 
                                             </td>
                                             <td className="p-3 text-center">
                                                 <Link
-                                                    href={withReturnTo(`/dashboard/loja/${storeId}/vendas/${venda.id}/experimental`, currentListUrl)}
+                                                    href={withReturnTo(`/dashboard/loja/${storeId}/vendas/${venda.id}/${venda.is_historical_import ? 'historico-importado' : 'experimental'}`, currentListUrl)}
                                                     className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/5 text-slate-400 hover:bg-indigo-500/20 hover:text-indigo-300 border border-transparent hover:border-indigo-500/30 transition-all"
                                                     title="Ver Detalhes"
                                                 >

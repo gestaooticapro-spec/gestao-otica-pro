@@ -409,7 +409,7 @@ export async function generateCustomerPrescriptionSummaryImage(data: CustomerPre
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 18, alignItems: 'center' }}>
-                    <div style={{ fontSize: 28, fontWeight: 700 }}>{formatDateBR(rx.dataCompra)}</div>
+                    <div style={{ fontSize: 28, fontWeight: 700 }}>{(rx.dataCompra ? formatDateBR(rx.dataCompra) : "Data do exame não informada")}</div>
                     {rx.medico ? <div style={{ fontSize: 18, color: '#475569' }}>{`Medico: ${rx.medico}`}</div> : null}
                   </div>
 
