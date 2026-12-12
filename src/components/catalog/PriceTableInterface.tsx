@@ -18,9 +18,17 @@ import {
   Tag,
   X,
 } from 'lucide-react'
-import type { PriceTableData, PriceTableOffer } from '@/lib/actions/price-table.actions'
+import PriceTableFilters, { getClinicalLabel } from './PriceTableFilters'
+import { commercialMaterial, initialFlags } from '@/lib/price-table-commercial'
+import { emptyFilters, filterPriceOffers, type PriceFilters } from '@/lib/price-table'
+import type { FamilyDetails, PriceTableData, PriceTableOffer } from '@/lib/price-table'
+import { getFamilyDetails } from '@/lib/actions/price-table.actions'
 import { normalizeLensName } from '@/lib/utils/lens'
-import CatalogLensSaleActions from '@/components/catalog/CatalogLensSaleActions'
+import dynamic from 'next/dynamic'
+
+const CatalogLensSaleActions = dynamic(() => import('@/components/catalog/CatalogLensSaleActions'), {
+  loading: () => <p role="status" className="mt-3 text-sm text-slate-300">Carregando opções de venda…</p>,
+})
 
 type ViewMode = 'matrix' | 'list'
 
@@ -81,45 +89,6 @@ function getOfferLabel(offer: PriceTableOffer): string {
   return offer.displayName || offer.canonicalLabel || offer.rawLabel
 }
 
-function getClinicalLabel(category: string): string {
-  const map: Record<string, string> = {
-    multifocal: 'Multifocal',
-    visao_simples: 'Visão Simples',
-    ocupacional: 'Ocupacional',
-    bifocal: 'Bifocal',
-    controle_miopia: 'Controle Miopia',
-    plana_solar: 'Solar/Plana',
-    mista: 'Mista',
-    indefinida: 'Indefinida',
-  }
-  return map[category] || category
-}
-
-const FEATURE_LABELS: Record<string, string> = {
-  'uso:dirigir_a_noite': 'Dirigir a noite',
-  'uso:uso_noturno': 'Uso noturno',
-  'uso:uso_telas': 'Uso em telas',
-  'uso:conforto_visual_telas': 'Conforto em telas',
-  'beneficio:reduzir_ofuscamento': 'Reduzir ofuscamento',
-}
-
-function formatFeatureLabel(feature: string): string {
-  if (FEATURE_LABELS[feature]) return FEATURE_LABELS[feature]
-  const normalized = feature.replace(/^uso:/, '').replace(/^beneficio:/, '')
-  return normalized.replace(/_/g, ' ')
-}
-
-function extractSemanticTags(features: Record<string, unknown> | null | undefined): string[] {
-  if (!features) return []
-  const profile = (features as any).semantic_profile || {}
-  const usage = Array.isArray(profile.usage_tags) ? profile.usage_tags : []
-  const benefits = Array.isArray(profile.benefit_tags) ? profile.benefit_tags : []
-  return [
-    ...usage.filter(Boolean).map((tag: string) => `uso:${tag}`),
-    ...benefits.filter(Boolean).map((tag: string) => `beneficio:${tag}`),
-  ]
-}
-
 function extractDiameter(metadata?: Record<string, unknown> | null): string | null {
   if (!metadata) return null
   const value =
@@ -159,30 +128,6 @@ function mergeMax(a: number | null, b: number | null): number | null {
   return Math.max(a, b)
 }
 
-function FilterPill({
-  label,
-  active,
-  onClick,
-}: {
-  label: string
-  active: boolean
-  onClick: () => void
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition-all duration-200 ${
-        active
-          ? 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200'
-          : 'border-white/10 bg-white/5 text-slate-400 hover:border-white/20 hover:text-white'
-      }`}
-    >
-      {label}
-      {active && <X className="h-3 w-3" />}
-    </button>
-  )
-}
-
 function MatrixTable({
   offers,
   treatments,
@@ -214,7 +159,7 @@ function MatrixTable({
   if (!visibleTreatments.length) {
     return (
       <div className="space-y-2">
-        {offers.map((offer) => (
+        {offers.filter(offer => !offer.allowedTreatments).map((offer) => (
           <div
             key={offer.globalOfferId}
             className="flex items-center justify-between rounded-xl border border-white/8 bg-black/20 px-4 py-3"
@@ -310,14 +255,14 @@ function MatrixTable({
                   </p>
                 </td>
                 <td className="px-3 py-3 text-center">
-                  <button
+                  {offer.allowedTreatments ? '—' : <button
                     type="button"
                     onClick={() => onOpenOffer({ offer, price: offer.basePrice, treatment: 'Preço base' })}
                     className="rounded-lg px-2 py-1 font-mono text-xs font-bold text-slate-300 transition hover:bg-cyan-500/12 hover:text-cyan-200 focus:outline-none focus:ring-2 focus:ring-cyan-400/40"
                     title={`Ver detalhes de ${getOfferLabel(offer)}`}
                   >
                     {formatCurrency(offer.basePrice)}
-                  </button>
+                  </button>}
                 </td>
                 {visibleTreatments.map((treatment) => {
                   const compat = offerCompat?.get(treatment.id) || null
@@ -790,11 +735,11 @@ function AtomicOfferCard({ offer, onOpenOffer }: { offer: PriceTableOffer; onOpe
 function FamilySection({
   storeId,
   familyName,
-  composableOffers,
-  atomicOffers,
+  composableOffers: composableIndex,
+  atomicOffers: atomicIndex,
   treatments,
-  compatibilityMap,
-  gridSummaryByOffer,
+  activationId,
+  familyId,
   viewMode,
   hasGeometry,
   returnTo,
@@ -806,8 +751,8 @@ function FamilySection({
   composableOffers: PriceTableOffer[]
   atomicOffers: PriceTableOffer[]
   treatments: { id: string; nome: string }[]
-  compatibilityMap: Map<string, Map<string, { specialPrice: number | null; priceMode: 'final' | 'surcharge' }>>
-  gridSummaryByOffer: Map<string, OfferGridSummary>
+  activationId: string
+  familyId: string
   viewMode: ViewMode
   hasGeometry: boolean
   returnTo: string
@@ -815,6 +760,76 @@ function FamilySection({
   versao: string
 }) {
   const [isOpen, setIsOpen] = useState(false)
+  const [data, setData] = useState<FamilyDetails | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  async function loadDetails() {
+    if (loading || data) return
+    setLoading(true)
+    setFailed(false)
+    try {
+      setData(await getFamilyDetails(storeId, activationId, familyId))
+    } catch {
+      setFailed(true)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const { composableOffers, atomicOffers, complete } = useMemo(() => {
+    if (!data || !isOpen) return { composableOffers: [], atomicOffers: [], complete: false }
+    const priced = (offer: PriceTableOffer) => ({ ...offer, basePrice: data.prices[offer.globalOfferId] })
+    return {
+      composableOffers: composableIndex.map(priced),
+      atomicOffers: atomicIndex.map(priced),
+      complete: [...composableIndex, ...atomicIndex].every(o => Object.hasOwn(data.prices, o.globalOfferId)),
+    }
+  }, [isOpen, data, composableIndex, atomicIndex])
+  // Build compatibility lookup: offerId -> treatmentId -> compat
+  const compatibilityMap = useMemo(() => {
+    const map = new Map<string, Map<string, { specialPrice: number | null; priceMode: 'final' | 'surcharge' }>>()
+    const allowed = new Map(composableIndex.map(o => [o.globalOfferId, o.allowedTreatments]))
+    for (const c of data?.compatibilities ?? []) {
+      const ids = allowed.get(c.offerId)
+      if (ids && !ids.includes(c.treatmentId)) continue
+      let offerMap = map.get(c.offerId)
+      if (!offerMap) {
+        offerMap = new Map()
+        map.set(c.offerId, offerMap)
+      }
+      offerMap.set(c.treatmentId, { specialPrice: c.specialPrice, priceMode: c.priceMode })
+    }
+    return map
+  }, [data, composableIndex])
+
+  const gridSummaryByOffer = useMemo(() => {
+    const map = new Map<string, OfferGridSummary>()
+    for (const grid of data?.grids ?? []) {
+      const current = map.get(grid.offerId)
+      if (!current) {
+        map.set(grid.offerId, {
+          sphMin: grid.sphMin,
+          sphMax: grid.sphMax,
+          cylMin: grid.cylMin,
+          cylMax: grid.cylMax,
+          addMin: grid.addMin,
+          addMax: grid.addMax,
+          metadata: grid.metadata || null,
+        })
+        continue
+      }
+      current.sphMin = mergeMin(current.sphMin, grid.sphMin)
+      current.sphMax = mergeMax(current.sphMax, grid.sphMax)
+      current.cylMin = mergeMin(current.cylMin, grid.cylMin)
+      current.cylMax = mergeMax(current.cylMax, grid.cylMax)
+      current.addMin = mergeMin(current.addMin, grid.addMin)
+      current.addMax = mergeMax(current.addMax, grid.addMax)
+      if (!current.metadata && grid.metadata) current.metadata = grid.metadata
+    }
+    return map
+  }, [data])
+
   const [selectedOffer, setSelectedOffer] = useState<OfferSelection | null>(null)
   const geometryHref = useMemo(() => {
     const params = new URLSearchParams()
@@ -834,13 +849,17 @@ function FamilySection({
     return map
   }, [composableOffers])
 
-  const totalOffers = composableOffers.length + atomicOffers.length
+  const totalOffers = composableIndex.length + atomicIndex.length
 
   return (
     <div className="rounded-3xl border border-white/8 bg-slate-900/60 backdrop-blur-sm">
       <div className="flex w-full items-center justify-between px-6 py-5">
         <button
-          onClick={() => setIsOpen(!isOpen)}
+          aria-expanded={isOpen}
+          onClick={() => {
+            if (!isOpen) void loadDetails()
+            setIsOpen(!isOpen)
+          }}
           className="flex min-w-0 flex-1 items-center justify-between text-left transition-colors hover:text-cyan-100"
         >
         <div className="flex items-center gap-3">
@@ -851,7 +870,7 @@ function FamilySection({
             <h3 className="text-lg font-black tracking-tight text-white">{familyName}</h3>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
               {totalOffers} {totalOffers === 1 ? 'oferta' : 'ofertas'}
-              {atomicOffers.length > 0 && ` • ${atomicOffers.length} fechada${atomicOffers.length > 1 ? 's' : ''}`}
+              {atomicIndex.length > 0 && ` • ${atomicIndex.length} fechada${atomicIndex.length > 1 ? 's' : ''}`}
             </p>
           </div>
         </div>
@@ -862,7 +881,7 @@ function FamilySection({
         )}
         </button>
         {hasGeometry ? (
-          <Link
+          <Link prefetch={false}
             href={geometryHref}
             className="ml-4 inline-flex shrink-0 rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-3 py-2 text-[10px] font-black uppercase tracking-[0.14em] text-indigo-200 transition hover:border-indigo-300/60 hover:bg-indigo-500/20 hover:text-white"
           >
@@ -871,7 +890,14 @@ function FamilySection({
         ) : null}
       </div>
 
-      {isOpen && (
+      {isOpen && loading && <p role="status" className="px-6 pb-5 text-slate-300">Carregando preços e grades…</p>}
+      {isOpen && failed && (
+        <p role="alert" className="px-6 pb-5 text-amber-200">
+          Não foi possível carregar os preços. <button className="underline" onClick={loadDetails}>Tentar novamente</button>
+        </p>
+      )}
+      {isOpen && data && !complete && <p role="alert" className="px-6 pb-5 text-amber-200">A tabela mudou. Atualize a página para consultar os preços.</p>}
+      {isOpen && complete && (
         <div className="space-y-6 px-6 pb-6">
           {/* Composable: Matrix or List */}
           {composableOffers.length > 0 && (
@@ -900,7 +926,7 @@ function FamilySection({
                     const prices = offerCompat
                       ? Array.from(offerCompat.values()).map((c) => resolvePrice(offer, c))
                       : []
-                    if (offer.basePrice != null) {
+                    if (!offer.allowedTreatments && offer.basePrice != null) {
                       prices.unshift(offer.basePrice)
                     }
                     const validPrices = prices.filter((p): p is number => p != null)
@@ -982,7 +1008,7 @@ function FamilySection({
           )}
         </div>
       )}
-      <OfferDetailsModal selection={selectedOffer} onClose={() => setSelectedOffer(null)} gridSummaryByOffer={gridSummaryByOffer} storeId={storeId} laboratorio={laboratorio} versao={versao} />
+      {selectedOffer && <OfferDetailsModal selection={selectedOffer} onClose={() => setSelectedOffer(null)} gridSummaryByOffer={gridSummaryByOffer} storeId={storeId} laboratorio={laboratorio} versao={versao} />}
     </div>
   )
 }
@@ -1003,68 +1029,16 @@ export default function PriceTableInterface({
   const [viewMode, setViewMode] = useState<ViewMode>('matrix')
   const [search, setSearch] = useState(initialFilters?.search || '')
   const [showFilters, setShowFilters] = useState(false)
-  const [clinicalFilter, setClinicalFilter] = useState<string | null>(
-    initialFilters?.clinicalFilter || null,
-  )
-  const [materialFilter, setMaterialFilter] = useState<string | null>(
-    initialFilters?.materialFilter || null,
-  )
-  const [indiceFilter, setIndiceFilter] = useState<number | null>(
-    initialFilters?.indiceFilter ?? null,
-  )
-  const [featureFilter, setFeatureFilter] = useState<string[]>(initialFilters?.featureFilter || [])
-  const [sectionFilter, setSectionFilter] = useState<string | null>(
-    initialFilters?.sectionFilter || null,
-  )
-  const [alturaFilter, setAlturaFilter] = useState<number | null>(
-    initialFilters?.alturaFilter ?? null,
-  )
-
-  const getMinFittingHeight = (offer: PriceTableOffer): number | null => {
-    const val = (offer.features as any)?.min_fitting_height
-    return val != null && !isNaN(Number(val)) ? Number(val) : null
-  }
-
-  // Build compatibility lookup: offerId -> treatmentId -> compat
-  const compatibilityMap = useMemo(() => {
-    const map = new Map<string, Map<string, { specialPrice: number | null; priceMode: 'final' | 'surcharge' }>>()
-    for (const c of data.compatibilities) {
-      let offerMap = map.get(c.offerId)
-      if (!offerMap) {
-        offerMap = new Map()
-        map.set(c.offerId, offerMap)
-      }
-      offerMap.set(c.treatmentId, { specialPrice: c.specialPrice, priceMode: c.priceMode })
-    }
-    return map
-  }, [data.compatibilities])
-
-  const gridSummaryByOffer = useMemo(() => {
-    const map = new Map<string, OfferGridSummary>()
-    for (const grid of data.grids) {
-      const current = map.get(grid.offerId)
-      if (!current) {
-        map.set(grid.offerId, {
-          sphMin: grid.sphMin,
-          sphMax: grid.sphMax,
-          cylMin: grid.cylMin,
-          cylMax: grid.cylMax,
-          addMin: grid.addMin,
-          addMax: grid.addMax,
-          metadata: grid.metadata || null,
-        })
-        continue
-      }
-      current.sphMin = mergeMin(current.sphMin, grid.sphMin)
-      current.sphMax = mergeMax(current.sphMax, grid.sphMax)
-      current.cylMin = mergeMin(current.cylMin, grid.cylMin)
-      current.cylMax = mergeMax(current.cylMax, grid.cylMax)
-      current.addMin = mergeMin(current.addMin, grid.addMin)
-      current.addMax = mergeMax(current.addMax, grid.addMax)
-      if (!current.metadata && grid.metadata) current.metadata = grid.metadata
-    }
-    return map
-  }, [data.grids])
+  const [filters, setFilters] = useState<PriceFilters>(() => ({
+    ...emptyFilters,
+    clinicalFilter: initialFilters?.clinicalFilter ?? null,
+    sectionFilter: initialFilters?.sectionFilter ?? null,
+    materialFilter: commercialMaterial(initialFilters?.materialFilter ?? null),
+    indiceFilter: initialFilters?.indiceFilter ?? null,
+    alturaFilter: initialFilters?.alturaFilter ?? null,
+    featureFilter: initialFlags(initialFilters?.featureFilter ?? []),
+  }))
+  const { clinicalFilter, materialFilter, indiceFilter, featureFilter, sectionFilter, alturaFilter } = filters
 
   const familyMap = useMemo(() => new Map(data.families.map((f) => [f.id, f])), [data.families])
   const geometryFamilyNameSet = useMemo(
@@ -1072,167 +1046,13 @@ export default function PriceTableInterface({
     [geometryFamilyNames],
   )
   const safeReturnTo = returnTo || `/dashboard/loja/${data.storeId}/tabela-precos?scope=laboratorio`
-  const treatmentById = useMemo(
-    () => new Map(data.treatments.map((t) => [t.id, t])),
-    [data.treatments],
-  )
-
-  const semanticTagsByOfferId = useMemo(() => {
-    const map = new Map<string, Set<string>>()
-    for (const compat of data.compatibilities) {
-      const treatment = treatmentById.get(compat.treatmentId)
-      if (!treatment) continue
-      const tags = extractSemanticTags(treatment.features || null)
-      if (!tags.length) continue
-      let set = map.get(compat.offerId)
-      if (!set) {
-        set = new Set()
-        map.set(compat.offerId, set)
-      }
-      for (const tag of tags) set.add(tag)
-    }
-    return map
-  }, [data.compatibilities, treatmentById])
-
-  const offerHasFeature = (offer: PriceTableOffer, feature: string) => {
-    const feat = offer.features as Record<string, unknown>
-    if (feat?.[feature]) return true
-    const semanticTags = semanticTagsByOfferId.get(offer.globalOfferId)
-    return Boolean(semanticTags?.has(feature))
-  }
-
-  // Extract unique filter values
-  const filterOptions = useMemo(() => {
-    const clinicals = new Set<string>()
-    const materials = new Set<string>()
-    const indices = new Set<number>()
-    const features = new Set<string>()
-    const sections = new Set<string>()
-    const alturas = new Set<number>()
-
+  const { counts, filteredOffers } = useMemo(() => {
     const term = search.trim().toLowerCase()
-    const matchesBase = (
-      offer: PriceTableOffer,
-      opts: {
-        ignoreMaterial?: boolean
-        ignoreIndice?: boolean
-        ignoreFeature?: boolean
-        ignoreAltura?: boolean
-      } = {},
-    ) => {
-      if (term) {
-        const label = getOfferLabel(offer).toLowerCase()
-        const familyName = familyMap.get(offer.familyId)?.nome?.toLowerCase() || ''
-        if (!label.includes(term) && !familyName.includes(term)) return false
-      }
-      if (clinicalFilter && offer.clinicalCategory !== clinicalFilter) return false
-      if (!opts.ignoreFeature && featureFilter.length > 0) {
-        if (!featureFilter.every((key) => offerHasFeature(offer, key))) return false
-      }
-      if (!opts.ignoreMaterial && materialFilter && offer.material !== materialFilter) return false
-      if (!opts.ignoreIndice && indiceFilter && offer.indiceRefracao !== indiceFilter) return false
-      if (sectionFilter && offer.sectionName !== sectionFilter) return false
-      if (!opts.ignoreAltura && alturaFilter != null) {
-        const minH = getMinFittingHeight(offer)
-        if (minH != null && minH > alturaFilter) return false
-      }
-      return true
-    }
-
-    for (const offer of data.offers) {
-      if (!matchesBase(offer)) continue
-
-      if (offer.clinicalCategory && offer.clinicalCategory !== 'indefinida') {
-        clinicals.add(offer.clinicalCategory)
-      }
-      if (offer.sectionName) sections.add(offer.sectionName)
-    }
-
-    for (const offer of data.offers) {
-      if (!matchesBase(offer, { ignoreFeature: true })) continue
-      const feat = offer.features || {}
-      for (const [key, val] of Object.entries(feat)) {
-        if (val === true) features.add(key)
-      }
-      const semanticTags = semanticTagsByOfferId.get(offer.globalOfferId)
-      if (semanticTags) {
-        for (const tag of semanticTags) {
-          features.add(tag)
-        }
-      }
-    }
-
-    for (const offer of data.offers) {
-      if (!matchesBase(offer, { ignoreMaterial: true })) continue
-      if (offer.material) materials.add(offer.material)
-    }
-
-    for (const offer of data.offers) {
-      if (!matchesBase(offer, { ignoreIndice: true })) continue
-      if (offer.indiceRefracao) indices.add(offer.indiceRefracao)
-    }
-
-    // Coleta alturas disponíveis de qualquer oferta com min_fitting_height definido
-    for (const offer of data.offers) {
-      if (!matchesBase(offer, { ignoreAltura: true })) continue
-      const minH = getMinFittingHeight(offer)
-      if (minH != null) alturas.add(minH)
-    }
-
-    return {
-      clinicals: Array.from(clinicals).sort(),
-      materials: Array.from(materials).sort(),
-      indices: Array.from(indices).sort((a, b) => a - b),
-      features: Array.from(features).sort(),
-      sections: Array.from(sections).sort(),
-      alturas: Array.from(alturas).sort((a, b) => a - b),
-    }
-  }, [
-    alturaFilter,
-    clinicalFilter,
-    data.offers,
-    familyMap,
-    featureFilter,
-    indiceFilter,
-    materialFilter,
-    search,
-    sectionFilter,
-  ])
-
-  // Filter offers
-  const filteredOffers = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    return data.offers.filter((offer) => {
-      if (term) {
-        const label = getOfferLabel(offer).toLowerCase()
-        const familyName = familyMap.get(offer.familyId)?.nome?.toLowerCase() || ''
-        if (!label.includes(term) && !familyName.includes(term)) return false
-      }
-      if (clinicalFilter && offer.clinicalCategory !== clinicalFilter) return false
-      if (materialFilter && offer.material !== materialFilter) return false
-      if (indiceFilter && offer.indiceRefracao !== indiceFilter) return false
-      if (featureFilter.length > 0) {
-        if (!featureFilter.every((key) => offerHasFeature(offer, key))) return false
-      }
-      if (sectionFilter && offer.sectionName !== sectionFilter) return false
-      if (alturaFilter != null) {
-        const minH = getMinFittingHeight(offer)
-        if (minH != null && minH > alturaFilter) return false
-      }
-      return true
-    })
-  }, [
-    alturaFilter,
-    data.offers,
-    familyMap,
-    search,
-    clinicalFilter,
-    materialFilter,
-    indiceFilter,
-    featureFilter,
-    sectionFilter,
-    semanticTagsByOfferId,
-  ])
+    return filterPriceOffers(data.offers, filters, offer => !term || [
+      familyMap.get(offer.familyId)?.nome, getOfferLabel(offer), offer.rawLabel, offer.canonicalLabel,
+      data.laboratorio, data.versao, offer.material, offer.indiceRefracao,
+    ].join(' ').toLowerCase().includes(term))
+  }, [data, familyMap, search, filters])
 
   // Group by family
   const familyGroups = useMemo(() => {
@@ -1256,54 +1076,15 @@ export default function PriceTableInterface({
     }
 
     return Array.from(groups.values()).sort((a, b) => a.family.nome.localeCompare(b.family.nome))
-  }, [filteredOffers, data.families])
+  }, [filteredOffers, familyMap])
 
-  const activeFilterCount = [
-    clinicalFilter,
-    materialFilter,
-    indiceFilter,
-    sectionFilter,
-    featureFilter.length > 0 ? 'feature' : null,
-    alturaFilter,
-  ]
-    .filter(Boolean)
-    .length
+  const activeFilterCount = Object.values(filters).reduce<number>((n, value) =>
+    n + (Array.isArray(value) ? value.length : Number(value != null)), 0)
 
   const clearFilters = () => {
-    setClinicalFilter(null)
-    setMaterialFilter(null)
-    setIndiceFilter(null)
-    setFeatureFilter([])
-    setSectionFilter(null)
-    setAlturaFilter(null)
+    setFilters(emptyFilters)
     setSearch('')
   }
-
-  useEffect(() => {
-    if (materialFilter && !filterOptions.materials.includes(materialFilter)) {
-      setMaterialFilter(null)
-    }
-  }, [filterOptions.materials, materialFilter])
-
-  useEffect(() => {
-    if (indiceFilter != null && !filterOptions.indices.includes(indiceFilter)) {
-      setIndiceFilter(null)
-    }
-  }, [filterOptions.indices, indiceFilter])
-
-  useEffect(() => {
-    if (featureFilter.length === 0) return
-    const next = featureFilter.filter((feature) => filterOptions.features.includes(feature))
-    if (next.length !== featureFilter.length) {
-      setFeatureFilter(next)
-    }
-  }, [featureFilter, filterOptions.features])
-
-  useEffect(() => {
-    if (alturaFilter != null && !filterOptions.alturas.includes(alturaFilter)) {
-      setAlturaFilter(null)
-    }
-  }, [filterOptions.alturas, alturaFilter])
 
   const activeQueryString = useMemo(() => {
     const params = new URLSearchParams()
@@ -1314,9 +1095,11 @@ export default function PriceTableInterface({
     if (materialFilter) params.set('material', materialFilter)
     if (indiceFilter != null) params.set('indice', String(indiceFilter))
     if (featureFilter.length > 0) params.set('feature', featureFilter.join(','))
+    if (alturaFilter != null) params.set('altura', String(alturaFilter))
     if (sectionFilter) params.set('section', sectionFilter)
     return params.toString()
   }, [
+    alturaFilter,
     clinicalFilter,
     data.versionId,
     featureFilter,
@@ -1354,7 +1137,7 @@ export default function PriceTableInterface({
                 {data.activeCatalogs.map((catalog) => {
                   const isSelected = catalog.versionId === data.versionId
                   return (
-                    <Link
+                    <Link prefetch={false}
                       key={catalog.versionId}
                       href={`/dashboard/loja/${data.storeId}/tabela-precos?${(() => {
                         const params = new URLSearchParams(activeQueryString)
@@ -1459,133 +1242,7 @@ export default function PriceTableInterface({
             )}
           </div>
 
-          {/* Filter chips */}
-          {showFilters && (
-            <div className="space-y-3 border-t border-white/8 pt-4">
-              {/* Clinical */}
-              {filterOptions.clinicals.length > 0 && (
-                <div>
-                  <p className="mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
-                    Categoria Clínica
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {filterOptions.clinicals.map((cat) => (
-                      <FilterPill
-                        key={cat}
-                        label={getClinicalLabel(cat)}
-                        active={clinicalFilter === cat}
-                        onClick={() => setClinicalFilter(clinicalFilter === cat ? null : cat)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Material */}
-              {filterOptions.materials.length > 0 && (
-                <div>
-                  <p className="mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
-                    Material
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {filterOptions.materials.map((mat) => (
-                      <FilterPill
-                        key={mat}
-                        label={mat}
-                        active={materialFilter === mat}
-                        onClick={() => setMaterialFilter(materialFilter === mat ? null : mat)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Índice de Refração */}
-              {filterOptions.indices.length > 0 && (
-                <div>
-                  <p className="mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
-                    Índice de Refração
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {filterOptions.indices.map((idx) => (
-                      <FilterPill
-                        key={idx}
-                        label={String(idx)}
-                        active={indiceFilter === idx}
-                        onClick={() => setIndiceFilter(indiceFilter === idx ? null : idx)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Altura mínima */}
-              {filterOptions.alturas.length > 0 && (
-                <div>
-                  <p className="mb-1 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
-                    Altura mínima
-                  </p>
-                  <p className="mb-2 text-[10px] text-slate-600">
-                    Mostra lentes com altura mínima até o valor selecionado
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {filterOptions.alturas.map((altura) => (
-                      <FilterPill
-                        key={altura}
-                        label={`${altura} mm`}
-                        active={alturaFilter === altura}
-                        onClick={() => setAlturaFilter(alturaFilter === altura ? null : altura)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Features */}
-              {filterOptions.features.length > 0 && (
-                <div>
-                  <p className="mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
-                    Features
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {filterOptions.features.map((feat) => (
-                      <FilterPill
-                        key={feat}
-                        label={formatFeatureLabel(feat)}
-                        active={featureFilter.includes(feat)}
-                        onClick={() =>
-                          setFeatureFilter((current) =>
-                            current.includes(feat)
-                              ? current.filter((item) => item !== feat)
-                              : [...current, feat],
-                          )
-                        }
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Section */}
-              {filterOptions.sections.length > 0 && (
-                <div>
-                  <p className="mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
-                    Seção
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {filterOptions.sections.map((sec) => (
-                      <FilterPill
-                        key={sec}
-                        label={sec}
-                        active={sectionFilter === sec}
-                        onClick={() => setSectionFilter(sectionFilter === sec ? null : sec)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+          {showFilters && <PriceTableFilters counts={counts} filters={filters} onChange={setFilters} />}
         </div>
 
         {/* Results count */}
@@ -1604,8 +1261,8 @@ export default function PriceTableInterface({
               composableOffers={group.composable}
               atomicOffers={group.atomic}
               treatments={data.treatments}
-              compatibilityMap={compatibilityMap}
-              gridSummaryByOffer={gridSummaryByOffer}
+              activationId={data.activationId}
+              familyId={group.family.id}
               viewMode={viewMode}
               hasGeometry={geometryFamilyNameSet.has(normalizeLensName(group.family.nome))}
               returnTo={safeReturnTo}

@@ -8,6 +8,8 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
+  'Nas consultas por lente e laboratório, os filtros agrupam nomes equivalentes, indicam quantas ofertas atendem à seleção e mostram as tecnologias fotossensíveis disponíveis.',
+  'As tabelas de preços carregam os detalhes ao abrir cada família. A pesquisa por lente prepara os dados ao digitar ou abrir os filtros e mostra os resultados em etapas.',
   'A ficha do cliente permite consultar parcelas antigas do SSÓtica. A Busca Universal localiza vendas históricas pelo número de origem e abre o histórico, inclusive para o cadastro Consumidor Final.',
   'O Portal da Torre ganhou um chat de ajuda com orientações para usar o portal, o tablet e as experiências da Torre.',
   'A impressão libera os controles do recibo, a montagem externa informa quando aguarda retorno e o fechamento finaliza a identificação das comissões da carteira já pagas.',

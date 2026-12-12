@@ -3,12 +3,9 @@ import { redirect } from 'next/navigation'
 import { ShieldAlert, Tag } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { getProfileByAdmin } from '@/lib/supabase/admin'
-import { getStoreGlobalCatalogOverview } from '@/lib/actions/global-catalog.actions'
-import { getAllLensGeometries } from '@/lib/actions/lens-geometry.actions'
-import {
-  getStorePriceTableAllActiveOffersData,
-  getStorePriceTableData,
-} from '@/lib/actions/price-table.actions'
+import { Suspense } from 'react'
+import { readCatalogs, readGeometryNames, readLab } from '@/lib/server/price-table'
+import type { PriceTableCatalogOption } from '@/lib/price-table'
 import PriceTableHeader from '@/components/catalog/PriceTableHeader'
 import PriceTableInterface from '@/components/catalog/PriceTableInterface'
 import PriceTableLensSearchInterface from '@/components/catalog/PriceTableLensSearchInterface'
@@ -26,6 +23,7 @@ export default async function StorePriceTablePage(
       q?: string
       clinical?: string
       material?: string
+      altura?: string
       indice?: string
       feature?: string
       section?: string
@@ -82,7 +80,9 @@ export default async function StorePriceTablePage(
     )
   }
 
-  const overview = await getStoreGlobalCatalogOverview(storeId)
+  const { activeCatalogs, versions } = await readCatalogs(storeId)
+  const selected = activeCatalogs.find(c => c.versionId === searchParams?.versionId) ?? activeCatalogs[0]
+  const catalogKey = [storeId, ...activeCatalogs.map(c => c.activationId + ':' + c.activatedAt)].join('|')
   const scope = searchParams?.scope === 'lente' ? 'lente' : 'laboratorio'
   const initialLabFilters = {
     search: typeof searchParams?.q === 'string' ? searchParams.q : '',
@@ -92,6 +92,7 @@ export default async function StorePriceTablePage(
       typeof searchParams?.indice === 'string' && searchParams.indice.trim() !== ''
         ? Number(searchParams.indice)
         : null,
+    alturaFilter: searchParams?.altura && Number.isFinite(Number(searchParams.altura)) ? Number(searchParams.altura) : null,
     featureFilter:
       typeof searchParams?.feature === 'string' && searchParams.feature.trim() !== ''
         ? searchParams.feature
@@ -101,16 +102,6 @@ export default async function StorePriceTablePage(
         : [],
     sectionFilter: typeof searchParams?.section === 'string' ? searchParams.section : null,
   }
-  const labData =
-    scope === 'laboratorio'
-      ? await getStorePriceTableData(
-          storeId,
-          typeof searchParams?.versionId === 'string' ? searchParams.versionId : null,
-        )
-      : null
-  const mixedData = scope === 'lente' ? await getStorePriceTableAllActiveOffersData(storeId) : null
-  const geometries = scope === 'laboratorio' ? await getAllLensGeometries() : []
-  const geometryFamilyNames = geometries.map((geometry) => geometry.family_name)
   const currentTableParams = new URLSearchParams()
   currentTableParams.set('scope', scope)
   if (typeof searchParams?.versionId === 'string' && searchParams.versionId.trim()) {
@@ -134,6 +125,7 @@ export default async function StorePriceTablePage(
   if (typeof searchParams?.section === 'string' && searchParams.section.trim()) {
     currentTableParams.set('section', searchParams.section.trim())
   }
+  if (initialLabFilters.alturaFilter != null) currentTableParams.set('altura', String(initialLabFilters.alturaFilter))
   const returnTo = `/dashboard/loja/${storeId}/tabela-precos?${currentTableParams.toString()}`
 
   return (
@@ -142,11 +134,12 @@ export default async function StorePriceTablePage(
         <PriceTableHeader
           storeId={storeId}
           scope={scope}
-          overview={overview}
+          versions={versions}
+          activeCatalogs={activeCatalogs}
           canManage={canManage}
         />
 
-        {scope === 'laboratorio' && !labData ? (
+        {scope === 'laboratorio' && !selected ? (
           <div className="flex items-center justify-center px-2 py-4 text-white">
             <div className="max-w-2xl rounded-[2rem] border border-white/10 bg-slate-900/80 p-8 text-center shadow-[0_25px_80px_rgba(2,6,23,0.45)]">
               <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-cyan-500/10 text-cyan-200">
@@ -164,7 +157,7 @@ export default async function StorePriceTablePage(
           </div>
         ) : null}
 
-        {scope === 'lente' && !mixedData ? (
+        {scope === 'lente' && !selected ? (
           <div className="flex items-center justify-center px-2 py-4 text-white">
             <div className="max-w-2xl rounded-[2rem] border border-white/10 bg-slate-900/80 p-8 text-center shadow-[0_25px_80px_rgba(2,6,23,0.45)]">
               <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-cyan-500/10 text-cyan-200">
@@ -182,17 +175,26 @@ export default async function StorePriceTablePage(
           </div>
         ) : null}
 
-        {scope === 'laboratorio' && labData ? (
-          <PriceTableInterface
-            data={labData}
-            embedded
-            initialFilters={initialLabFilters}
-            geometryFamilyNames={geometryFamilyNames}
-            returnTo={returnTo}
-          />
-        ) : null}
-        {scope === 'lente' && mixedData ? <PriceTableLensSearchInterface data={mixedData} /> : null}
+        {scope === 'laboratorio' && selected && (
+          <Suspense key={catalogKey + returnTo} fallback={<p role="status" className="p-5 text-slate-300">Carregando famílias de lentes…</p>}>
+            <LabTable storeId={storeId} selected={selected} catalogs={activeCatalogs} filters={initialLabFilters} returnTo={returnTo} />
+          </Suspense>
+        )}
+        {scope === 'lente' && selected && (
+          <PriceTableLensSearchInterface key={catalogKey} storeId={storeId} activeCount={activeCatalogs.length} />
+        )}
       </div>
     </div>
   )
+}
+
+async function LabTable({ storeId, selected, catalogs, filters, returnTo }: {
+  storeId: number
+  selected: PriceTableCatalogOption
+  catalogs: PriceTableCatalogOption[]
+  filters: React.ComponentProps<typeof PriceTableInterface>['initialFilters']
+  returnTo: string
+}) {
+  const [data, names] = await Promise.all([readLab(storeId, catalogs, selected), readGeometryNames()])
+  return <PriceTableInterface data={data} embedded initialFilters={filters} geometryFamilyNames={names} returnTo={returnTo} />
 }

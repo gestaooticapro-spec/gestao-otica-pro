@@ -8,7 +8,6 @@ import { Building2, Search, Layers, Power, X, ArrowLeft } from 'lucide-react'
 import {
   activateGlobalCatalogForStore,
   deactivateGlobalCatalogForStore,
-  type StoreCatalogOverview,
 } from '@/lib/actions/global-catalog.actions'
 
 function CatalogToggleDot({ active }: { active: boolean }) {
@@ -23,30 +22,22 @@ function CatalogToggleDot({ active }: { active: boolean }) {
 export default function PriceTableHeader({
   storeId,
   scope,
-  overview,
+  versions,
+  activeCatalogs,
   canManage,
 }: {
   storeId: number
   scope: 'laboratorio' | 'lente'
-  overview: StoreCatalogOverview
+  versions: { id: string; laboratorio: string; versao: string }[]
+  activeCatalogs: { versionId: string; laboratorio: string }[]
   canManage: boolean
 }) {
   const router = useRouter()
   const [modalOpen, setModalOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
 
-  const activeVersionIds = new Set(
-    overview.versions
-      .filter((v) => v.activation?.status === 'active')
-      .map((v) => v.id),
-  )
-
-  const activeByLaboratorio = new Map(
-    overview.versions
-      .filter((v) => v.activation?.status === 'active')
-      .map((v) => [v.laboratorio, v.id]),
-  )
-
+  const activeVersionIds = new Set(activeCatalogs.map(c => c.versionId))
+  const activeByLaboratorio = new Map(activeCatalogs.map(c => [c.laboratorio, c.versionId]))
   const activeCount = activeVersionIds.size
 
   const handleToggle = (versionId: string, laboratorio: string, versao: string) => {
@@ -73,8 +64,8 @@ export default function PriceTableHeader({
 
       try {
         result = isActive
-          ? await deactivateGlobalCatalogForStore(overview.storeId, versionId)
-          : await activateGlobalCatalogForStore(overview.storeId, versionId)
+          ? await deactivateGlobalCatalogForStore(storeId, versionId)
+          : await activateGlobalCatalogForStore(storeId, versionId)
       } catch (error) {
         console.error('Erro ao alternar catalogo global:', error)
         toast.error('Falha ao alternar a tabela. Verifique os logs do servidor.')
@@ -206,8 +197,8 @@ export default function PriceTableHeader({
 
             {/* Cards */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {overview.versions.filter((version) => version.status === 'published').map((version) => {
-                const active = version.activation?.status === 'active'
+              {versions.map((version) => {
+                const active = activeVersionIds.has(version.id)
                 return (
                   <button
                     key={version.id}
