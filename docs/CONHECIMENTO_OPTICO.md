@@ -1,10 +1,10 @@
 # Conhecimento Óptico · MB Optical e Neosmart
 
-**Retomada em 15/12/2026 · Passo 4, famílias e desenhos · Dimensões aprovadas e ativação proposta**
+**Retomada em 15/12/2026 · Passo 4, famílias e desenhos · Ativação aprovada e continuidade em validação**
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — validar a [ativação pelo perfil e rotina](#ativacao). Depois detalhar continuidade e evolução com a lente anterior. A [matriz consolidada](#matriz) e os [cenários de decisão](#cenarios) orientam a futura calibração. As [decisões das marcas próprias](#decisoes-proprias) prevalecem sobre o levantamento inicial. Nenhuma correção de cadastro ou de motor é considerada entregue por constar aqui.
+**Próxima ação** — validar a [continuidade e evolução](#continuidade) e seguir para o equilíbrio técnico e comercial. A [matriz consolidada](#matriz) e os [cenários de decisão](#cenarios) orientam a futura calibração. As [decisões das marcas próprias](#decisoes-proprias) prevalecem sobre o levantamento inicial. Nenhuma correção de cadastro ou de motor é considerada entregue por constar aqui.
 
 [Matriz](#matriz) · [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya e medidas](#pendencias) · [Cobertura](#cobertura) · [Cenários](#cenarios) · [Sequência](#sequencia)
 
@@ -194,7 +194,9 @@ O ensaio é uma linha de base do código local. A associação indevida entre Ga
 **Controles para a futura avaliação** — uma simulação lógica isolada com perfis fictícios verificou dez casos. D3 favorecida com D2 preservada, exclusão de ocupacional sem longe obrigatório, repetição de D3, ausência de prioridade, benefício sem evidência, escritório com D2 especializada, longe desconhecido, processo obrigatório indisponível, D2 como prioridade sem contagem repetida e ausência de evidência em todas as prioridades. Esses controles não executam uma implementação da matriz na Torre.
 
 <a id="ativacao"></a>
-## Etapa 2 · ativação pelo perfil e pela rotina · proposta de 15/12/2026
+## Etapa 2 · ativação pelo perfil e pela rotina · diretrizes aprovadas em 15/12/2026
+
+**Decisões 1A a 11A.** Manter cinco atalhos, distinguindo estimativa e horas informadas. Manter os limiares iniciais sem multiplicar benefícios pela duração. O atalho direção frequente já indica relevância. Queixa intermediária preserva uso geral salvo finalidade específica. Computador e celular ativam D2 e D3 sem presumir D6. Ao selecionar Adaptação no tablet, oferecer opcionalmente balanço, laterais distorcidas, encontrar o foco e posição da cabeça, com possibilidade de deixar em branco. Ampliar a interpretação das observações preservando escolhas explícitas. Idade e direção noturna não determinam sozinhas desempenho ou causa. Prioridade para finalidade, requisitos indispensáveis, melhoria, preservação, rotina e critérios comerciais, nessa ordem. Aceitar apenas a receita. Implementação pendente.
 
 **Pergunta desta etapa** — o que sabemos sobre o uso deste par antes de comparar produtos? A saída é uma lista de tarefas, prioridades e incertezas que independe do catálogo e da margem da loja. O vendedor pode começar só com a receita. Sem informação adicional, manter a finalidade geral compatível e informar que não há preferência funcional identificada. Não inventar uma queixa para explicar a escolha.
 
@@ -285,6 +287,93 @@ Leitura de `TowerEvaluationIntake.tsx`, `evaluation-policy.ts`, `evaluation-case
 O total de 12 em 18 nos dois cenários usa a categoria cadastrada. Inclui Drive, que é especializada em direção. A categoria isolada não resolve a finalidade. Acrescentar primeira multifocal à queixa reduziu a contagem para zero em 18. Escritório explícito retornou 12 ocupacionais, inclusive Drive, e nenhum resultado na OMEGALUX. Nas seis tabelas o atalho digital e a rotina de 8 h e 3 h produziram famílias, preços e pontos idênticos.
 
 **Critérios para reteste.** A queixa intermediária deve favorecer D2 nas progressivas de uso geral, com ou sem primeira multifocal. Preservar longe quando necessário. Com escritório exclusivo, conferir distância e excluir Drive e RoadPilot. Ao substituir a duração sugerida por horas reais, preservar a origem e não duplicar o benefício. Ao trocar apenas a preferência comercial, a necessidade funcional permanece a mesma. Com relato de adaptação desconhecida, não criar queixa. Com ganho postural inequívoco, preservar o acesso intermediário e investigar D7. Esses resultados são metas para implementação posterior.
+
+<a id="continuidade"></a>
+## Etapa 3 · continuidade e evolução da lente anterior · proposta de 15/12/2026
+
+**Objetivo** — comparar o que o cliente usa na tarefa em questão com cada solução elegível. Registrar separadamente mudança de desenho, de composição e de condição comercial. O atendimento pode prosseguir sem identificar o produto e sem procurar uma compra antiga.
+
+### 1. O que a Torre faz hoje
+
+Leitura da Neosmart em `TowerEvaluationIntake.tsx`, `evaluation-case-input.ts`, `evaluation-policy.ts` e `lens-recommendation.ts`. No fluxo da política 2 há identificação por família e versão carregada. O seletor agrupa modelos por fabricante, inclusive fabricante desconhecido. Há experiência com multifocal, dificuldade de adaptação e satisfação com peso ou espessura. Essa satisfação se refere ao material. Falta um estado explícito de satisfação geral com o desempenho do par.
+
+`listCurrentLensModels` combina perfil compartilhado por nome e metadados das ofertas. A resolução da referência ocorre antes do recorte por laboratório da rodada. Uma referência de outra versão ausente do catálogo pode ficar sem efeito. O motor tenta identificar três níveis comerciais. Para a referência atual desconhecida, pula o ajuste. Ao classificar um candidato sem posição reconhecida, pode usar o nível intermediário por padrão.
+
+| Publicação consultada | Registros de família | Com nível e fabricante preenchidos | Sem ambos |
+|---|---:|---:|---:|
+| Hoya com PRO LIFE | 25 | 2 | 23 |
+| Essilor | 31 | 29 | 2 |
+| Haytek | 12 | 0 | 12 |
+| Gamalab | 38 | 10 | 28 |
+| Optilab | 38 | 33 | 5 |
+| OMEGALUX | 3 | 0 | 3 |
+| Total | 147 | 74 | 73 |
+
+Essa contagem inclui famílias de todas as categorias e uma família sem oferta. Preenchimento não assegura identificação correta. Gamavision 4K continua associada a Vision Plus 4K. Hoya reconheceu Argos HD e SYNC III. O fato de um nome estar no seletor não garante comparação de evolução.
+
+No fluxo sem mapa ensaiado, `applyCurrentLensUpgradePreference` ajusta a pontuação quando há referência com nível. Soma 12 por degrau comercial acima, subtrai 40 abaixo, subtrai 4 da mesma família e soma 2 a outra de mesmo nível. Se restar alguma candidata do mesmo nível ou superior, retira as inferiores. Economia ou recusa de premium pode desativar o ajuste. Informar um valor de orçamento sozinho não produz essa exceção. A opção de trocar marca filtra por outro fabricante reconhecido quando encontra alternativas. Sem alternativa confirmada pode manter a marca atual. Esses ajustes não distinguem satisfação global, benefício específico, geração ou troca de finalidade.
+
+### 2. Evidência experimental
+
+Consultas em transação somente leitura. Simulações locais por `startRecommendationConversation`, política 2, −2,00 esférico em ambos, ADD +2,00, usuário de multifocal, loja equilibrada sem preferências, mapa ou observação. Foram 43 execuções com publicações completas e 15 com recortes em memória. Sem chamada a provedores de IA. Os preços são do par retornado no ensaio. Não representam uma sessão real da loja.
+
+Nas seis tabelas, comparar sem modelo, com modelo, troca de marca, economia, queixa de perto e dificuldade alta com trocas informadas no formulário. Modelos usados em cada publicação, respectivamente, LifeStyle 4, XR Design, Top, Gamavision 4K, Unique Infinite e OMEGALUX 4K na ordem da tabela acima. Controles extras com Argos HD e seis variações na Essilor. A política de tela pode suprimir informações de trocas. Não interpretar os ensaios como teste de satisfação positiva ou negativa, que ainda não existe como campo geral.
+
+| Controle | Resultado observado | Teste para a nova regra |
+|---|---|---|
+| LifeStyle 4, Haytek Top e OMEGALUX 4K | Informar a família deixou as três opções, preços e pontos iguais à base em cada catálogo. Trocar marca também não alterou essas respostas | Distinguir modelo identificado sem nível de modelo ausente e avisar se não houver outra marca confirmada |
+| Gamavision 4K | De três alternativas restou só a própria 4K, de 25,72 para 21,72. A troca de marca manteve a mesma opção | Corrigir a identidade antes de usar nível e fabricante. Não anunciar troca inexistente |
+| Optilab, somente Network UHD e Unique Infinite | Sem referência ambas chegaram a 22. Informar Unique Infinite elevou Network a 24 e reduziu Infinite a 18 | Evitar premiar a troca de nome. Network está abaixo de Infinite na sequência Kodak aprovada |
+| Essilor, Comfort Max e Comfort ou Liberty 3.0 e Liberty | Nos dois recortes com a versão digital como atual, a tradicional apareceu sozinha com 25 pontos contra 23 sem referência | Preservar as gerações na comparação e identificar eventual perda mesmo com mesmo preço |
+| Essilor, novo par de escritório | No recorte com XR Design, RoadPilot, Immersia, Interview e Softwear, sem lente anterior vieram Softwear, Interview e Immersia Mid. Informar XR Design deixou só RoadPilot a R$ 989. Economia voltou a trazer as três de escritório | Não aplicar hierarquia de uso geral a outro par. Excluir direção das escolhas de escritório antes da comparação |
+| Essilor, apenas XR Design e Comfort Max, orçamento R$ 2.200 | Sem modelo vieram Comfort Max R$ 2.009 e XR Design R$ 5.559. Ao informar XR Design restou só XR Design. Em economia reapareceu Comfort Max a R$ 1.979 em outra composição | Reter alternativa viável dentro do orçamento e explicar a concessão. Revalidar composição antes de comparar preço |
+| Referência de XR Design com versão ausente simulada | Mesmas opções, preços e pontos da base sem modelo | Preservar histórico identificável sem habilitar ofertas antigas para venda. Não adivinhar a geração pelo texto |
+
+### 3. Identificar o par de referência
+
+1. Perguntar sobre o par que o cliente usa para a mesma tarefa, se souber. Um óculos de leitura antigo não fixa o nível mínimo de uma nova multifocal. Se o atual falhou e o anterior funcionava, na Avançada usar o último satisfatório como comparação positiva e o atual para investigar a falha. Na convencional aproveitar o relato espontâneo sem exigir busca ou comparação de armações.
+2. Distinguir quatro situações. Sem referência, usar receita e perfil. Com apenas tipo ou marca, aproveitar experiência e preferências. Com família e geração seguras, comparar apenas diferenças documentadas da família. Com variante, material e tratamentos confirmados, comparar cada componente separadamente. Não completar o desconhecido por preço ou proximidade textual.
+3. Resolver modelo por origem, geração e variante. Se a edição mudou, aceitar correspondência inequívoca revisada. Uma referência histórica identificada pode informar o perfil mesmo fora dos produtos ativos. Só vender ofertas instaladas, ativas, disponíveis e compatíveis. A compra registrada não comprova que seja o par usado.
+4. Se a finalidade do novo par diferir, preservar somente preferências pertinentes, como um tratamento apreciado que seja compatível. Não transferir nível mínimo de preço ou desenho entre usos. Registrar necessidade de confirmação se a pessoa quer um único par para tarefas incompatíveis.
+
+### 4. Experiência anterior no atendimento
+
+Proposta de um controle opcional em Experiência anterior quando houver uso de óculos, inclusive sem modelo identificado. Pergunta “Como está a visão com esses óculos?” com quatro respostas, satisfeito, em parte, insatisfeito e não informado. Iniciar em não informado. Aproveitar a queixa e os detalhes de adaptação já previstos. A resposta sobre peso permanece independente. Primeira multifocal ainda permite experiência com visão simples, sem presumir experiência prévia com progressivas.
+
+| Estado | Convencional | Avançada |
+|---|---|---|
+| Satisfeito | Procurar evolução com ganho pertinente e preservar a configuração satisfatória como referência. Sem ganho demonstrável, favorecer continuidade. No topo, buscar melhoria específica quando necessária | Preservar o que funciona. Apresentar continuidade se tecnicamente adequada |
+| Em parte | Tratar a queixa localizada preservando benefícios conhecidos. Admitir outra variante da mesma família | Comparar por tarefa, investigar montagem e explicar possíveis concessões |
+| Insatisfeito | Liberar troca de marca, nível ou desenho. Não insistir na mesma configuração sem motivo que explique o que mudou | Investigar falha e última solução satisfatória. Admitir nova montagem ou adiamento quando pertinente |
+| Não informado | Com referência comparável, procurar evolução comercial conforme 5B. Sem bloquear continuidade e sem prometer ganho técnico sem evidência | Usar apenas fatos conhecidos. Não presumir sucesso, fracasso ou necessidade de subir de nível |
+
+**Pedidos explícitos.** “Quero repetir” prioriza a mesma composição se ainda compatível. Distinguir repetir o desenho de repetir o par completo. “Prefiro outra marca” permite manter a atual como reserva identificada. “Não quero essa marca” exclui a marca para o novo pedido. Se não houver alternativa confirmada, explicar a limitação. Separar marca comercial, fabricante e laboratório. Se há conflito com dado estruturado, pedir esclarecimento ao vendedor antes de aplicar a interpretação.
+
+### 5. Comparar sem confundir preço e benefício
+
+Para cada alternativa, registrar finalidade comparável, nível dentro da linha quando conhecido, ganho documentado, característica preservada, possível perda, incerteza e diferença de preço entre composições comparáveis. Preço pago anos atrás não é preço de reposição atual. Usar a seguinte descrição na explicação do vendedor.
+
+| Situação | Forma de apresentar |
+|---|---|
+| Mesmo desenho e configuração identificada | Continuidade. Receita ou armação nova pode alterar o resultado |
+| Mesmo desenho com AR melhor para os reflexos relatados | Continuidade do desenho com melhoria de tratamento |
+| Outra variante resolve o problema e preserva o essencial | Ajuste de variante com benefício específico. Exemplo de Urban para Indoor, conferindo a importância de longe |
+| Categoria superior com ganho pertinente | Evolução de desenho. Explicar a tarefa beneficiada e a eventual concessão |
+| Categoria superior sem diferencial demonstrável | Evolução comercial apenas. Não afirmar maior conforto ou campo pelo nome |
+| Nível menor com benefício mais adequado ou melhor preço | Alternativa com redução de categoria. Explicar ao vendedor o que se ganha, o que pode ser perdido e o que permanece desconhecido |
+| Outra marca ou geração sem correspondência segura | Comparação por tarefa. Não afirmar superioridade, equivalência ou perda sem evidência |
+
+**Casos de fronteira.** OMEGALUX 4K e PRO LIFE VI têm referência direta de desenho. A relação PRO LIFE VI com LifeStyle 4 é comercial. Uma não estabelece a outra. MySelf e Profile compartilham nível, com processos e diferenças de uso. A migração de uma lente personalizada para outra sem os parâmetros anteriores merece aviso mesmo que a nova seja mais cara. Manter uma opção viável dentro do orçamento quando existir. A seleção das três posições pertence à etapa 5.
+
+### 6. Como as observações chegam à indicação
+
+O fluxo normal de `TowerEvaluationIntake.tsx` envia a observação preenchida ao MB Optical pela rota `/api/tower/v1/web/ai`, comando `interpret-lens-observation`. Em `src/lib/actions/gemini-narratives.actions.ts` do MB Optical, o interpretador tenta OpenAI quando configurada e pode usar GLM. O pedido ao provedor inclui o texto, a entrada atual do motor e os laboratórios disponíveis. Em modo de simulação da Torre existe interpretação local. Sem texto, a etapa de interpretação é dispensada. Uma resposta inválida ou conflito pode interromper a geração para revisão pelo vendedor. A seleção continua no motor da Torre.
+
+Hoje a resposta estruturada contempla categoria, laboratório, perfil de orçamento, alguns benefícios e pedidos de foto ou azul. A satisfação global, o par de referência, os aspectos a preservar e as nove dimensões não estão integralmente representados. A interpretação ampliada foi aprovada na etapa 2 e ainda precisa ser desenvolvida.
+
+**Proposta** — extrair afirmações explícitas com o trecho que as sustenta, identificando par atual, antigo e desejado, tarefa, polaridade, satisfação, benefício preservado, dificuldade e pedido. Respeitar a informação estruturada e a negação. Não converter um nome incerto em código de produto. Reduzir o contexto enviado ao provedor ao necessário para a interpretação. Manter a decisão de elegibilidade, o preço e a classificação no código. Em falha, permitir revisar e registrar manualmente o conteúdo relevante antes de seguir, sem ignorar uma possível recusa.
+
+Exemplo de teste futuro. “Com a anterior eu lia bem. Na atual gosto do computador, mas perdi a leitura. Não quero trocar de marca.” Registrar a anterior como referência positiva de perto, preservar D2 da atual, melhorar D3 e manter a marca se identificada. Não concluir que o cliente gostava de tudo na anterior. Se ele também marcou trocar marca na tela, esclarecer o conflito. Nenhuma observação real foi enviada a uma IA nesta pesquisa.
 
 <a id="entrevista"></a>
 ## Entrevista avançada proposta
