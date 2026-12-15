@@ -4,7 +4,7 @@
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — validar as propostas de [Gamalab](#gamalab) e [Optilab](#optilab). Decisões [Haytek](#haytek) registradas. Consolidar e aprovar a matriz antes de mudar o motor.
+**Próxima ação** — confirmar as particularidades de [OMEGALUX e PRO LIFE](#proprias). Diretrizes de [Gamalab](#gamalab) e [Optilab](#optilab) aprovadas. Consolidar e aprovar a matriz antes de mudar o motor.
 
 [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya](#hoya) · [Decisões Hoya e medidas](#pendencias) · [Validação e sequência](#sequencia)
 
@@ -265,7 +265,7 @@ Catálogo em memória, política 2, −2,00 esférico em ambos, ADD +2,00 salvo 
 - 9A e 10A. Na Go! com preço igual preferir AR Verde a Antirrisco Tingível, respeitando recusas e tingimento. Se melhorar o desenho ou o tratamento custar o mesmo, privilegiar o benefício que resolve a necessidade identificada.
 - 11A. Prever medição de curvatura na Torre e admitir informação manual inicialmente.
 
-### Medidas disponíveis na convencional · proposta
+### Medidas disponíveis na convencional · aprovado em 15/12/2026
 
 Usar automaticamente apenas medidas conferidas da armação selecionada no atendimento atual. Sem captura obrigatória, pergunta adicional ou penalidade por ausência. Se trocar de armação, invalidar a associação para a indicação e recalcular com o conjunto correspondente. Comparar montagens antigas fica restrito à Avançada, quando útil e possível.
 
@@ -331,6 +331,59 @@ Publicação de 06/04 a 31/07/2026 ainda publicada na consulta, com 38 famílias
 
 **Ordem proposta para a revisão** — proteger composição de preço e requisitos de pedido, corrigir identificação dos desenhos, separar finalidade específica de uso geral e só então calibrar hierarquia e desempates. Pesquisa documental, sem alteração das tabelas, da Torre ou do contrato de dados.
 
+### Decisões Gamalab e Optilab aprovadas em 15/12/2026
+
+- 1A e 2A. Gama HD → Life → Dynamic Pro → Gamavision Freeform → Dynamic Premium → Gamavision Pro Individual → Gamavision 4K → Quantum A.I. Vantagem discreta da Quantum, justificando o investimento adicional pela necessidade do cliente.
+- 3C. Requisitos de personalização da Pro Individual desconhecidos. Não assegurar parâmetros automáticos nem exigir medidas específicas sem confirmação.
+- 4A, 5A e 6A. Relax segue a lógica de Easy, Boost e SYNC III. Work segue as ocupacionais, sem presumir variantes por distância. Gama HD Acabadas é opção econômica de pronta entrega separada da surfaçada.
+- 7C. iTop Progressiva com classificação conservadora, sem equivalência direta.
+- 8A e 9A. Incorporar Ultra Light obrigatório uma vez por par, impedir venda avulsa e permitir exceção confirmada pelo laboratório. Corrigir reconhecimento de Gamavision 4K, Liberty Coloração, Physio Track e atributos digitais iTop, preservando preços cadastrados e contrato da Torre. Implementação pendente.
+- 10A. Aproveitar medidas disponíveis da armação atual na convencional conforme regra acima.
+
+<a id="proprias"></a>
+## OMEGALUX e PRO LIFE · pesquisa de 15/12/2026
+
+Comparação integral de `F:/Downloads/OMEGALUX E PROLIFE.csv` com OMEGALUX Setembro 2026 e a família PRO LIFE VI de HOYA Novembro 2026 com PRO LIFE. Consulta em transação somente leitura. Pareamento por família, material ou índice, foto e coluna de tratamento, incluindo POLY 1,59, TRIVEX 1,53 e a abreviação No Risk BC da coluna foto. Todos os valores preenchidos foram localizados. A regra de piso das marcas próprias foi respeitada.
+
+| Família | Ofertas | Aumentos | Mantidos | Grade herdada | Faixa conservadora | Referência da grade |
+|---|---:|---:|---:|---:|---|---|
+| OMEGALUX IN | 22 | 6 | 16 | 6 | 16 em 1,56 e 1,67 | Liberty 3.0 |
+| OMEGALUX DIGITAL | 21 | 13 | 8 | 13 | 8 em 1,56 | Comfort Max |
+| OMEGALUX 4K | 22 | 14 | 8 | 14 | 8 em 1,56 | XR Pro |
+| PRO LIFE VI | 54 | 54 | 0 | 42 | 12 em 1,59 | LifeStyle 4 |
+| Total | 119 | 87 | 32 | 75 | 44 | Nenhuma redução |
+
+### OMEGALUX
+
+A [página da marca](https://omegalux.com.br/) apresenta [IN](https://omegalux.com.br/?page_id=259) como entrada, [Digital](https://omegalux.com.br/?page_id=279) como Freeform e 4K como topo. As páginas públicas não comprovam fabricação Essilor nem identidade dos desenhos. A página individual 4K não abriu. A descrição pública da [Comfort Max](https://www.essilor.com/sas-en/products/varilux/varilux-comfort-max/) ajuda a levantar hipóteses de conforto, sem transferir automaticamente recursos de pedido.
+
+- **IN → Digital → 4K** é a evolução proposta. IN para prioridade econômica, Digital para uso misto e 4K quando existir vantagem demonstrável para o cliente. Não pontuar por nome 4K, índice de Abbe presumido, quantidade de etiquetas ou comparação entre marcas sem comprovação.
+- **IN e Digital** têm referências internas consistentes para Liberty 3.0 e Comfort Max em cadastro, grades herdadas e representação visual. Usar como orientação de perfil. Confirmar Short, corredor, altura, personalização, disponibilidade e serviços por oferta. Nenhuma das 119 ofertas traz altura mínima diretamente em `features.min_fitting_height`.
+- **4K** tem três origens distintas. As 22 ofertas indicam XR Series na semântica e XR Pro como referência de equivalência e geometria. As 14 grades herdadas vieram da XR Pro. Já a [migração da geometria](../supabase/migrations/20260912140000_copy_omegalux_4k_geometry_from_prolife.sql) substituiu a representação visual pela da PRO LIFE VI. Na consulta por nome, larguras de longe, intermediário e perto em `global_lens_geometry` são 50/50/50 na 4K, PRO LIFE VI e LifeStyle 4, contra 95/85/95 na XR Pro. São parâmetros gráficos internos. Os vínculos `geometry_id` nas quatro famílias privadas estão nulos. Nada disso comprova qual desenho o laboratório entrega.
+- **Proposta** — manter 4K no topo interno sem herdar requisitos de Visioffice, credenciamento, tecnologia 4D ou variantes Hoya até confirmação. Preservar as grades atuais e sinalizar a origem inferida. Não reaplicar a regra da soma da Haytek.
+
+### PRO LIFE VI
+
+O [script de equivalências](../scripts/copy_omegalux_geometry_from_equivalents.cjs) registra confirmação da loja para LifeStyle 4. O [cadastro original](../scripts/build_omegalux_prolife_catalog_from_csv.py) mantém identidade comercial distinta. A [Hoya](https://www.hoyavision.com/vision-products/progressive-lenses/hoyaluxidlifestyle4/) descreve Indoor, Urban e Outdoor para LifeStyle 4. Não foi localizada ficha pública específica da PRO LIFE VI.
+
+- Propor perfil premium da LifeStyle 4, sem assumir a personalização da 4i. Indoor para perto e intermediário, Urban para alternância e Outdoor para longe. Só sugerir uma variante nominal quando confirmada para pedido. As 42 grades herdadas não substituem uma confirmação comercial. A aproximação de 1,59 com 1,53 no reajuste não libera a grade de Trivex para policarbonato.
+- Se a equivalência de desenho for confirmada, agrupar internamente as alternativas no comparativo de evolução. Ao trocar PRO LIFE VI por LifeStyle 4 com a mesma configuração, não apresentar uma evolução óptica baseada apenas no preço. Preservar marcas, materiais, tratamentos, garantias, disponibilidade por loja e preços distintos. Na Avançada, manter o mérito técnico independente de preferência comercial.
+
+### Pontos de cadastro a confirmar
+
+- As 119 ofertas estão marcadas como pronta entrega. O CSV não informa prazo. O site da OMEGALUX descreve encomenda personalizada. Confirmar separadamente por marca antes de conceder vantagem por disponibilidade.
+- Das 56 ofertas FOTO, 32 OMEGALUX e 24 PRO LIFE estão marcadas Transitions. O CSV só identifica FOTO. O uso de Sensity 2 ou Gen S para calcular reajuste não identifica o produto entregue. Manter a propriedade fotossensível e evitar promessa de marca ou geração sem confirmação.
+- A OMEGALUX tem 11 AR Blue com sinalizadores de AR e filtro azul. A Torre exibiu Filtro de Luz Azul no recorte isolado. Confirmar se há filtragem além da cor residual. As 18 UV Premium não trazem indicação positiva de AR e aparecem como Proteção UV no recorte da 4K. Confirmar se incluem AR. Os nomes públicos Blue Protector e UV Protector não provam a correspondência com o CSV.
+- Na PRO LIFE VI, nove Blue Control sem indicação positiva de AR aparecem como Filtro de Luz Azul. No Risk Blue aparece como No-Risk BlueControl. Confirmar se Blue Control corresponde a LongLife BlueControl antes de conceder nível de AR premium.
+
+### Testes de regressão na Torre Neosmart
+
+Simulações locais com `startRecommendationConversation`, política 2, loja equilibrada sem preferências, mapa ou orçamento. Receita −2,00 esférico em ambos e ADD +2,00 salvo indicação. Resultados dependem do conjunto de ofertas.
+
+1. OMEGALUX completa sempre trouxe 4K, Digital e IN com Easy Clean 1,56 a R$ 3.778, R$ 2.160 e R$ 1.090. Receita simples, primeira multifocal e queixa intermediária deram 24/21,8/21 pontos. Leitura 5 h e direção 6 h deram 28/25,8/25. Computador 8 h e celular 3 h deram 32/25,8/25. As três primeiras opções usam a faixa conservadora. Exigir benefício específico para justificar a diferença. Escritório explícito não recebeu nenhuma dessas multifocais.
+2. No catálogo Hoya com 887 ofertas, a receita simples trouxe LifeStyle 4, Balansis Pro e LifeStyle 4i. No recorte das duas famílias com 132 ofertas, a primeira ficou 0,01 ponto acima da PRO LIFE, com índices diferentes. Isolando apenas 1,50 incolor No-Risk BlueControl e No Risk Blue, os preços foram R$ 5.295 e R$ 3.204. Ambas receberam 23 pontos na base e leitura, 28 no digital e 24 na direção. Empate de pontuação não comprova equivalência óptica.
+3. Isolando as 32 OMEGALUX e 12 PRO LIFE sem grade em seus catálogos, os dois testes aceitaram −4,00 e +4,00 e recusaram −4,25 e +4,25. Manter a faixa aprovada de esfera −4 a +4, cilindro −2 a 0, ADD +0,75 a +3,00 e aviso de confirmação. A normalização anterior das 33 grades OMEGALUX existentes continua distinta das 32 ofertas sem grade.
+
 <a id="sequencia"></a>
 ## Como validar e continuar
 
@@ -349,7 +402,7 @@ Na Neosmart, começar por `src/lib/server/lens-recommendation.ts`, `src/lib/serv
 
 ### Sequência de trabalho
 
-1. **A seguir** — validar Gamalab e Optilab e estudar OMEGALUX e PRO LIFE onde houver equivalência confirmada de desenho. Vision permanece em espera até nova orientação. Usar documentação brasileira, fontes do fabricante, oferta real e simulações controladas.
+1. **A seguir** — decidir referências de desenho, tratamentos, foto e entrega das marcas próprias. Vision permanece em espera até nova orientação.
 2. Resolver as pendências por fabricante, consolidar a matriz e submetê-la à aprovação. Definir como compartilhar dados e preservar o acesso offline.
 3. Implementar e validar a indicação convencional da Torre primeiro. Depois desenvolver a Avançada com coleta no PC e indicação na Torre. Acompanhamento posterior apenas no PC.
 4. A posição da entrega do catálogo inteligente do MB Optical nesse cronograma continua aberta. A primeira experiência proposta é enriquecer os detalhes de uma oferta sem aumentar a carga inicial.
