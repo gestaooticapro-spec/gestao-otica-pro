@@ -4,7 +4,7 @@
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — levantar Essilor e Kodak, começando pelas diferenças entre XR Pro, Track, Track Lite, Design e Design Lite. Depois estudar Physio, Comfort, Liberty, Kodak, ocupacionais e antifadiga. Diretrizes da Hoya registradas. Ainda em discussão o momento de medir a armação na Indicação Avançada. Consolidar e aprovar a matriz antes de mudar o motor.
+**Próxima ação** — levantar Essilor e Kodak, começando pelas diferenças entre XR Pro, Track, Track Lite, Design e Design Lite. Depois estudar Physio, Comfort, Liberty, Kodak, ocupacionais e antifadiga. Diretrizes da Hoya e das medições registradas. Confirmar o canal da entrevista avançada e da apresentação. Consolidar e aprovar a matriz antes de mudar o motor.
 
 [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya](#hoya) · [Decisões Hoya e medidas](#pendencias) · [Validação e sequência](#sequencia)
 
@@ -17,7 +17,7 @@ Em 15/12/2026 foram aprovadas as escolhas 1B, 2B, 3A, 4B, 5A, 6B, 7C e 8A sobre 
 
 | Aspecto | Convencional | Indicação Avançada |
 |---|---|---|
-| Entrada | Atendimento curto, perguntas opcionais | PC e tablet, antes ou depois da indicação convencional, reaproveitando o preenchimento |
+| Entrada | Atendimento curto, perguntas opcionais | Antes ou depois da convencional, aproveitando o preenchimento. A decisão inicial de PC e tablet está em revisão |
 | Universo | Tabelas instaladas e ativas da loja | Mesma restrição, inclusive para alternativas |
 | Classificação | Perfil da loja, preferências comerciais e orçamento participam | Ignorar pesos comerciais, preferência de marca ou laboratório, incentivo de margem e evolução automática |
 | Orçamento | Seguir a política de flexibilidade da Torre | Mostrar primeiro a solução técnica e, separadamente, uma alternativa dentro do orçamento quando existir |
@@ -125,11 +125,23 @@ Diretrizes para a futura implementação. A numeração se refere à rodada revi
 | 9A | No convencional buscar evolução. Quando inviável pelo orçamento, permitir opção inferior com aviso ao vendedor |
 | 10C | Entre famílias de categoria semelhante, priorizar o laboratório preferido da loja no convencional, mantendo elegibilidade e recusas. Na Avançada ignorar os pesos comerciais |
 
-### Medidas da armação · proposta em discussão
+### Medidas da armação · rodada de sete decisões de 15/12/2026
 
-Separar a investigação dos óculos atuais da verificação da nova armação. Permitir orientação inicial sem armação escolhida. Com a nova armação ajustada, reaproveitar medidas conferidas daquela montagem. Indicar o que falta antes de confirmar compatibilidade. Não transferir automaticamente medidas da armação anterior. A pergunta sobre distância de trabalho do item 7 é independente desta tomada de medidas.
+| Item | Diretriz |
+|---|---|
+| 1A | Permitir indicação preliminar sem medidas. Exigir as medidas pertinentes para concluir a análise avançada da combinação com a armação escolhida |
+| 2A | Permitir medir e comparar óculos anteriores, atuais e nova armação quando disponíveis, inclusive se comprados em outra loja |
+| 3A | Permitir comparar armações candidatas para a mesma receita, mantendo cada conjunto de medidas associado à armação correspondente |
+| 4A | Solicitar medidas laterais quando a personalização ou a investigação justificar |
+| 5 | Priorizar nova medição rápida. O atendimento não deve depender da busca de compras ou medidas antigas. Em aberto apenas o uso automático de medidas já conferidas na mesma sessão e armação na convencional |
+| 6A | Aceitar captura pela Torre ou entrada manual pelo profissional |
+| 7A | Auditar o Campo Visual antes de decidir seu peso ou obrigatoriedade na Avançada |
 
-Caso de teste proposto: com altura mínima de 18 mm e alturas medidas de 19 mm e 17 mm, sinalizar a divergência no segundo olho, conferir o ajuste e reavaliar a combinação. Sem medidas, manter a compatibilidade em aberto. Nenhuma obrigatoriedade nova foi aprovada.
+**Casos de teste** — com altura mínima de 18 mm e alturas medidas de 19 mm e 17 mm, sinalizar a divergência no segundo olho, conferir o ajuste e reavaliar a combinação. Sem medidas, manter a compatibilidade em aberto. Cliente sem histórico na loja deve conseguir concluir com medidas novas da armação escolhida, mesmo sem levar os óculos anteriores. Medir o posicionamento atual não recupera automaticamente a montagem original.
+
+### Entrevista exclusiva no PC · proposta do investidor em avaliação
+
+A proposta revisa a decisão inicial 7C sobre os canais. Conduzir entrevista e análise interna no PC, reservando a Torre para capturas e eventual apresentação escolhida pelo vendedor. Confirmar separadamente onde hospedar a entrevista e como apresentar os resultados. A decisão 7A sobre Campo Visual pertence à rodada de medidas.
 
 <a id="sequencia"></a>
 ## Como validar e continuar
@@ -151,7 +163,7 @@ Na Neosmart, começar por `src/lib/server/lens-recommendation.ts`, `src/lib/serv
 
 1. **Agora** — Essilor e Kodak, Haytek, Gamalab e Optilab, depois marcas próprias com equivalência confirmada. Vision permanece em espera até nova orientação. Usar documentação brasileira, fontes do fabricante, oferta real e simulações controladas.
 2. Resolver as pendências por fabricante, consolidar a matriz e submetê-la à aprovação. Definir como compartilhar dados e preservar o acesso offline.
-3. Implementar e validar a indicação convencional da Torre primeiro. Depois desenvolver a Avançada em PC e tablet. Acompanhamento posterior apenas no PC.
+3. Implementar e validar a indicação convencional da Torre primeiro. Depois desenvolver a Avançada conforme os canais confirmados. Acompanhamento posterior apenas no PC.
 4. A posição da entrega do catálogo inteligente do MB Optical nesse cronograma continua aberta. A primeira experiência proposta é enriquecer os detalhes de uma oferta sem aumentar a carga inicial.
 
 **Frase para retomar em outra conversa** — “Retome o Conhecimento Óptico pelo documento central e continue da próxima ação registrada. Preserve as decisões aprovadas e diferencie as propostas ainda abertas.”
