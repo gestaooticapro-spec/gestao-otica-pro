@@ -4,7 +4,7 @@
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — validar as [propostas Haytek](#haytek) e seguir para Gamalab e Optilab. Diretrizes de [Essilor e Kodak](#essilor), Hoya, medições e [fluxo PC → Torre](#fluxo-avancado) registradas. Consolidar e aprovar a matriz antes de mudar o motor.
+**Próxima ação** — validar as propostas de [Gamalab](#gamalab) e [Optilab](#optilab). Decisões [Haytek](#haytek) registradas. Consolidar e aprovar a matriz antes de mudar o motor.
 
 [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya](#hoya) · [Decisões Hoya e medidas](#pendencias) · [Validação e sequência](#sequencia)
 
@@ -133,7 +133,7 @@ Diretrizes para a futura implementação. A numeração se refere à rodada revi
 | 2A | Permitir medir e comparar óculos anteriores, atuais e nova armação quando disponíveis, inclusive se comprados em outra loja |
 | 3A | Permitir comparar armações candidatas para a mesma receita, mantendo cada conjunto de medidas associado à armação correspondente |
 | 4A | Solicitar medidas laterais quando a personalização ou a investigação justificar |
-| 5 | Priorizar nova medição rápida. O atendimento não deve depender da busca de compras ou medidas antigas. Em aberto apenas o uso automático de medidas já conferidas na mesma sessão e armação na convencional |
+| 5 | Priorizar nova medição rápida. Na convencional, proposta de aproveitar medidas conferidas da mesma sessão, cliente e armação, sem buscar ou comparar óculos anteriores |
 | 6A | Aceitar captura pela Torre ou entrada manual pelo profissional |
 | 7A | Auditar o Campo Visual antes de decidir seu peso ou obrigatoriedade na Avançada |
 
@@ -255,7 +255,81 @@ Catálogo em memória, política 2, −2,00 esférico em ambos, ADD +2,00 salvo 
 - Receita sem outros dados, leitura 5 h, primeira multifocal e prioridade adaptação mantiveram Top, Smart e Pro ID. Direção 6 h e computador 8 h com celular 3 h mudaram composições e preços, mas preservaram essas famílias e ordem. Isoladamente, Top obteve 20 pontos contra 17 de Smart e Pro ID no cenário base, com bônus genérico de conforto visual. Economia trouxe Go!, Light e Smart. Exigir justificativa por benefício específico sem premiar a abundância de marcadores genéricos.
 - Sem ADD, Easy apareceu em terceiro sem rotina e em segundo com uso digital. Verificar se há motivo para assistência antes de sugerir. Teste da Easy 1,61 isolada com uso digital: −8,00 plano cilíndrico aceito, −8,00 com −0,25 recusado, −7,75 com −0,25 aceito e +5,00 com −3,00 aceito. Preservar a regra anterior de soma e seus limites.
 
-**Para decidir** — hierarquia Go! → Light → Smart → Top → Pro ID, tratamento das prontas, Drive para finalidade específica, Easy mediante necessidade identificada, uso das medidas automáticas e distância da Office. Distinguir sugestão de variante da confirmação de disponibilidade. A Vision permanece em espera, sem copiar equivalências de preço para o desenho.
+### Decisões Haytek aprovadas em 15/12/2026
+
+- 1A e 2A. Go! → Light → Smart → Top → Pro ID. Separar progressivas acabadas como opção de economia e pronta entrega dentro da grade confirmada.
+- 3A e 4A. Drive para finalidade específica de direção. Na Office escolher o menor alcance entre 1,3 m, 2 m e 4 m que cubra a distância real necessária. Se desconhecida, deixar a variante a confirmar.
+- 5A. Easy, Eyezen Boost e SYNC III como alternativas para esforço prolongado de perto, com maior relevância diante de fadiga relatada. Profissional confirma a potência de apoio.
+- 6A e 7A. Admitir ID automático quando permitido pelo laboratório. Valorizar parâmetros individuais realmente medidos. Começar com corredor automático e estudar a seleção manual depois.
+- 8A. Nas 48 ofertas Gen S sem altura confirmada, permitir indicação preliminar. Exigir confirmação da compatibilidade com a armação somente na Avançada ao concluir essa análise. A ausência da medida não bloqueia a convencional.
+- 9A e 10A. Na Go! com preço igual preferir AR Verde a Antirrisco Tingível, respeitando recusas e tingimento. Se melhorar o desenho ou o tratamento custar o mesmo, privilegiar o benefício que resolve a necessidade identificada.
+- 11A. Prever medição de curvatura na Torre e admitir informação manual inicialmente.
+
+### Medidas disponíveis na convencional · proposta
+
+Usar automaticamente apenas medidas conferidas da armação selecionada no atendimento atual. Sem captura obrigatória, pergunta adicional ou penalidade por ausência. Se trocar de armação, invalidar a associação para a indicação e recalcular com o conjunto correspondente. Comparar montagens antigas fica restrito à Avançada, quando útil e possível.
+
+Com 19 e 17 mm para uma variante de mínimo 18 mm, avisar o vendedor e procurar uma variante compatível nos dois olhos. Verificar material, ADD e disponibilidade de Short. Preservar outras variantes da família. Se faltar a altura mínima de fabricação, medir o cliente não elimina a incerteza. Manter a indicação preliminar e distinguir claramente o que foi conferido. A exigência de equipamento específico para encomendar certos desenhos continua independente dessa regra.
+
+<a id="gamalab"></a>
+## Gamalab · levantamento de 15/12/2026
+
+Consulta somente leitura da publicação Gamalab Marco de 2026, 38 famílias e 535 ofertas. Fonte local `F:/DOWNLOADS/Gamalab_TabelaPrecos2025_02Mar2026.pdf`. A [Gamalab](https://gamalab.com.br/index.html) identifica GamaVision e Dynamic como marcas exclusivas. Usar os dados do fabricante para desenhos de terceiros identificados com segurança e as condições locais para preço, serviço e disponibilidade. Preservar o critério anterior de priorizar o PDF salvo evidência mais forte e usar a matriz do portal para acabadas já conferidas.
+
+### Desenhos próprios propostos
+
+Leitura das barras de longe, intermediário e perto das pp. 4–5 e sequência das pp. 6–14. São comparações comerciais relativas. Não converter barras em graus, pontos de desempenho ou garantia de adaptação. As oito linhas somam 251 ofertas.
+
+| Ordem proposta | Ofertas | Critério para comparar |
+|---|---:|---|
+| Gama HD → Life | 22 + 22 | Entrada. Life amplia os campos ilustrados. Verificar se há benefício relevante pelo acréscimo |
+| Dynamic Pro → Gamavision Freeform | 37 + 42 | Progressão de campo para uso misto. Considerar a alternância de distâncias |
+| Dynamic Premium → Gamavision Pro Individual | 25 + 43 | Campos mais amplos. Confirmar quais parâmetros a loja envia antes de alegar personalização |
+| Gamavision 4K → Quantum A.I. | 31 + 29 | Ambas destacam equilíbrio binocular em movimento. O gráfico sugere pequena vantagem intermediária da Quantum. Evitar bônus pelo nome A.I. |
+
+Gama HD é multifocal, inclusive as três acabadas da p. 24 confirmadas pelo lojista. Manter as acabadas separadas das 22 surfaçadas. A primeira multifocal não presume dificuldade. Pesquisar rotina e queixa disponíveis antes de subir de faixa. Exemplos de base 1,50 incolor em reais, sem igualar composições finais com AR, são Gama HD 400, Life 550, Dynamic Pro 750, Freeform 1.075 e Pro Individual 2.025.
+
+- **Dynamic Work** (39, p. 15). Priorizar para trabalho de perto e intermediário com finalidade identificada. O diagrama de 50 cm a 4 m não comprova que cada distância seja uma variante encomendável. Alturas 14 e 18 mm e ADD +0,25 a +4,00 no material técnico. Manter grades conservadoras por oferta até confirmar combinações. Há 369 ofertas marcadas com grade provisória em todo o laboratório, todas as 535 têm algum registro de grade.
+- **Dynamic Relax** (17, p. 16). Proposta de seguir Easy, com apoios +0,50, +0,75, +1,00 e +1,25 a confirmar. Comparar com Dynamic Single (26, p. 17) e VS Surfaçadas Digital (26, p. 19) quando a necessidade for visão simples. Preservar MioKids em finalidade específica, Lumina e prontas por disponibilidade, solares por uso e bifocais por necessidade identificada.
+- **Multimarcas** (p. 20). Conferir a geração de Argos, Amplus, Comfort, Liberty, Precise e Espace antes de herdar qualquer evolução. Distinguir Espace, Plus e Short. Manter Interview na finalidade ocupacional. Equivalência de grade provisória com Haytek não autoriza transferir desenho ou perfil de uso.
+
+### Reprodução na Neosmart
+
+Nos dois laboratórios, simulação em memória com o catálogo publicado de cada um, política 2, −2,00 esférico em cada olho e ADD +2,00 salvo indicação, loja equilibrada, sem preferências, orçamento ou mapa. Os recortes isolados testam elegibilidade. Resultados não representam uma venda nem comprovam o que já foi baixado pela loja.
+
+- Em `src/lib/server/shared-lens-semantics.ts`, a busca por trecho reconhece `vision 4k` dentro de Gamavision 4K e atribui o perfil Vision Plus 4K. Proposta de resolver por fabricante, família e variante, com nomes alternativos delimitados. Manter Vision como está e testar os dois nomes separadamente.
+- Receita apenas trouxe Gamavision 4K (25,72), Pro Individual (25,41) e Quantum (22). Trocando apenas o nome da primeira por Gama 4K em memória, ela ficou em terceiro (22,72), atrás de Pro Individual e Comfort. Com computador 8 h e celular 3 h caiu de 36,69 para 29,69, também de primeira para terceira. Controle de sensibilidade ao nome, sem isolar todos os efeitos de texto.
+- Leitura 5 h, direção 6 h ou primeira multifocal mantiveram o trio inicial. Queixa noturna colocou Gama HD em primeiro. Conferir a evidência do marcador de direção noturna antes de atribuir vantagem específica. Queixa intermediária isolada trouxe Work, Interview e Precise. Escritório explícito trouxe Work e Interview. Preservar uso geral quando a pessoa ainda precisa enxergar longe.
+
+<a id="optilab"></a>
+## Optilab · levantamento de 15/12/2026
+
+Publicação de 06/04 a 31/07/2026 ainda publicada na consulta, com 38 famílias e 366 ofertas. O período impresso já terminou. Confirmar vigência comercial antes de assumir preços atuais. Fonte local `F:/DOWNLOADS/Tabela Optilab 2026 - PVC - Digital v2.pdf`. A [Optilab](https://www.laboptilab.com.br/) descreve a progressiva iTop como Freeform. Classificar cada oferta antes de usar atributos da família.
+
+### iTop e preço composto
+
+- Das 32 linhas, a p. 39 contém cinco acabadas, cinco VS digitais e seis adicionais. A p. 40 tem 12 progressivas digitais e duas VS tradicionais. A p. 41 contém Summer Single e progressiva espelhadas. As cinco VS digitais e as 12 progressivas da p. 40 aparecem com `digital=false`. Evitar propagar atributos de solar, foto, pronta ou digital a toda a iTop.
+- **Ultra Light** na p. 39 é acréscimo de R$ 720 por par. Os seis registros já têm `commercial_model=surcharge_only` e `not_standalone_lens=true`. Isolando esses seis, a função de indicação aceitou R$ 720 como lente completa com e sem ADD. Excluir adicionais avulsos na elegibilidade. Conferir também a filtragem na importação da loja.
+- O rodapé exige Ultra Light para miopia além de −14,00 em iTop Digital, com exceção mediante consulta e cálculo. Na Optilab completa, sem ADD, −14,00, −14,25 e −16,00 em ambos retornaram iTop 1,74 Digital por R$ 2.856. No último caso, com Trio Easy Clean e adicional, o esperado é R$ 3.576. Testar o limite exato, a soma negativa com cilindro e a inclusão única por par. Confirmar casos mistos e exceções com o laboratório. Não extrapolar o limite para toda a linha.
+
+### Variantes e requisitos de pedido
+
+| Fonte | Evidência e ação proposta |
+|---|---|
+| pp. 8 e 11–14 | XR Pro com selo Especialista, Fit Eyecode, CVP e 4D. Track com Fit Eyecode e CVP. Track Lite dedicada a EyeRuler com CVP. Design com personalização opcional. Verificar instrumento por edição antes de liberar. Na simulação isolada sem equipamento informado, Track e Track Lite ainda passaram |
+| pp. 15–16 | As 26 Physio Extensee estão na mesma família. Separar 13 Track com Fit Eyecode e CVP obrigatórios das 13 regulares com personalização opcional. Usar a página apenas para identificar a origem nesta edição |
+| p. 20 | O bloco Activities Coloração identifica Liberty. Orma padrão/especial R$ 1.179/1.289 e Airwear R$ 1.479/1.589 coincidem com as quatro ofertas. Proposta de identificar Liberty Coloração preservando os preços e a origem |
+| pp. 10 e 20 | Separar Digitime Near e Mid conforme distância. Validar o alcance antes de prometer cobertura. Roadpilot para direção sem demanda de perto e Sport para esporte. Conferir o selo Especialista em ambas |
+| pp. 22–24 | Eyezen Boost em +0,40, +0,60 e +0,85. Não importar as potências da Relax |
+| pp. 28, 32 e 37 | Interview e Softwear para uso ocupacional. Espace Plus reúne nove digitais e quatro tradicionais. Preservar a variante. Kodak Precise UHD não deve herdar automaticamente Precise Next |
+
+### Reprodução na Neosmart
+
+- Apenas receita trouxe Kodak Unique Infinite, Network UHD e Precise. Com 8 h de computador e 3 h de celular vieram XR Design, Infinite e Network UHD. Sem ADD, com computador 8 h, vieram iTop, Kodak Single e Eyezen Start.
+- Queixa intermediária isolada trouxe Softwear, Interview e Digitime Mid. Escritório explícito trouxe Interview, Softwear e Digitime Mid. No recorte só com Roadpilot, cadastrada como ocupacional, escritório aceitou a lente a R$ 929 e uso geral não a trouxe. No recorte Sport, uso geral aceitou Sport. Testar finalidade antes do desempate por preço ou tratamento.
+- A identificação da lente anterior por nome encontrou 10 de 38 famílias Gamalab, incluindo a associação incorreta de 4K, e 33 de 38 Optilab. A contagem inclui cadastro Kodak sem oferta. Reconhecimento pelo nome não assegura que a variante esteja correta.
+
+**Ordem proposta para a revisão** — proteger composição de preço e requisitos de pedido, corrigir identificação dos desenhos, separar finalidade específica de uso geral e só então calibrar hierarquia e desempates. Pesquisa documental, sem alteração das tabelas, da Torre ou do contrato de dados.
 
 <a id="sequencia"></a>
 ## Como validar e continuar
@@ -275,7 +349,7 @@ Na Neosmart, começar por `src/lib/server/lens-recommendation.ts`, `src/lib/serv
 
 ### Sequência de trabalho
 
-1. **A seguir** — Gamalab e Optilab, depois marcas próprias com equivalência confirmada. Vision permanece em espera até nova orientação. Usar documentação brasileira, fontes do fabricante, oferta real e simulações controladas.
+1. **A seguir** — validar Gamalab e Optilab e estudar OMEGALUX e PRO LIFE onde houver equivalência confirmada de desenho. Vision permanece em espera até nova orientação. Usar documentação brasileira, fontes do fabricante, oferta real e simulações controladas.
 2. Resolver as pendências por fabricante, consolidar a matriz e submetê-la à aprovação. Definir como compartilhar dados e preservar o acesso offline.
 3. Implementar e validar a indicação convencional da Torre primeiro. Depois desenvolver a Avançada com coleta no PC e indicação na Torre. Acompanhamento posterior apenas no PC.
 4. A posição da entrega do catálogo inteligente do MB Optical nesse cronograma continua aberta. A primeira experiência proposta é enriquecer os detalhes de uma oferta sem aumentar a carga inicial.
