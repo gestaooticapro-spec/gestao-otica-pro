@@ -1,12 +1,12 @@
 # Conhecimento Óptico · MB Optical e Neosmart
 
-**Retomada em 15/12/2026 · Passo 4, famílias e desenhos · Pesquisa em andamento**
+**Retomada em 15/12/2026 · Passo 4, famílias e desenhos · Matriz consolidada para validação**
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — confirmar as particularidades de [OMEGALUX e PRO LIFE](#proprias). Diretrizes de [Gamalab](#gamalab) e [Optilab](#optilab) aprovadas. Consolidar e aprovar a matriz antes de mudar o motor.
+**Próxima ação** — validar a [matriz consolidada](#matriz) e os [cenários de decisão](#cenarios). Depois calibrar a pontuação com simulações antes de alterar o motor. As [decisões das marcas próprias](#decisoes-proprias) substituem as dúvidas do levantamento inicial. Nenhuma correção de cadastro ou de motor é considerada entregue por constar aqui.
 
-[Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya](#hoya) · [Decisões Hoya e medidas](#pendencias) · [Validação e sequência](#sequencia)
+[Matriz](#matriz) · [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya e medidas](#pendencias) · [Cobertura](#cobertura) · [Cenários](#cenarios) · [Sequência](#sequencia)
 
 Este é o registro central do projeto nos dois repositórios. Ao concluir uma etapa, atualizar a retomada, registrar a decisão com data e motivo, conservar a decisão substituída como histórico e acrescentar um exemplo verificável. Diferenciar sempre pesquisa, aprovação, implementação e validação. O histórico do Git permite recuperar versões anteriores.
 
@@ -36,6 +36,68 @@ Nos dois modos, respeitar receita, compatibilidade, disponibilidade, finalidade 
 - Bifocal somente por solicitação. Estudar antifadiga sem substituir automaticamente a adição prescrita. Valorizar personalização e informar ao vendedor as medições necessárias para o pedido.
 - Sugerir variantes como orientação complementar. Manter a oferta original e conferir restrições da variante. Característica desconhecida fica neutra. Ausência de documentação não comprova desempenho inferior.
 - Ampliar as queixas disponíveis com balanço, campo lateral estreito, mudança de foco, postura da cabeça e cansaço visual. Definir a distribuição entre telas sem sobrecarregar o tablet.
+
+<a id="matriz"></a>
+## Matriz consolidada de conhecimento óptico · 15/12/2026
+
+**Como ler** — as sequências por marca e as decisões datadas foram aprovadas. O cruzamento entre queixa e desenho, a ordem operacional e os testes de aceitação abaixo são propostas para validação. Cada exemplo apresenta candidatos a comparar entre as ofertas da loja. A ordem dos exemplos não dá preferência a um fabricante. A seta indica evolução comercial dentro da linha. Nenhuma seta garante melhora para uma pessoa específica.
+
+### 1. Como chegar às opções
+
+| Etapa | Decisão nos dois modos | Convencional | Avançada |
+|---|---|---|---|
+| 1. Identificar | Tabela da loja, edição, laboratório, marca, família, geração, variante, oferta e tratamento. Resolver primeiro o nome exato. Aceitar apelido delimitado e inequívoco dentro da origem | Aproveitar dados já disponíveis | Receber entrevista do PC na mesma sessão |
+| 2. Verificar pedido | Conferir receita dos dois olhos, grade e exceções da oferta, finalidade, recusas, credenciamento e processo obrigatório. Excluir adicionais avulsos. Calcular preço completo | Ausência de medida opcional fica neutra | Pode indicar preliminarmente. Afirmar compatibilidade com a armação só após conferir medidas pertinentes |
+| 3. Entender a necessidade | Separar objetivo do par, queixa, rotina e experiência. Preservar as distâncias indispensáveis. Explicar a limitação da solução | Receita basta para começar. Sem nova pergunta obrigatória | Explorar a queixa, distâncias, postura e montagem quando úteis |
+| 4. Comparar desenho | Procurar evidência específica para a necessidade. Separar desenho, material, tratamento e personalização efetiva. O mesmo benefício conta uma vez | Aplicar continuidade e evolução por marca, perfil da loja e orçamento flexível | Classificar por adequação técnica. Comparar montagens se disponíveis. Sem bônus por evolução ou interesse comercial |
+| 5. Apresentar | Informar ao vendedor o ganho esperado, o que se preserva, a limitação, a conferência pendente e o preço por par. Preservar a oferta original | Preferência da loja entre soluções adequadas semelhantes. Avisar sobre redução de categoria | Melhor solução técnica primeiro. Alternativa no orçamento em separado. Admitir falta de solução segura |
+
+**Regra para dados incompletos** — atributo desconhecido fica neutro. Processo obrigatório sem acesso confirmado impede a indicação principal. Processo disponível com medição pendente gera orientação de pedido. Grade ausente só admite a exceção conservadora aprovada para multifocais, com aviso. Se faltar um valor obrigatório para compor o preço, suspender a cotação definitiva. Se faltar a identidade do desenho, preservar os fatos da oferta e evitar promessas de equivalência.
+
+### 2. Evolução de progressivas de uso geral
+
+| Linha | Sequência ou referência | O que justifica comparar o próximo desenho |
+|---|---|---|
+| [Hoya](#hoya) | Amplus HD → Argos HD → Daynamic Pro → Balansis Pro → LifeStyle 4 → 4i → MyStyle V+ → MySelf ou MySelf Profile | Busca de foco, expansão de campo, estabilidade e individualização. MySelf e Profile no mesmo nível. Verificar processo disponível, inclusive iDentifier |
+| [Varilux](#essilor) | Liberty → Liberty 3.0 → Comfort → Comfort Max → Physio Extensee → Physio Extensee Track → XR Design → XR Track Lite → XR Track → XR Pro | Perto, postura, iluminação variável, movimento ou personalização comprovada. Pular variantes inviáveis. XR Design Lite é variante de coloração |
+| [Kodak](#essilor) | Precise → Precise Next → Network UHD → Unique UHD → Unique Infinite | Transição e perto, progressão variável, periferia e intermediário. Confirmar a geração antes de classificar Precise UHD |
+| [Haytek](#haytek) | Go! → Light → Smart → Top → Pro ID | Transição, flutuação, alternância de foco e parâmetros individuais. Separar acabadas. Não presumir que ID automático usa medidas individuais |
+| [Gamalab](#gamalab) | Gama HD → Life → Dynamic Pro → Gamavision Freeform → Dynamic Premium → Gamavision Pro Individual → Gamavision 4K → Quantum A.I. | Amplitude relativa e uso misto. Benefício incremental discreto na Quantum. Requisitos da Pro Individual em aberto |
+| [Optilab](#optilab) | iTop Progressiva sem nível cruzado. Multimarcas seguem a geração identificada | Resolver tecnologia e finalidade por oferta. Preservar diferenças de edição, selo, equipamento, serviço e adicional |
+| [OMEGALUX](#decisoes-proprias) | IN → Digital → 4K | Referências Liberty 3.0 e Comfort Max para as duas primeiras. A 4K mantém o topo interno e a representação visual revista pelo Grupo Globo |
+| [PRO LIFE VI](#decisoes-proprias) | Referência de desenho LifeStyle 4 | Continuidade com LifeStyle 4. Variantes encomendáveis desconhecidas. Não transferir os recursos individuais da 4i |
+
+Ao comparar marcas diferentes, identificar o ganho técnico diretamente. Um quarto nível numa linha não equivale ao quarto de outra. No convencional, com histórico positivo, preservar benefícios mesmo pulando níveis. Sem identificação da lente anterior, não inferir categoria pelo preço. Com desenho confirmado equivalente, apresentar continuidade e explicar separadamente eventual ganho de material, tratamento ou montagem.
+
+### 3. Do problema relatado ao desenho
+
+| Sinal | O que preservar ou conferir | Candidatos e motivo para comparar | Limite da indicação |
+|---|---|---|---|
+| Só receita ou primeira multifocal | Uso geral e orçamento disponível | Se LifeStyle for escolhida, Urban. Se Profile for escolhida, Stable. Ambas equilibradas na ausência de rotina | Não inferir idade, dificuldade, campo estreito ou poder aquisitivo |
+| Leitura no celular ruim apesar de muito computador | Perto confortável preservando intermediário e postura | LifeStyle Indoor, Profile Detail, Comfort Max, Precise Next ou Unique UHD conforme prioridade entre campo de perto e flexibilidade postural | Queixa prevalece sobre horas. Manter longe se for par único |
+| Computador ou painel intermediário difícil | Distância real, postura, altura de montagem e necessidade de longe | Profile Detail, LifeStyle Indoor, Physio Extensee, Unique Infinite. Se o objetivo for escritório, usar a tabela de alcance | Queixa isolada não autoriza excluir longe |
+| Balanço, escadas, distorção lateral | Investigar ajuste, centragem, troca de armação e adaptação anterior | Balansis Pro ou Smart para estabilidade, Unique UHD ou Infinite para periferia. Comparar com o desenho já usado | Não prometer que subir de categoria corrige montagem inadequada |
+| Mudança frequente de foco ou movimento | Alternância, mobilidade e campo anterior útil | Profile Modern, XR Design, Top, Gamavision 4K ou Quantum conforme evidência de transição e movimento | Evitar somar bônus duplicados por celular, smartphone e atividade digital |
+| Iluminação variável ou contraste | Separar dificuldade de contraste de reflexo e sensibilidade à luz | Physio Extensee e Top. Comparar o benefício de trocar desenho com o de melhorar AR ou foto | Recusa explícita permanece válida. Tratar cor residual separadamente de filtragem |
+| Longe predominante, motorista profissional | Via, painel e necessidade de leitura no mesmo par | LifeStyle Outdoor, Profile Adventure ou EnRoute compatível. Para finalidade específica avaliar RoadPilot e Drive | RoadPilot sem perto. Drive sem cobertura de perto comprovada. Nenhuma das duas para escritório |
+| Perto e longe prioritários com experiência positiva | Manter o campo já valorizado | Profile Expert para usuário experiente. Validar se intermediário também é decisivo | Não deduzir experiência de idade ou ADD |
+| Uso esportivo ou armação curva | Finalidade, curva e condições da oferta | Hoya Sportive, Varilux Sport ou Wrap quando pertinentes | Sem prioridade automática para uso geral. Verificar perto e face do AR solar |
+| Fadiga de perto em visão simples | Distinguir receita, queixa e apoio | SYNC III, Eyezen Boost, Haytek Easy ou Dynamic Relax. Profissional confirma a potência | Eyezen Start e VS ID não recebem apoio presumido. Não substituir ADD prescrita |
+
+### 4. Famílias de finalidade específica
+
+**Escritório** — só comparar alcances depois de identificar a finalidade. Na Avançada, aceitar a maior distância habitual em metros ou desconhecida. Escolher o menor alcance documentado que cubra a tarefa dentro da linha, sujeito a receita e variante. Não arredondar a necessidade para baixo.
+
+| Linha | Alcance ou condição | Exemplo de decisão |
+|---|---|---|
+| WorkStyle 3 | Close 1 m, Screen 2 m, Space 6 m | Para 2,5 m, verificar Space |
+| WorkSmart Room | 200 com ADD +1,25 a +3,50 e 400 com +0,75 a +3,50 | Com +1,00 excluir 200 e conferir 400 |
+| Immersia | Mid 1,5 m e Room 3 m | Para 1,8 m, Room |
+| Haytek Office | 1,3 m, 2 m e 4 m nas variantes confirmadas | Para 1,8 m, 2 m. Acima de 4 m, buscar outra solução |
+| Dynamic Work, Digitime Near e Mid, SoftWear | Confirmar variantes e alcance da oferta | Não converter ilustração ou nome em metragem de pedido |
+| Interview | 0,80 para ADD +1,00 a +1,75 e 1,30 para +2,00 a +3,50 na edição Essilor pesquisada | Para +2,00 conferir 1,30. O número não indica distância |
+
+**Outras finalidades** — em visão simples distinguir estoque, surfaçagem, desenho esférico, asférico, digital e individualizado. Diferenciar solar plana, solar com grau e multifocal solar. Separar infantil de controle de miopia, respeitando indicação profissional específica. Bifocal apenas a pedido. Conferir grade de prontas por oferta. O tratamento desejado não torna um desenho de finalidade incompatível elegível.
 
 <a id="entrevista"></a>
 ## Entrevista avançada proposta
@@ -369,7 +431,7 @@ O [script de equivalências](../scripts/copy_omegalux_geometry_from_equivalents.
 - Propor perfil premium da LifeStyle 4, sem assumir a personalização da 4i. Indoor para perto e intermediário, Urban para alternância e Outdoor para longe. Só sugerir uma variante nominal quando confirmada para pedido. As 42 grades herdadas não substituem uma confirmação comercial. A aproximação de 1,59 com 1,53 no reajuste não libera a grade de Trivex para policarbonato.
 - Se a equivalência de desenho for confirmada, agrupar internamente as alternativas no comparativo de evolução. Ao trocar PRO LIFE VI por LifeStyle 4 com a mesma configuração, não apresentar uma evolução óptica baseada apenas no preço. Preservar marcas, materiais, tratamentos, garantias, disponibilidade por loja e preços distintos. Na Avançada, manter o mérito técnico independente de preferência comercial.
 
-### Pontos de cadastro a confirmar
+### Dúvidas do levantamento inicial · ver decisões abaixo
 
 - As 119 ofertas estão marcadas como pronta entrega. O CSV não informa prazo. O site da OMEGALUX descreve encomenda personalizada. Confirmar separadamente por marca antes de conceder vantagem por disponibilidade.
 - Das 56 ofertas FOTO, 32 OMEGALUX e 24 PRO LIFE estão marcadas Transitions. O CSV só identifica FOTO. O uso de Sensity 2 ou Gen S para calcular reajuste não identifica o produto entregue. Manter a propriedade fotossensível e evitar promessa de marca ou geração sem confirmação.
@@ -383,6 +445,105 @@ Simulações locais com `startRecommendationConversation`, política 2, loja equ
 1. OMEGALUX completa sempre trouxe 4K, Digital e IN com Easy Clean 1,56 a R$ 3.778, R$ 2.160 e R$ 1.090. Receita simples, primeira multifocal e queixa intermediária deram 24/21,8/21 pontos. Leitura 5 h e direção 6 h deram 28/25,8/25. Computador 8 h e celular 3 h deram 32/25,8/25. As três primeiras opções usam a faixa conservadora. Exigir benefício específico para justificar a diferença. Escritório explícito não recebeu nenhuma dessas multifocais.
 2. No catálogo Hoya com 887 ofertas, a receita simples trouxe LifeStyle 4, Balansis Pro e LifeStyle 4i. No recorte das duas famílias com 132 ofertas, a primeira ficou 0,01 ponto acima da PRO LIFE, com índices diferentes. Isolando apenas 1,50 incolor No-Risk BlueControl e No Risk Blue, os preços foram R$ 5.295 e R$ 3.204. Ambas receberam 23 pontos na base e leitura, 28 no digital e 24 na direção. Empate de pontuação não comprova equivalência óptica.
 3. Isolando as 32 OMEGALUX e 12 PRO LIFE sem grade em seus catálogos, os dois testes aceitaram −4,00 e +4,00 e recusaram −4,25 e +4,25. Manter a faixa aprovada de esfera −4 a +4, cilindro −2 a 0, ADD +0,75 a +3,00 e aviso de confirmação. A normalização anterior das 33 grades OMEGALUX existentes continua distinta das 32 ofertas sem grade.
+
+<a id="decisoes-proprias"></a>
+### Decisões OMEGALUX e PRO LIFE aprovadas em 15/12/2026
+
+1. **1A e 2A.** IN → Digital → 4K. Liberty 3.0 e Comfort Max orientam o perfil das duas primeiras. Preservar as condições de venda, disponibilidade e fabricação próprias.
+2. **3.** Segundo o usuário, OMEGALUX pertence ao Grupo Globo. O proprietário considerou a geometria exagerada e repassou a nova referência após conversar com o representante. Manter a correção visual da 4K. A referência gráfica PRO LIFE VI não estabelece o fabricante ou desenho entregue. Conservar a origem XR Pro das grades herdadas e do reajuste, sem transferir automaticamente credenciamento, instrumentos, desempenho ou personalização.
+3. **4A, 5C e 11A.** PRO LIFE VI tem equivalência de desenho confirmada com LifeStyle 4. Usar o perfil geral. Indoor, Urban e Outdoor seguem sem confirmação de pedido na marca própria. A troca entre desenhos equivalentes é continuidade. Para falar em evolução, demonstrar ganho adicional real.
+4. **6B.** Nas 11 AR Blue da OMEGALUX reconhecer AR de residual azul. O tratamento sozinho não atende a pedido de filtro azul, nem deve acionar recusa de filtro. Considerar outra fonte de filtragem apenas se comprovada separadamente.
+5. **7C e 8B.** AR das 18 UV Premium desconhecido. Preservar proteção UV. As nove Blue Control da PRO LIFE correspondem a outro tratamento, distinto de LongLife BlueControl. Preservar a informação de filtro e não inferir nível de AR pelo preço. Se AR for condição obrigatória, identificar alternativa confirmada. Não confundir com as nove No Risk Blue ou BC.
+6. **9.** Preservar a marca fotossensível da linha de origem quando identificada. A consulta abaixo distingue marca de referência, versão e disponibilidade. O CSV só informa FOTO. A interpretação proposta mantém a referência no conhecimento e reserva a promessa ao cliente para a oferta confirmada.
+7. **10A.** Todas as 119 ofertas são surfaçadas sob encomenda. Remover a indicação de pronta entrega na futura revisão do cadastro e conferir filtros, prazo, justificativas e cópias da loja. Não inventar prazo em dias.
+
+#### Conferência das 56 ofertas FOTO
+
+Consulta somente leitura de Essilor Setembro 2026 e HOYA Novembro 2026 com PRO LIFE. Comparação por família de referência e índice. O mesmo índice pode corresponder a materiais, tratamentos e processos diferentes. A coluna de correspondência serve para revisão comercial e não libera uma grade.
+
+| Família | Marca na referência | FOTO com mesmo índice na referência | Sem mesmo índice |
+|---|---|---|---|
+| IN | Transitions em Liberty 3.0 | 3 em 1,59 | 8 em 1,56 e 1,67 |
+| Digital | Transitions em Comfort Max | 6 em 1,59 e 1,67 | 4 em 1,56 |
+| 4K | Transitions na referência comercial XR Pro. Origem efetiva pendente | 7 em 1,59 e 1,67 | 4 em 1,56 |
+| PRO LIFE VI | Sensity em LifeStyle 4 | 18 em 1,50, 1,53 e 1,67 | 6 em 1,59 |
+
+As referências Essilor contêm Gen S e XTRActive, com variação por índice. Na LifeStyle 4 há Sensity 2, Fast e Dark. Não atribuir uma versão pelo reajuste. Para as 22 sem mesmo índice, preservar FOTO genérico na indicação até confirmar a oferta. Nas outras 34, separar a referência da tecnologia efetivamente encomendada, em especial nas sete 4K. Não usar uma marca inferida para atender a um pedido exclusivo de marca. O cadastro atual ainda marca as 56 como Transitions.
+
+<a id="cobertura"></a>
+## Cobertura da matriz por publicação
+
+Retrato de 15/12/2026. Seis publicações, 147 registros de família, 146 com ofertas e 3.518 registros de oferta. A soma inclui seis adicionais Ultra Light e produtos presentes em mais de uma publicação. Não representa 3.518 lentes distintas ou elegíveis. Cada família aparece uma vez por publicação. Os agrupamentos orientam a pesquisa da oferta, sem impor um atributo a todos os seus itens. A tabela Hoya com PRO LIFE inclui a linha Hoya. Evitar contá-la novamente com a edição sem PRO LIFE. Vision segue suspensa.
+
+| Publicação | Grupo de consulta | Famílias do cadastro | Registros de oferta |
+|---|---|---|---:|
+| HOYA | Progressivas gerais | Amplus HD, Argos HD, Hoyalux Daynamic Pro, Hoyalux Balansis Pro, Hoyalux iD LifeStyle 4, Hoyalux iD LifeStyle 4i, Hoyalux iD MyStyle V+, Hoyalux iD MySelf, Hoyalux iD MySelf Profile | 509 |
+| HOYA | Marca própria | PRO LIFE VI | 54 |
+| HOYA | Direção | EnRoute Progressiva, EnRoute Visao Simples | 4 |
+| HOYA | Esporte | Hoyalux Sportive Progressiva, Sportive Visao Simples | 72 |
+| HOYA | Escritório | WorkSmart Room, WorkStyle 3 | 40 |
+| HOYA | Apoio de perto | VisuPro SYNC III | 24 |
+| HOYA | Controle de miopia | MiYOSMART, MiYOSMART iQ | 6 |
+| HOYA | Visão simples | HILUX Esfericas Surfacadas, HILUX Prontas Esfericas, NULUX iDENTITY V+, NULUX Prontas Asfericas, NULUX TrueForm, Pentax | 178 |
+| Essilor | Progressivas Varilux | Varilux Liberty, Varilux Liberty 3.0, Varilux Comfort, Varilux Comfort Max, Varilux Physio Extensee, Varilux Physio Extensee Track, Varilux XR Design, Varilux XR Track Lite, Varilux XR Track, Varilux XR Pro | 574 |
+| Essilor | Progressivas Kodak | Kodak Precise, Kodak Precise Next, Kodak Network UHD, Kodak Unique UHD, Kodak Unique Infinite | 361 |
+| Essilor | Escritório | Interview, Kodak Softwear, Varilux Immersia Mid, Varilux Immersia Room | 86 |
+| Essilor | Direção ou esporte | Varilux Roadpilot, Varilux Sport | 20 |
+| Essilor | Apoio de perto | Eyezen Boost | 65 |
+| Essilor | Infantil ou controle de miopia | Eyezen Kids, Stellest | 16 |
+| Essilor | Solares | Kodak Easy Sun, Kodak Single Sun | 24 |
+| Essilor | Visão simples | Eyezen Start, Kodak Acabadas, Kodak Single, Lentes Essilor Prontas, VS Essilor Surfaçada | 272 |
+| Haytek | Progressivas gerais | Haytek Go!, Haytek Light, Haytek Smart, Haytek Top, Haytek Pro ID | 100 |
+| Haytek | Progressivas prontas | Haytek Progressivas Acabadas | 5 |
+| Haytek | Direção ou escritório | Haytek Drive, Haytek Office | 40 |
+| Haytek | Apoio de perto | Haytek Easy | 20 |
+| Haytek | Visão simples | Haytek Visao Simples, Haytek Visao Simples Acabadas, Haytek Visao Simples ID | 82 |
+| Gamalab | Progressivas próprias | Gama HD, Life, Dynamic Pro, Gamavision Freeform, Dynamic Premium, Gamavision Pro Individual, Gamavision 4K, Quantum A.I. | 251 |
+| Gamalab | Progressivas prontas | Gama HD Acabadas | 3 |
+| Gamalab | Multimarcas e outros desenhos | Argos, Easy M, Espace, Espace Plus, Espace Short, Hoyalux Amplus, Kodak Precise, Solamax Digital, Varilux Comfort, Varilux Liberty | 31 |
+| Gamalab | Escritório | Dynamic Work, Interview | 40 |
+| Gamalab | Apoio de perto | Dynamic Relax | 17 |
+| Gamalab | Bifocais | Bifocais Digital Freeform, Bifocais Tradicionais | 30 |
+| Gamalab | Infantil especializado | MioKids | 1 |
+| Gamalab | Solares | Solar Espelhado Polarizado Curva 6, Solares 1.59 Curva 6, Solares 1.59 Curva 8, Solares CR39 Curva 8, Solares Curva 6, Solares Polarizado Curva 6 | 35 |
+| Gamalab | Visão simples e acabadas | Crizal Acabadas, Dynamic Single, Gama Acabadas, Hoya Acabadas, Kodak Acabadas, Lentes Prontas Lumina, Visão Simples Surfaçadas Digital | 127 |
+| Optilab | Progressivas por variante | Espace, Espace Plus, Kodak Network UHD, Kodak Precise, Kodak Precise UHD, Kodak Unique Infinite, Kodak Unique UHD, Varilux Activities Coloração, Varilux Comfort, Varilux Comfort Max, Varilux Liberty, Varilux Liberty 3.0, Varilux Physio Extensee, Varilux XR Design, Varilux XR Pro, Varilux XR Track, Varilux XR Track Lite | 192 |
+| Optilab | Escritório | Interview, Kodak Softwear, Varilux Digitime.mid, Varilux Digitime.near | 11 |
+| Optilab | Direção ou esporte | Varilux Roadpilot, Varilux Sport | 5 |
+| Optilab | Apoio de perto | LENTES EYEZEN BOOST® | 35 |
+| Optilab | Infantil ou controle de miopia | Airwear Kids, Stellest | 5 |
+| Optilab | Solares | Kodak Easy Sun, Kodak Single Sun, LENTES VS SOLARES PLANAS ACABADAS | 16 |
+| Optilab | Bifocais | LENTES BIFOCAIS | 7 |
+| Optilab | Visão simples e acabadas | EYEZEN® START STOCK · LENTES PRONTAS CRIZAL®, Kodak Acabadas, Kodak Single, Lentes Essilor Prontas, LENTES EYEZEN START®, VS Essilor Surfaçada | 63 |
+| Optilab | Mista, resolver por oferta | iTop | 32 |
+| Optilab | Sem oferta, ignorar | Kodak | 0 |
+| OMEGALUX | Progressivas próprias | OMEGALUX IN, OMEGALUX DIGITAL, OMEGALUX 4K | 65 |
+
+<a id="cenarios"></a>
+## Cenários de aceitação propostos antes de calibrar pesos
+
+Manter os ensaios anteriores como linha de base. Casos abaixo descrevem o comportamento esperado após implementação. Ainda não são testes executados da nova matriz. Em cada comparação, fixar catálogo, preço, receita e demais entradas, variando apenas o dado em estudo. Registrar também o motivo das exclusões e os benefícios que não puderam ser confirmados.
+
+| Caso | Alteração controlada | Resultado esperado |
+|---|---|---|
+| 01 | Receita sem histórico → primeira multifocal | Nenhuma dificuldade ou restrição presumida. Sem idade fictícia |
+| 02 | Computador 8 h → acrescentar queixa de perto no celular | Valorizar perto sem eliminar intermediário e longe necessários |
+| 03 | Queixa intermediária → escritório explícito a 1,8 m | Primeiro preservar uso geral. Depois avaliar Immersia Room ou Office 2 m compatíveis. Excluir Drive e RoadPilot |
+| 04 | Direção frequente → pedido específico de direção, ainda exigindo leitura | Manter opções com perto. Não oferecer RoadPilot como par único |
+| 05 | Sem equipamento → equipamento confirmado sem credenciamento → ambos disponíveis | Bloquear o pedido restrito até cumprir os dois requisitos. Depois informar medições restantes |
+| 06 | Altura desconhecida → 19 e 17 mm para mínimo 18 → trocar armação | Não bloquear por ausência na convencional. Sinalizar o segundo olho, verificar Short. Recalcular sem reutilizar a montagem descartada |
+| 07 | PRO LIFE VI satisfatória → LifeStyle 4 em composição equivalente | Continuidade. Se houver melhoria de tratamento, explicar esse ganho separadamente |
+| 08 | Alternar preferência entre laboratórios de mérito semelhante | Convencional pode mudar a ordem. Avançada preserva classificação técnica, mesmo que a alternativa no orçamento mude |
+| 09 | Pedido de filtro azul em OMEGALUX → AR Blue sozinho | Residual azul não satisfaz o filtro. UV Premium não satisfaz exigência de AR confirmado |
+| 10 | FOTO genérico → pedido expresso de uma geração | Não promover versão sem correspondência confirmada. PRO LIFE não herda Transitions por marcador antigo |
+| 11 | Exigir pronta entrega | Nenhuma das 119 marcas próprias elegível. Conferir grades das prontas reais |
+| 12 | iTop 1,74 Digital Trio Easy Clean, −14,00 → −14,25, sem cilindro | Na edição estudada passar de R$ 2.856 para R$ 3.576, salvo exceção confirmada. Nunca indicar o adicional isolado |
+| 13 | Comparar Gamavision 4K, OMEGALUX 4K e Vision Plus 4K | Identidades separadas. Não usar o sufixo nem a representação visual para atribuir equivalência |
+| 14 | Só oferta sem grade em faixa conservadora → ultrapassar um limite | Dentro da faixa, sinalizar confirmação. Fora, não apresentar como fabricável |
+| 15 | Acrescentar sinônimo de um benefício já registrado | A pontuação técnica não muda. Uma família com mais etiquetas não ganha por repetição |
+| 16 | Recusa de foto com sensibilidade à luz → nenhuma alternativa compatível | Respeitar a recusa, explicar o limite e permitir encerrar sem recomendação forçada |
+
+**Validação proposta** — resolver primeiro violações de elegibilidade e preço. Depois conferir preservação de campos e finalidade, coerência da explicação e estabilidade entre modos. Só então calibrar pesos com comparações de pares. Nos empates técnicos da Avançada apresentar as diferenças comprovadas e os preços sem inventar superioridade. Manter a justificativa vinculada à fonte e à edição para reutilização no MB Optical.
 
 <a id="sequencia"></a>
 ## Como validar e continuar
@@ -402,8 +563,8 @@ Na Neosmart, começar por `src/lib/server/lens-recommendation.ts`, `src/lib/serv
 
 ### Sequência de trabalho
 
-1. **A seguir** — decidir referências de desenho, tratamentos, foto e entrega das marcas próprias. Vision permanece em espera até nova orientação.
-2. Resolver as pendências por fabricante, consolidar a matriz e submetê-la à aprovação. Definir como compartilhar dados e preservar o acesso offline.
+1. **A seguir** — validar a matriz e os cenários. Tratar os pontos desconhecidos como tais. Vision permanece em espera até nova orientação.
+2. Definir a pontuação em simulações comparáveis, a forma de compartilhar dados e o acesso offline. Revisar cadastros e regras de pedido pendentes antes da entrega.
 3. Implementar e validar a indicação convencional da Torre primeiro. Depois desenvolver a Avançada com coleta no PC e indicação na Torre. Acompanhamento posterior apenas no PC.
 4. A posição da entrega do catálogo inteligente do MB Optical nesse cronograma continua aberta. A primeira experiência proposta é enriquecer os detalhes de uma oferta sem aumentar a carga inicial.
 
