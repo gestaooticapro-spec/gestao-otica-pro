@@ -4,9 +4,9 @@
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — levantar Essilor e Kodak, começando pelas diferenças entre XR Pro, Track, Track Lite, Design e Design Lite. Depois estudar Physio, Comfort, Liberty, Kodak, ocupacionais e antifadiga. As decisões pendentes da Hoya podem ser resolvidas em paralelo à pesquisa. Consolidar e aprovar a matriz antes de mudar o motor.
+**Próxima ação** — levantar Essilor e Kodak, começando pelas diferenças entre XR Pro, Track, Track Lite, Design e Design Lite. Depois estudar Physio, Comfort, Liberty, Kodak, ocupacionais e antifadiga. Diretrizes da Hoya registradas. Ainda em discussão o momento de medir a armação na Indicação Avançada. Consolidar e aprovar a matriz antes de mudar o motor.
 
-[Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya](#hoya) · [Questões abertas](#pendencias) · [Validação e sequência](#sequencia)
+[Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya](#hoya) · [Decisões Hoya e medidas](#pendencias) · [Validação e sequência](#sequencia)
 
 Este é o registro central do projeto nos dois repositórios. Ao concluir uma etapa, atualizar a retomada, registrar a decisão com data e motivo, conservar a decisão substituída como histórico e acrescentar um exemplo verificável. Diferenciar sempre pesquisa, aprovação, implementação e validação. O histórico do Git permite recuperar versões anteriores.
 
@@ -29,7 +29,7 @@ Nos dois modos, respeitar receita, compatibilidade, disponibilidade, finalidade 
 ### Regras aprovadas para famílias e desenhos
 
 - Primeira multifocal significa histórico desconhecido. Não atribuir dificuldade, campo ideal, preço ou preferência de adaptação por esse motivo.
-- Com lente identificada e satisfação positiva, procurar evolução preservando o que funciona. No topo, priorizar continuidade da família e melhorias justificadas. Com satisfação **desconhecida**, buscar categoria superior no modo convencional (5B). Ainda falta decidir o conflito com orçamento insuficiente.
+- Com lente identificada e satisfação positiva, procurar evolução preservando o que funciona. No topo, priorizar continuidade da família e melhorias justificadas. Com satisfação **desconhecida**, buscar categoria superior no modo convencional (5B). Se a evolução não couber no orçamento, permitir alternativa inferior e avisar o vendedor da redução de categoria.
 - Satisfação parcial pede preservar os pontos positivos e resolver a queixa. Insatisfação permite trocar fabricante ou descer de categoria. Pergunta opcional com quatro estados, incluindo “não informado”.
 - A queixa pesa mais que as horas de atividade. Oito horas de computador com queixa de leitura no celular pedem melhorar perto preservando o intermediário.
 - Dificuldade intermediária em óculos de uso geral favorece progressivas adequadas. Reservar ocupacionais de escritório à finalidade específica. Distinguir horas ao volante de um pedido de óculos para dirigir. Neste último caso considerar também progressivas gerais adequadas.
@@ -108,22 +108,28 @@ Fonte principal local: `F:\DOWNLOADS\HOYA 2026.pdf`, edição brasileira de nove
 - VisuPro SYNC III 5, 9 e 13 têm assistências +0,57, +0,95 e +1,32 D. Confirmar a nomenclatura no pedido usando a página 38. Não escolher potência pelas horas de tela. MiYOSMART e iQ seguem a política específica de controle de miopia.
 
 <a id="pendencias"></a>
-## Dez questões da Hoya ainda sem resposta
+## Hoya · decisões de 15/12/2026
 
-As sugestões abaixo pertencem ao item 14 do levantamento Hoya. As oito respostas de 15/12 tratam da Indicação Avançada e não aprovam estas sugestões.
+Diretrizes para a futura implementação. A numeração se refere à rodada revisada após a criação do modo avançado.
 
-| Nº | Decisão pendente | Proposta para discussão |
-|---|---|---|
-| 1 | Hierarquia comercial interna | Amplus HD → Argos HD → Daynamic Pro → Balansis Pro → LifeStyle 4 → 4i → MyStyle V+ → MySelf e Profile juntas |
-| 2 | A loja tem acesso ao iDentifier? | Preferir Profile quando um dos cinco perfis representar bem a necessidade. MySelf quando a individualização completa estiver disponível e fizer sentido |
-| 3 | Sem rotina conhecida | Sugerir Urban ou Stable com ressalva, ou deixar a variante em aberto? |
-| 4 | Evolução com risco de perder benefício | Preservar características relevantes, mesmo pulando um nível |
-| 5 | Motorista com par único | Considerar EnRoute junto de Outdoor e Adventure |
-| 6 | Sportive | Priorizar apenas com finalidade esportiva ou armação de alta curvatura |
-| 7 | Distância ocupacional | Pergunta opcional de 1, 2, 4, 6 m ou desconhecida. Definir em qual modo exibir |
-| 8 | SYNC III | Sugerir família e deixar intensidade para confirmação profissional |
-| 9 | Orçamento incompatível com evolução convencional | Exemplo de LifeStyle 4i com R$ 2.500. Permitir opção inferior com aviso? |
-| 10 | Mesma categoria no modo convencional | Fazer a solução da queixa prevalecer sobre o laboratório preferido? |
+| Item | Decisão |
+|---|---|
+| 1A | Evolução convencional de referência em oito níveis. Amplus HD → Argos HD → Daynamic Pro → Balansis Pro → LifeStyle 4 → 4i → MyStyle V+ → MySelf e Profile no mesmo nível |
+| 2 | Segundo o usuário, os lojistas potenciais hoje não têm Hoya iDentifier. Não presumir acesso nem prometer personalização completa. Proposta a validar pelo processo de pedido local: favorecer Profile quando um dos cinco desenhos atender e conferir requisitos de MySelf e MyStyle V+ sem exclusão automática |
+| 3A | Sem rotina conhecida, sugerir LifeStyle Urban ou MySelf Profile Stable e explicitar que são opções equilibradas por falta de dados |
+| 4A | Preservar benefícios mesmo pulando níveis. Exemplo de 4i Indoor para Profile Detail quando o intermediário for importante |
+| 5A | Motorista profissional com par único pode receber EnRoute, Outdoor ou Adventure |
+| 6A | Priorizar Sportive somente com finalidade esportiva ou armação de alta curvatura |
+| 7B | Perguntar a maior distância de trabalho só na Avançada para escritório. Opções de 1, 2, 4, 6 m ou desconhecida |
+| 8A | Na SYNC III sugerir a família e deixar a intensidade para confirmação profissional |
+| 9A | No convencional buscar evolução. Quando inviável pelo orçamento, permitir opção inferior com aviso ao vendedor |
+| 10C | Entre famílias de categoria semelhante, priorizar o laboratório preferido da loja no convencional, mantendo elegibilidade e recusas. Na Avançada ignorar os pesos comerciais |
+
+### Medidas da armação · proposta em discussão
+
+Separar a investigação dos óculos atuais da verificação da nova armação. Permitir orientação inicial sem armação escolhida. Com a nova armação ajustada, reaproveitar medidas conferidas daquela montagem. Indicar o que falta antes de confirmar compatibilidade. Não transferir automaticamente medidas da armação anterior. A pergunta sobre distância de trabalho do item 7 é independente desta tomada de medidas.
+
+Caso de teste proposto: com altura mínima de 18 mm e alturas medidas de 19 mm e 17 mm, sinalizar a divergência no segundo olho, conferir o ajuste e reavaliar a combinação. Sem medidas, manter a compatibilidade em aberto. Nenhuma obrigatoriedade nova foi aprovada.
 
 <a id="sequencia"></a>
 ## Como validar e continuar
