@@ -1,10 +1,10 @@
 # Conhecimento Óptico · MB Optical e Neosmart
 
-**Retomada em 15/12/2026 · Passo 4, famílias e desenhos · Dimensões propostas para validação**
+**Retomada em 15/12/2026 · Passo 4, famílias e desenhos · Dimensões aprovadas e ativação proposta**
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — validar as [dimensões de avaliação](#dimensoes) e definir como os sinais já disponíveis no atendimento ativam cada uma. A [matriz consolidada](#matriz) e os [cenários de decisão](#cenarios) orientam a futura calibração. As [decisões das marcas próprias](#decisoes-proprias) prevalecem sobre o levantamento inicial. Nenhuma correção de cadastro ou de motor é considerada entregue por constar aqui.
+**Próxima ação** — validar a [ativação pelo perfil e rotina](#ativacao). Depois detalhar continuidade e evolução com a lente anterior. A [matriz consolidada](#matriz) e os [cenários de decisão](#cenarios) orientam a futura calibração. As [decisões das marcas próprias](#decisoes-proprias) prevalecem sobre o levantamento inicial. Nenhuma correção de cadastro ou de motor é considerada entregue por constar aqui.
 
 [Matriz](#matriz) · [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya e medidas](#pendencias) · [Cobertura](#cobertura) · [Cenários](#cenarios) · [Sequência](#sequencia)
 
@@ -100,7 +100,9 @@ Ao comparar marcas diferentes, identificar o ganho técnico diretamente. Um quar
 **Outras finalidades** — em visão simples distinguir estoque, surfaçagem, desenho esférico, asférico, digital e individualizado. Diferenciar solar plana, solar com grau e multifocal solar. Separar infantil de controle de miopia, respeitando indicação profissional específica. Bifocal apenas a pedido. Conferir grade de prontas por oferta. O tratamento desejado não torna um desenho de finalidade incompatível elegível.
 
 <a id="dimensoes"></a>
-## Dimensões de avaliação dos desenhos · proposta de 15/12/2026
+## Dimensões de avaliação dos desenhos · diretrizes aprovadas em 15/12/2026
+
+**Decisões 1A a 10A.** Adotar as nove dimensões, D9 informativa, personalização efetivamente entregue, classificação qualitativa e neutralidade do desconhecido. Admitir experiência da loja como evidência complementar identificada. Tratar adaptação como experiência. Procurar melhora preservando o que funciona, permitindo concessão informada em preferências quando necessária. Respeitar requisitos indispensáveis. Contar cada benefício uma vez. Em empate técnico, admitir desempate comercial na convencional e explicitar equivalência ou incerteza e preços na Avançada. Essas diretrizes não atribuem notas às famílias.
 
 **Escopo** — descrever o que cada desenho oferece para uma tarefa. A mesma descrição atende aos dois modos da Torre e à comparação no MB Optical. Esta etapa define o vocabulário e os limites de interpretação. A ativação completa por perfil, os pesos e a seleção final permanecem em estudo. Não há nova pergunta obrigatória na convencional.
 
@@ -190,6 +192,99 @@ Simulação em memória com a publicação Gamalab, política 2, −2,00 em ambo
 O ensaio é uma linha de base do código local. A associação indevida entre Gamavision 4K e Vision Plus 4K já registrada continua sendo um fator de confusão. Não usar esses pontos como referência de qualidade das famílias.
 
 **Controles para a futura avaliação** — uma simulação lógica isolada com perfis fictícios verificou dez casos. D3 favorecida com D2 preservada, exclusão de ocupacional sem longe obrigatório, repetição de D3, ausência de prioridade, benefício sem evidência, escritório com D2 especializada, longe desconhecido, processo obrigatório indisponível, D2 como prioridade sem contagem repetida e ausência de evidência em todas as prioridades. Esses controles não executam uma implementação da matriz na Torre.
+
+<a id="ativacao"></a>
+## Etapa 2 · ativação pelo perfil e pela rotina · proposta de 15/12/2026
+
+**Pergunta desta etapa** — o que sabemos sobre o uso deste par antes de comparar produtos? A saída é uma lista de tarefas, prioridades e incertezas que independe do catálogo e da margem da loja. O vendedor pode começar só com a receita. Sem informação adicional, manter a finalidade geral compatível e informar que não há preferência funcional identificada. Não inventar uma queixa para explicar a escolha.
+
+### 1. Separar finalidade, necessidade e experiência
+
+| Dado | O que autoriza | O que permanece em aberto |
+|---|---|---|
+| Receita, ADD, olhos utilizáveis | Aplicar elegibilidade. Em progressiva de uso geral conservar cobertura de longe, intermediário e perto | Prioridade entre distâncias, histórico de adaptação, profissão e orçamento |
+| Finalidade expressa deste par | Delimitar tarefas obrigatórias. Escritório específico permite considerar ocupacionais. Direção específica exige via e painel. Solar segue a finalidade e a receita | Outros usos da pessoa podem pertencer a outro par |
+| Principal incômodo ou ganho esperado | Priorizar o efeito desejado. Registrar como pedido de melhora, mesmo sem histórico | A etiqueta da tela por si só não identifica falha da lente anterior |
+| Satisfação explícita por tarefa | Preservar o que funciona. Registrar eventual concessão e seu motivo | Ausência de reclamação não comprova satisfação |
+| Atividade, duração ou contexto rápido | Considerar uma distância ou situação habitual | Frequência não comprova dificuldade, fadiga, troca constante de foco ou necessidade de par exclusivo |
+| Idade informada, armação, material e medidas | Aplicar políticas específicas de elegibilidade, índice, montagem e individualização | Idade ausente continua desconhecida. Nenhuma vantagem de desenho só por idade, preço ou tamanho da armação |
+| Preferência de marca, loja, investimento ou tratamento | Aplicar na etapa correspondente. Recusas explícitas continuam válidas | Não criar necessidade funcional para justificar uma opção comercial |
+
+**Regra para o par.** Se a pessoa dirige seis horas por dia e pede um segundo par exclusivo para o escritório, a direção continua no histórico, fora dos requisitos do par de escritório. Se precisa dirigir com o mesmo par, manter longe. Se houver objetivos explicitamente incompatíveis, oferecer solução geral que cubra ambos quando possível e sinalizar a limitação. A palavra “escritório” em uma observação como “trabalha em escritório e dirige com o mesmo óculos” não pode, sozinha, autorizar retirar longe.
+
+### 2. Atalhos de rotina e horas
+
+Preservar os cinco atalhos disponíveis na Torre. A duração sugerida pelo botão é uma aproximação da interface. A proposta usa o contexto sem atribuir ao cliente aquele número de horas. Os limiares abaixo reproduzem os gatilhos atuais como ponto inicial de calibração para o desenho. Não são limites clínicos. Regras de tratamentos e antifadiga seguem separadas.
+
+| Sinal do atendimento | Ativação proposta | Limite |
+|---|---|---|
+| Rotina digital | Considerar D2 e D3 uma vez cada | Não presume queixa de foco, D6 ou potência de apoio |
+| Leitura recorrente | Considerar D3 | Não presume dificuldade ou necessidade de óculos só para perto |
+| Direção frequente | Considerar D1 e lembrar do painel | Não inferir direção noturna, atividade profissional ou pedido de Drive |
+| Rotina externa | Registrar ambiente e avaliar proteção pelas regras próprias | Não presumir D1, D8 ou desejo de foto |
+| Uso variado | Manter equilíbrio sem dimensão dominante | A variedade, sozinha, não demonstra dificuldade nas transições |
+| Computador informado a partir de 3 h | Considerar D2 | Se houver distância real, usar a tarefa e a distância informadas |
+| Celular ou leitura a partir de 2 h em cada atividade | Considerar D3 | Duas atividades de perto não duplicam D3. Não somar horas que podem se sobrepor |
+| Direção a partir de 2 h, frequente a partir de 5 h | Considerar D1. Guardar frequência como contexto | Não pontuar novamente ao cruzar 5 h. Não tornar direção finalidade exclusiva |
+| Tempo positivo abaixo do gatilho | Manter como informação disponível | Não criar preferência por duração sozinha. Um pedido explícito vale mesmo para tarefa de dez minutos |
+| Sol, ambiente interno ou externo e televisão | Sol orienta proteção. Outros campos legados dependem da confirmação da tarefa | Evitar inferir distância pela sala, profissão ou aparelho. Não criar novos controles no tablet |
+
+**Origem e edição.** Distinguir valor ausente, valor inicial da interface, aproximação do atalho e valor informado. Ao editar um campo, substituir a contribuição do atalho para aquela atividade. Zero explicitamente informado remove a inferência daquela atividade, preservando queixas e outras fontes. Ao limpar o atalho, preservar entradas manuais independentes. Uma nova seleção deve avisar se for substituir dados manuais. Na retomada sem procedência conhecida, não apresentar estimativas como fatos. A viabilidade de persistir essa distinção no contrato atual precisa ser verificada antes de implementar.
+
+### 3. Como ativar as nove dimensões
+
+| Dimensão | Considerar pela rotina | Melhorar por relato ou pedido claro |
+|---|---|---|
+| D1 · Longe | Direção e outras tarefas distantes confirmadas | Visão de longe como ganho esperado. Se a tarefa estiver mal definida, não deduzir que precise de campo mais amplo |
+| D2 · Intermediário | Monitor, painel ou bancada em uso confirmado | Queixa intermediária ou dificuldade de aproveitar o monitor. Verificar alcance se for par ocupacional |
+| D3 · Perto | Leitura e celular | Pedido de melhor visão de perto. Investigar acesso à zona quando necessário |
+| D4 · Estabilidade | Atividade em movimento só quando o benefício for pertinente e conhecido | Balanço ao caminhar ou ao mover a cabeça. Investigar ajuste antes de atribuir causa |
+| D5 · Periferia | Necessidade lateral descrita na tarefa | Distorção lateral ou dificuldade com objetos laterais. Se for apenas texto estreito, identificar primeiro a distância |
+| D6 · Transição | Alternância frequente explicitamente descrita | Dificuldade ao mudar de distância, apesar de enxergar bem em cada uma. Preservar as zonas funcionais |
+| D7 · Postura | Postura exigida pela tarefa quando conhecida | Precisa erguer o queixo ou adotar posição forçada para encontrar a zona. Conferir tela e montagem |
+| D8 · Contraste | Mudanças frequentes de iluminação descritas | Dificuldade de distinguir detalhes ao mudar a iluminação. Direção noturna, reflexo ou sensibilidade isolados pedem diferenciação |
+| D9 · Binocular | Informação técnica disponível para o profissional | Sem ativação automática ou pontos. Não converter sintomas, grau ou mapa em diagnóstico |
+
+**Adaptação e sinais sem dimensão direta.** Primeira multifocal indica experiência desconhecida. Dificuldade alta ou trocas sucessivas aumentam a importância de investigar, sem distribuir bônus entre D4 a D8. Quebra e peso vão para o material. Reflexos e preferências de AR, azul ou foto vão para tratamentos. Direção noturna contextualiza D1 e pede distinguir reflexos de contraste. Sensibilidade com recusa de foto mantém a recusa. Personalização condiciona a entrega do benefício, sem criar uma necessidade nova. O mapa visual permanece opcional e seu peso depende da auditoria própria.
+
+### 4. Resolver conflitos sem criar um questionário
+
+1. Registrar por tarefa a finalidade do par, a distância se conhecida, a origem do sinal e a necessidade de cobertura. Guardar separadamente o que preservar e o que melhorar. Uma tarefa pode ser indispensável, ter acesso satisfatório e ainda exigir melhora de amplitude.
+2. Aplicar requisitos expressos e restrições da receita antes de ordenar os benefícios. Em seguida, priorizar o ganho solicitado, preservar o que funciona e usar a rotina como contexto. Um ganho secundário não compensa perda de tarefa indispensável.
+3. Agrupar duplicatas por tarefa e efeito. Ler no celular e ler em papel podem compartilhar D3. Se o cliente lê bem em papel e mal no celular, manter os dois relatos com seus contextos. Não transformar “perto”, “leitura”, “campo de perto” e “conforto próximo” em quatro ganhos.
+4. Se houver hipóteses concorrentes, preservar apenas o que foi afirmado. “Não me adaptei” deixa a causa aberta. “Vejo bem o monitor, mas preciso levantar o queixo” preserva D2, prioriza D7 e pede conferência. A queixa de perto vence a duração do computador, sem apagar D2.
+5. Na convencional, aproveitar os campos existentes e observações com significado inequívoco. Sem confirmação, manter solução geral e indicar ao vendedor a limitação relevante. Na Avançada, usar apenas no PC uma pergunta que discrimine as hipóteses. Preservar o relato na retomada sem repetir a entrevista no tablet.
+
+| Quando houver dúvida na Avançada | Pergunta opcional no PC | Efeito da resposta |
+|---|---|---|
+| Computador | “Este par também precisa servir para enxergar longe?” | Define se uma opção sem longe pode entrar |
+| Dificuldade em duas distâncias | “Depois que encontra a posição, enxerga bem nas duas?” | Se sim, investigar a troca D6. Caso contrário, identificar a zona que falha |
+| Balanço ou lateral | “Acontece ao caminhar ou também parado, olhando para o lado?” | Distinguir D4 e D5 sem presumir causas |
+| Postura | “O que precisa fazer com a cabeça para enxergar a tela?” | Verificar posição e montagem antes de valorizar D7 |
+| Direção noturna | “O que mais incomoda, os reflexos ou a dificuldade de ver detalhes?” | Separar tratamento, contraste ou ambos se houver dois relatos distintos |
+
+### 5. Evidência no motor atual e validação necessária
+
+Leitura de `TowerEvaluationIntake.tsx`, `evaluation-policy.ts`, `evaluation-case-input.ts` e `lens-recommendation.ts` da Neosmart. A tela oferece longe, intermediário e perto como ganhos diretos. Não há opções equivalentes para D4 a D8 no mesmo controle. Não expandir o tablet nesta etapa.
+
+- Os atalhos preenchem horas. Digital usa computador 4 e celular 2. Leitura usa leitura 2 e celular 1. Direção usa 2, abaixo do gatilho interno de direção frequente de 5. Externa usa sol 2. Variada usa computador 2 e direção, leitura e celular 1 cada. A aplicação ou limpeza substitui o bloco de horas. A edição individual inspecionada não limpa a chave de contexto.
+- Em 24 verificações do conversor da política 2, a saída do atalho digital foi igual à de computador 8 e celular 3. Ausência de horas, computador zero e computador 2 também geraram entradas idênticas entre si. A chave variada pode permanecer junto das etiquetas de direção frequente. O conversor distingue escritório explícito da queixa intermediária, mas `hasPrimaryOccupationalDemand` também aceita `campo_intermediario` e termos livres. `getDesiredClinicalCategories` permite então ocupacionais mesmo sem pedido específico. A primeira multifocal recebe uma exceção anterior a esse teste.
+- Manter a origem dos sinais antes que sejam reduzidos a etiquetas. Validar a equivalência entre interface da Torre, comandos do tablet, entrevista importada do PC e retomada. A entrada automática de teste não passou pela interpretação livre de observações, por uma sessão física ou pelo mapa.
+
+**Linha de base.** Consulta em transação somente leitura das seis publicações do inventário. Em cada uma, 11 simulações de `startRecommendationConversation` com política 2, −2,00 nos dois olhos, ADD +2,00, loja equilibrada e sem orçamento, preferência ou mapa. As condições foram receita simples, atalho digital, digital 8 h e 3 h, digital intenso com queixa de perto, intermediário, escritório, direção 2 h e 6 h, uso variado, direção 6 h com intermediário e primeira multifocal com intermediário.
+
+| Publicação | Ocupacionais com queixa intermediária isolada | Com a mesma queixa e direção 6 h | Primeira opção no segundo teste |
+|---|---:|---:|---|
+| Hoya com PRO LIFE | 2 de 3 | 2 de 3 | WorkStyle 3 |
+| Essilor | 3 de 3 | 3 de 3 | Kodak Softwear |
+| Haytek | 2 de 3 | 2 de 3 | Drive |
+| Gamalab | 2 de 3 | 2 de 3 | Dynamic Work |
+| Optilab | 3 de 3 | 3 de 3 | Kodak Softwear |
+| OMEGALUX | 0 de 3 | 0 de 3 | OMEGALUX 4K |
+
+O total de 12 em 18 nos dois cenários usa a categoria cadastrada. Inclui Drive, que é especializada em direção. A categoria isolada não resolve a finalidade. Acrescentar primeira multifocal à queixa reduziu a contagem para zero em 18. Escritório explícito retornou 12 ocupacionais, inclusive Drive, e nenhum resultado na OMEGALUX. Nas seis tabelas o atalho digital e a rotina de 8 h e 3 h produziram famílias, preços e pontos idênticos.
+
+**Critérios para reteste.** A queixa intermediária deve favorecer D2 nas progressivas de uso geral, com ou sem primeira multifocal. Preservar longe quando necessário. Com escritório exclusivo, conferir distância e excluir Drive e RoadPilot. Ao substituir a duração sugerida por horas reais, preservar a origem e não duplicar o benefício. Ao trocar apenas a preferência comercial, a necessidade funcional permanece a mesma. Com relato de adaptação desconhecida, não criar queixa. Com ganho postural inequívoco, preservar o acesso intermediário e investigar D7. Esses resultados são metas para implementação posterior.
 
 <a id="entrevista"></a>
 ## Entrevista avançada proposta
