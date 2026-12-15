@@ -4,7 +4,7 @@
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — levantar Essilor e Kodak, começando pelas diferenças entre XR Pro, Track, Track Lite, Design e Design Lite. Depois estudar Physio, Comfort, Liberty, Kodak, ocupacionais e antifadiga. Diretrizes da Hoya e das medições registradas. Confirmar o canal da entrevista avançada e da apresentação. Consolidar e aprovar a matriz antes de mudar o motor.
+**Próxima ação** — levantar Essilor e Kodak, começando pelas diferenças entre XR Pro, Track, Track Lite, Design e Design Lite. Depois estudar Physio, Comfort, Liberty, Kodak, ocupacionais e antifadiga. Diretrizes da Hoya, das medições e do [fluxo PC → Torre](#fluxo-avancado) registradas. Consolidar e aprovar a matriz antes de mudar o motor.
 
 [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya](#hoya) · [Decisões Hoya e medidas](#pendencias) · [Validação e sequência](#sequencia)
 
@@ -17,7 +17,7 @@ Em 15/12/2026 foram aprovadas as escolhas 1B, 2B, 3A, 4B, 5A, 6B, 7C e 8A sobre 
 
 | Aspecto | Convencional | Indicação Avançada |
 |---|---|---|
-| Entrada | Atendimento curto, perguntas opcionais | Antes ou depois da convencional, aproveitando o preenchimento. A decisão inicial de PC e tablet está em revisão |
+| Entrada | Atendimento curto, perguntas opcionais | Entrevista exclusiva no painel web da Neosmart no PC. Retomada manual no tablet e indicação na Torre |
 | Universo | Tabelas instaladas e ativas da loja | Mesma restrição, inclusive para alternativas |
 | Classificação | Perfil da loja, preferências comerciais e orçamento participam | Ignorar pesos comerciais, preferência de marca ou laboratório, incentivo de margem e evolução automática |
 | Orçamento | Seguir a política de flexibilidade da Torre | Mostrar primeiro a solução técnica e, separadamente, uma alternativa dentro do orçamento quando existir |
@@ -139,9 +139,20 @@ Diretrizes para a futura implementação. A numeração se refere à rodada revi
 
 **Casos de teste** — com altura mínima de 18 mm e alturas medidas de 19 mm e 17 mm, sinalizar a divergência no segundo olho, conferir o ajuste e reavaliar a combinação. Sem medidas, manter a compatibilidade em aberto. Cliente sem histórico na loja deve conseguir concluir com medidas novas da armação escolhida, mesmo sem levar os óculos anteriores. Medir o posicionamento atual não recupera automaticamente a montagem original.
 
-### Entrevista exclusiva no PC · proposta do investidor em avaliação
+<a id="fluxo-avancado"></a>
+### Fluxo aprovado em 15/12/2026 · PC → tablet → tela do cliente
 
-A proposta revisa a decisão inicial 7C sobre os canais. Conduzir entrevista e análise interna no PC, reservando a Torre para capturas e eventual apresentação escolhida pelo vendedor. Confirmar separadamente onde hospedar a entrevista e como apresentar os resultados. A decisão 7A sobre Campo Visual pertence à rodada de medidas.
+A decisão A1 substitui a escolha inicial 7C sobre onde conduzir a entrevista. Para a apresentação, o usuário definiu um fluxo próprio. O PC coleta os dados. A Torre calcula e apresenta a indicação após o comando do funcionário. O acompanhamento posterior permanece previsto no PC.
+
+1. **PC** — no painel web da Neosmart, independente do uso do MB Optical pela loja e preparado para integração futura, o funcionário coleta cliente, receita e entrevista avançada. Envia o conjunto como novo atendimento para a Torre.
+2. **Tablet** — em **Continuar atendimento**, tocar em **Baixar atendimentos**, selecionar o atendimento vindo do PC e retomá-lo. Não repetir a entrevista nem disparar a indicação durante o download.
+3. **Torre** — o funcionário escolhe começar por Medidas ou Mapa Visual. Ambos pertencem à mesma sessão. Mudar de módulo deve preservar os dados importados e as etapas já realizadas. A ordem livre não torna o mapa obrigatório.
+4. **Indicação no tablet** — exibir nome, receita e aviso de dados importados do PC. Usar o botão inferior **Indicar** para acionar o motor avançado. Preservar a distinção entre orientação preliminar e confirmação da combinação com a armação.
+5. **Tela do cliente na Torre** — apresentar o resultado pelo mesmo fluxo visual da indicação convencional, sem seleção prévia no PC. Manter as regras avançadas, sem pesos comerciais e com alternativas limitadas às tabelas instaladas. Manter respostas internas da entrevista fora da apresentação.
+
+**Situação técnica na data da decisão** — o [endpoint de download](../src/app/api/tower/device/queued-attendances/route.ts) já envia dados do cliente, receita opcional e observações. Na Neosmart, o menu em `electron/tower-tablet-menu-portal.cjs`, a transferência em `electron/main.cjs` e a sessão em `electron/tower-local-database.cjs` já dão suporte ao pré-atendimento. A entrevista estruturada e a identificação do modo avançado ainda precisam percorrer esse fluxo até o motor.
+
+**Critérios para a futura implementação** — testar os dois caminhos entre Medidas e Mapa Visual, retomada sem redigitação, download repetido sem duplicar sessão, separação por loja e preservação do atendimento convencional. Se faltar a entrevista de um atendimento marcado como avançado, avisar o funcionário em vez de aplicar pesos comerciais silenciosamente. O vínculo com uma sessão convencional já iniciada requer definição separada para evitar duplicidade.
 
 <a id="sequencia"></a>
 ## Como validar e continuar
@@ -163,7 +174,7 @@ Na Neosmart, começar por `src/lib/server/lens-recommendation.ts`, `src/lib/serv
 
 1. **Agora** — Essilor e Kodak, Haytek, Gamalab e Optilab, depois marcas próprias com equivalência confirmada. Vision permanece em espera até nova orientação. Usar documentação brasileira, fontes do fabricante, oferta real e simulações controladas.
 2. Resolver as pendências por fabricante, consolidar a matriz e submetê-la à aprovação. Definir como compartilhar dados e preservar o acesso offline.
-3. Implementar e validar a indicação convencional da Torre primeiro. Depois desenvolver a Avançada conforme os canais confirmados. Acompanhamento posterior apenas no PC.
+3. Implementar e validar a indicação convencional da Torre primeiro. Depois desenvolver a Avançada com coleta no PC e indicação na Torre. Acompanhamento posterior apenas no PC.
 4. A posição da entrega do catálogo inteligente do MB Optical nesse cronograma continua aberta. A primeira experiência proposta é enriquecer os detalhes de uma oferta sem aumentar a carga inicial.
 
 **Frase para retomar em outra conversa** — “Retome o Conhecimento Óptico pelo documento central e continue da próxima ação registrada. Preserve as decisões aprovadas e diferencie as propostas ainda abertas.”
