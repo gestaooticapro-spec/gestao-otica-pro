@@ -2,6 +2,11 @@
 
 Aplicacao principal de operacao para otica, com foco em atendimento, vendas, laboratorio, financeiro, pos-venda, relatorios e automacoes de WhatsApp por loja.
 
+## Conhecimento Óptico · MB Optical e Neosmart
+
+**[Retomar o projeto de lentes e indicações](docs/CONHECIMENTO_OPTICO.md)** — decisões aprovadas, pesquisa por fabricante, exemplos de balcão e próxima etapa.
+Ao trabalhar nos desenhos, na Indicação Avançada ou no catálogo inteligente, consulte esse documento e mantenha o ponto de retomada atualizado.
+
 ## Pendencias identificadas em auditorias
 
 Ha possiveis erros e comportamentos financeiros aguardando revisao em
