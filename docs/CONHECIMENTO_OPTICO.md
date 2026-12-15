@@ -4,7 +4,7 @@
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — validar as [decisões Essilor e Kodak](#essilor) sobre equipamentos e desempate de desenhos. Próxima pesquisa: Haytek. Diretrizes da Hoya, das medições e do [fluxo PC → Torre](#fluxo-avancado) registradas. Consolidar e aprovar a matriz antes de mudar o motor.
+**Próxima ação** — validar as [propostas Haytek](#haytek) e seguir para Gamalab e Optilab. Diretrizes de [Essilor e Kodak](#essilor), Hoya, medições e [fluxo PC → Torre](#fluxo-avancado) registradas. Consolidar e aprovar a matriz antes de mudar o motor.
 
 [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya](#hoya) · [Decisões Hoya e medidas](#pendencias) · [Validação e sequência](#sequencia)
 
@@ -172,7 +172,7 @@ A decisão A1 substitui a escolha inicial 7C sobre onde conduzir a entrevista. P
 
 As notas do catálogo já contêm as exigências. Não foi encontrada verificação desses instrumentos no motor. 246 ofertas envolvem personalização obrigatória. A presença na tabela não comprova que a loja consiga encomendá-las. O equipamento obrigatório é condição de pedido nos dois modos, independente dos pesos comerciais. Não presumir que câmera, mapa visual ou entrevista da Torre produzam medições proprietárias aceitas pela Essilor.
 
-**Proposta** — configurar uma vez por loja os processos de que dispõe, inclusive acesso externo confirmado pelo laboratório. Distinguir acesso ao processo de medição já realizada para aquele cliente. Sem acesso confirmado, priorizar soluções encomendáveis e identificar condicionais fora da lista principal. Com acesso, informar ao funcionário o que ainda medir. Evitar prometer personalização opcional sem os dados. Verificar também o significado operacional do selo Varilux Especialista antes de criar qualquer bloqueio por selo.
+**Diretriz aprovada** — configurar por loja os processos disponíveis. Distinguir acesso ao processo de medição já realizada para aquele cliente. Sem acesso confirmado, retirar da indicação principal as opções com exigências obrigatórias não atendidas. Com acesso, informar ao funcionário o que ainda medir. Evitar prometer personalização opcional sem os dados. Credenciamento e disponibilidade de equipamento são condições independentes.
 
 ### Desenhos por necessidade
 
@@ -204,7 +204,58 @@ Simulação local com cópia em memória de consulta somente leitura, receita �
 - Queixa intermediária isolada trouxe SoftWear, Immersia Mid e Interview. Preservar uso geral se não houver finalidade ocupacional. Com apenas RoadPilot disponível, escritório e queixa intermediária aceitaram RoadPilot, direção 6 h sem objetivo específico não a trouxe. Criar teste negativo para escritório e positivo para pedido específico de direção.
 - No recorte Kodak, receita simples com ADD favoreceu Network UHD. Queixa de perto favoreceu Precise tradicional. Testar o desempate com Next. No recorte somente Sport, uso geral sem informação esportiva ainda recebeu Sport. Investigar o comportamento quando faltam alternativas, sem extrapolar para catálogo completo.
 
-**Decisões pendentes** — disponibilidade de Visioffice e EyeRuler nas lojas alvo e política quando desconhecida. Desempate entre gerações com mesmo preço. Confirmar se o selo de especialista restringe a encomenda no canal usado pelos lojistas.
+### Decisões Essilor e Kodak aprovadas em 15/12/2026
+
+- 1A, 2A e 3. O público inicial normalmente não dispõe de Visioffice nem EyeRuler. Configurar por loja. A loja 1 perdeu uma venda ao tentar pedir sem credenciamento Varilux Especialista. Produtos restritos exigem credenciamento confirmado nos dois modos. Identificar o alcance do selo por oferta e edição antes de codificar. Não estender a restrição à marca inteira.
+- 4A e 5A. Evolução Varilux: Liberty → Liberty 3.0 → Comfort → Comfort Max → Physio Extensee → Physio Extensee Track → XR Design → XR Track Lite → XR Track → XR Pro. Evolução Kodak: Precise → Precise Next → Network UHD → Unique UHD → Unique Infinite. Pular opções indisponíveis. Preservar XR Design Lite como variante de coloração.
+- 6A e 7A. Em empate de preço favorecer o digital compatível, respeitando motivos para manter a tradicional. Hierarquia por marca, comparação técnica entre marcas, preservando as preferências da loja no convencional.
+- 8A e 9A. RoadPilot para finalidade específica de direção. Excluir escritório e uso geral que exija perto. Perguntar distância real de trabalho na entrevista avançada com atalhos de 1, 1,5, 2, 3, 4 e 6 m.
+- 10A, 11A e 12A. Sugerir Eyezen Boost com potência a confirmar pelo profissional. Admitir Short automaticamente quando todas as condições forem confirmadas. Informar a variante ao vendedor e mostrar alternativas e restrições na tabela do MB Optical.
+
+<a id="haytek"></a>
+## Haytek · levantamento de 15/12/2026
+
+**Situação** — estudo para aprovação. Consulta somente leitura de Haytek PVO Novembro 2026 MKP 6, simulações locais no motor Neosmart e inspeção do [configurador autenticado](https://haytek.com.br/admin/surfacado) sem enviar pedido. Referências complementares: [fabricante](https://haytek.com.br/), [guia anterior](https://storage.googleapis.com/htk-strapi-cms-prd/uploads/Digital_Guia_rapido_de_lentes_21_03_2022_bfd2024a1b/Digital_Guia_rapido_de_lentes_21_03_2022_bfd2024a1b.pdf) e [cópia do guia de setembro de 2025](https://pt.scribd.com/document/986721297/Digital-Guia-rapido-de-lentes-01-09-2025-1). Priorizar o portal atual para opções de pedido e a tabela publicada para o preço de venda.
+
+12 famílias, 247 ofertas, 5.234 faixas. Dez famílias Freeform com 20 variantes cada e cinco tratamentos por variante, totalizando 1.000 vínculos com preço final. As outras 47 são acabadas. Nenhuma das 12 famílias teve nível comercial reconhecido como lente anterior em listCurrentLensModels. O motor usa nível intermediário nas candidatas testadas, inclusive Go! e Pro ID.
+
+### Matriz proposta para a rotina
+
+Valores em reais do par 1,56 sem filtro azul adicional com AR Verde, usando o preço final da composição. Corredores e alturas em mm apenas onde constam na grade. A dimensão do corredor não substitui a altura mínima de montagem.
+
+| Família | Preço | Corredores / altura mínima | O que distinguir |
+|---|---:|---|---|
+| Go! | 719,88 | 14 e 18 / 16 | Acesso e equilíbrio longe/perto. Não pontuar automaticamente pela primeira multifocal, apesar do marcador no cadastro |
+| Light | 959,88 | 14 e 18 / 16 | Transição suave, versatilidade e queixa de adaptação relatada |
+| Smart | 1.319,88 | 14, 16 e 18 / 16 | Priorizar em queixa de flutuação e distorção lateral após orientar conferência de montagem |
+| Top | 1.859,88 | 14 a 18 / 16 | Alternância de foco, amplitude, nitidez e contraste |
+| Pro ID | 2.339,88 | 14 a 18 / 16 | Individualização e transição. Diferenciar o processo automático do manual |
+| Drive | 1.319,88 | — / 20 | Direção, via e painel. Não recomendar para escritório. Não foi comprovada cobertura de perto para par único |
+| Office | 1.319,88 | — / 20 | Perto e intermediário. Confirmar profundidade necessária. Evitar para direção |
+| Easy | 1.319,88 | — / 16 | Visão simples com apoio de perto. Diferenciar desconforto relatado de horas de tela |
+| Visão Simples | 959,88 | — / sem dado | Uso geral, otimização digital, sem presumir potência de apoio |
+| Visão Simples ID | 1.319,88 | — / sem dado | Personalização de visão simples. Não atribuir o apoio da Easy |
+
+- Progressivas Acabadas, 5 ofertas de 1,56. A grade publicada contempla plano a +3,00, ADD +1,00 a +3,50 e cilindro zero. Este último é conservador por ausência de confirmação de outras opções. Tratar pronta entrega como característica comercial, sem presumir equivalência com Go!.
+- Visão Simples Acabadas, 42 ofertas, incluindo duas solares planas. Verificar a categoria da oferta, oferta pronta, cilindro, esfera e acabamento. Não herdar finalidade da família mista indiscriminadamente.
+
+### Confirmações no portal e no banco
+
+1. A Office 1,56 (SO56OT) e a 1,50 Transitions Gen S cinza (SO50OD) oferecem distâncias de 1,3, 2 e 4 m. A distância real deve orientar a sugestão. Para 1,80 m considerar 2 m, para 2,50 m considerar 4 m. Não prometer cobertura acima de 4 m. Não inventar distância se o cliente não informar. As duas amostras não confirmam individualmente todas as variantes.
+2. Na Pro ID 1,56 (SP56PT) há corredor automático ou manual. Na Pro ID e na Visão Simples ID 1,56, medidas personalizadas automáticas ou manuais. As manuais incluem pantoscópico, ângulo da armação e distância vértice. Não confundir o ângulo de curvatura com o pantoscópico. O portal não demonstra equivalência de desempenho entre os modos. Sem dados manuais, não atribuir o benefício de medidas individuais efetivamente aferidas.
+3. Easy 1,56 oferece versões +0,50, +0,75, +1,00 e +1,25 separadas da receita. O banco registra near_support_d nas 20 variantes. Não substituir ADD prescrita por esse apoio. Não escolher a potência pelas horas de tela. A Easy aparece inclusive com apenas receita sem ADD. O detector de assistência em lens-recommendation.ts não nomeia Haytek Easy. Rever a regra junto de Eyezen Boost e SYNC III.
+4. Altura mínima em 14 das 20 ofertas de cada uma das cinco progressivas Freeform, Drive, Office e Easy. As 48 Gen S desses grupos permanecem sem altura confirmada. As duas famílias de visão simples Freeform também não indicam altura mínima. A evidência está nos metadados das grades (min_fitting_height_mm, corridor_options_mm), fora dos campos numéricos selecionados pelos carregadores de grade inspecionados no motor. Testar transporte real e resolução local antes de usar como bloqueio, preservando o contrato.
+5. Go! para Light nas 20 variantes correspondentes após aparar espaços: +R$ 30 na base e no Antirrisco Tingível, +R$ 240 nos quatro AR. Na Go! o Antirrisco Tingível e o AR Verde têm mesmo preço nas 20 variantes. Preservar recusas e uso de tingimento. Cor residual do AR Azul não equivale a filtro azul. Drive e Office também têm preços iguais entre si nas 100 combinações comparáveis, assim como Easy e VS ID. Comparar sempre o preço final.
+
+### Evidências do motor e casos para reteste
+
+Catálogo em memória, política 2, −2,00 esférico em ambos, ADD +2,00 salvo indicação, loja equilibrada sem preferência de marca, sem orçamento nem mapa.
+
+- Pedido explícito de escritório trouxe Drive 1,56 Filtro Azul com AR Verde a R$ 1.619,88 (25,5 pontos), antes da Office 1,56 AR Verde a R$ 1.319,88 (24). O bônus de filtro para telas favoreceu a primeira composição. Em recortes separados, com apenas 1,56 sem filtro, ambas chegaram a 24 pontos e R$ 1.319,88. Corrigir a finalidade antes do tratamento. Queixa intermediária sem objetivo de escritório trouxe Drive, Office e Top. Com apenas Drive, seis horas de direção sem objetivo explícito não geraram resultado.
+- Receita sem outros dados, leitura 5 h, primeira multifocal e prioridade adaptação mantiveram Top, Smart e Pro ID. Direção 6 h e computador 8 h com celular 3 h mudaram composições e preços, mas preservaram essas famílias e ordem. Isoladamente, Top obteve 20 pontos contra 17 de Smart e Pro ID no cenário base, com bônus genérico de conforto visual. Economia trouxe Go!, Light e Smart. Exigir justificativa por benefício específico sem premiar a abundância de marcadores genéricos.
+- Sem ADD, Easy apareceu em terceiro sem rotina e em segundo com uso digital. Verificar se há motivo para assistência antes de sugerir. Teste da Easy 1,61 isolada com uso digital: −8,00 plano cilíndrico aceito, −8,00 com −0,25 recusado, −7,75 com −0,25 aceito e +5,00 com −3,00 aceito. Preservar a regra anterior de soma e seus limites.
+
+**Para decidir** — hierarquia Go! → Light → Smart → Top → Pro ID, tratamento das prontas, Drive para finalidade específica, Easy mediante necessidade identificada, uso das medidas automáticas e distância da Office. Distinguir sugestão de variante da confirmação de disponibilidade. A Vision permanece em espera, sem copiar equivalências de preço para o desenho.
 
 <a id="sequencia"></a>
 ## Como validar e continuar
@@ -224,7 +275,7 @@ Na Neosmart, começar por `src/lib/server/lens-recommendation.ts`, `src/lib/serv
 
 ### Sequência de trabalho
 
-1. **A seguir** — Haytek, Gamalab e Optilab, depois marcas próprias com equivalência confirmada. Vision permanece em espera até nova orientação. Usar documentação brasileira, fontes do fabricante, oferta real e simulações controladas.
+1. **A seguir** — Gamalab e Optilab, depois marcas próprias com equivalência confirmada. Vision permanece em espera até nova orientação. Usar documentação brasileira, fontes do fabricante, oferta real e simulações controladas.
 2. Resolver as pendências por fabricante, consolidar a matriz e submetê-la à aprovação. Definir como compartilhar dados e preservar o acesso offline.
 3. Implementar e validar a indicação convencional da Torre primeiro. Depois desenvolver a Avançada com coleta no PC e indicação na Torre. Acompanhamento posterior apenas no PC.
 4. A posição da entrega do catálogo inteligente do MB Optical nesse cronograma continua aberta. A primeira experiência proposta é enriquecer os detalhes de uma oferta sem aumentar a carga inicial.
