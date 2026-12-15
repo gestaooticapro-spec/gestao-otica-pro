@@ -1,10 +1,10 @@
 # Conhecimento Óptico · MB Optical e Neosmart
 
-**Retomada em 15/12/2026 · Passo 4, famílias e desenhos · Matriz consolidada para validação**
+**Retomada em 15/12/2026 · Passo 4, famílias e desenhos · Dimensões propostas para validação**
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — validar a [matriz consolidada](#matriz) e os [cenários de decisão](#cenarios). Depois calibrar a pontuação com simulações antes de alterar o motor. As [decisões das marcas próprias](#decisoes-proprias) substituem as dúvidas do levantamento inicial. Nenhuma correção de cadastro ou de motor é considerada entregue por constar aqui.
+**Próxima ação** — validar as [dimensões de avaliação](#dimensoes) e definir como os sinais já disponíveis no atendimento ativam cada uma. A [matriz consolidada](#matriz) e os [cenários de decisão](#cenarios) orientam a futura calibração. As [decisões das marcas próprias](#decisoes-proprias) prevalecem sobre o levantamento inicial. Nenhuma correção de cadastro ou de motor é considerada entregue por constar aqui.
 
 [Matriz](#matriz) · [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya e medidas](#pendencias) · [Cobertura](#cobertura) · [Cenários](#cenarios) · [Sequência](#sequencia)
 
@@ -98,6 +98,98 @@ Ao comparar marcas diferentes, identificar o ganho técnico diretamente. Um quar
 | Interview | 0,80 para ADD +1,00 a +1,75 e 1,30 para +2,00 a +3,50 na edição Essilor pesquisada | Para +2,00 conferir 1,30. O número não indica distância |
 
 **Outras finalidades** — em visão simples distinguir estoque, surfaçagem, desenho esférico, asférico, digital e individualizado. Diferenciar solar plana, solar com grau e multifocal solar. Separar infantil de controle de miopia, respeitando indicação profissional específica. Bifocal apenas a pedido. Conferir grade de prontas por oferta. O tratamento desejado não torna um desenho de finalidade incompatível elegível.
+
+<a id="dimensoes"></a>
+## Dimensões de avaliação dos desenhos · proposta de 15/12/2026
+
+**Escopo** — descrever o que cada desenho oferece para uma tarefa. A mesma descrição atende aos dois modos da Torre e à comparação no MB Optical. Esta etapa define o vocabulário e os limites de interpretação. A ativação completa por perfil, os pesos e a seleção final permanecem em estudo. Não há nova pergunta obrigatória na convencional.
+
+### 1. Nove dimensões de uso e uma condição de personalização
+
+Cada dimensão deve permitir uma explicação compreensível ao vendedor. Os sinais abaixo são exemplos de informações já relatadas ou a explorar na entrevista avançada. Uma queixa orienta a investigação, sem determinar sozinha sua causa.
+
+| Dimensão | O que comparar | Exemplo de sinal | Cuidado para não contar duas vezes |
+|---|---|---|---|
+| D1 · Longe | Cobertura e espaço útil para tarefas distantes | Precisa acompanhar a via e ler placas | Direção frequente contextualiza a demanda. Não prova necessidade de lente exclusiva para direção |
+| D2 · Intermediário | Área útil na distância de trabalho e alcance documentado | Monitor, balcão, painel ou segunda tela | Registrar distância em metros separadamente. Alcance de 4 m não demonstra campo mais amplo a 70 cm |
+| D3 · Perto | Área útil para a tarefa próxima e acesso à região de leitura | Precisa percorrer uma linha de texto no celular | Perto, celular e leitura podem descrever uma só tarefa. ADD e potência de apoio são dados distintos |
+| D4 · Estabilidade em movimento | Comportamento descrito ao caminhar, mover a cabeça ou mudar de direção | Relata balanço ao andar | Diferenciar de dificuldade para encontrar o foco e de desconforto lateral com a cabeça parada |
+| D5 · Periferia | Utilidade lateral e controle documentado de distorções fora da região central | Precisa virar a cabeça para localizar objetos laterais | Campo central amplo não demonstra desempenho periférico. Investigar montagem e centragem |
+| D6 · Transição entre distâncias | Facilidade de localizar e alternar as zonas úteis | Enxerga bem papel e monitor separadamente, mas demora ao alternar | A troca difícil não comprova deficiência de D2 e D3. Não inferir velocidade fisiológica de acomodação |
+| D7 · Flexibilidade postural | Possibilidade de alcançar a zona de uso em diferentes posições de olhar e cabeça | Precisa erguer o queixo diante do monitor | Conferir posição da tela, ajuste e altura antes de atribuir a queixa ao desenho |
+| D8 · Contraste e iluminação variável | Benefício do desenho especificamente documentado para a condição luminosa | Dificuldade na passagem de ambiente claro para pouco iluminado | Separar reflexos, ofuscamento, cor, filtro e fotossensibilidade. AR e foto pertencem à composição |
+| D9 · Integração binocular | Recursos documentados de harmonização entre os dois olhos, com as condições de uso | Comparar dois desenhos quando houver motivo profissional específico | Inicialmente informativa. Não ativar por diferença de grau, idade, tontura ou queixa genérica. Não prometer correção clínica |
+| P · Personalização efetiva | Quais parâmetros podem mudar o desenho e quais serão realmente empregados no pedido | Loja consegue enviar medidas individuais aceitas pelo fabricante | Tratar como condição do benefício correspondente. Não premiar o sufixo ID, Track, Pro ou a quantidade de medições |
+
+**Separações necessárias.** Amplitude, alcance e restrição de uma zona são informações distintas. Uma ocupacional pode favorecer D2 e excluir longe. Uma progressiva de uso geral pode atender às três distâncias sem ter superioridade documentada em nenhuma. Na visão simples, avaliar a tarefa prescrita. D6 entre zonas fica fora do escopo se não houver zonas funcionais distintas. Aplicar o mesmo princípio às demais dimensões sem pertinência.
+
+**Adaptação** é uma experiência do cliente. Guardar dificuldade anterior, trocas, satisfação, benefícios a preservar e circunstâncias. Se a pessoa relata apenas “não me adaptei”, manter a queixa aberta. Uma alegação genérica de adaptação rápida não demonstra vantagem nas nove dimensões. Custo, disponibilidade, espessura, resistência, estética, material, tratamento e nível comercial permanecem em suas regras próprias.
+
+### 2. Como registrar uma característica
+
+Para cada combinação de fabricante, família, geração e variante, registrar uma afirmação por benefício, com origem, escopo e condição. Aplicar exceções da edição e da oferta antes de usar a descrição compartilhada. Uma variante não transfere automaticamente seu benefício à família inteira.
+
+| Estado funcional | Uso na comparação |
+|---|---|
+| Não aplicável | A dimensão não faz sentido para aquela finalidade. Não entra em médias ou desempates |
+| Desconhecida | Evidência insuficiente. Neutra para preferência. Se a tarefa for indispensável, pedir confirmação antes de assegurar cobertura |
+| Ausente ou limitada | Anotar o limite real. Excluir a combinação quando o limite comprovadamente impedir uma tarefa indispensável. Em limitações parciais, informar o que se perde |
+| Presente | A tarefa é atendida nas condições registradas. Sem alegação de vantagem adicional |
+| Favorecida | O desenho tem recurso específico direcionado à tarefa. Considerar apenas se o cliente precisar desse benefício |
+| Especializada | O desenho é destinado àquela tarefa. Conferir as outras distâncias e restrições antes de comparar. Não vale automaticamente mais que favorecida |
+
+Esses estados são categorias descritivas. Não converter em escala linear. Manter separada a qualidade da evidência.
+
+| Base da afirmação | Pode sustentar | Limite |
+|---|---|---|
+| Condição de pedido documentada na edição ou confirmada pelo fornecedor | Alcance, variante, restrição, equipamento e disponibilidade no âmbito confirmado | Uma grade aprovada não comprova desempenho |
+| Declaração específica do fabricante sobre o desenho | Objetivo do recurso e explicação condicional ao vendedor | Não comprova superioridade quantitativa sobre outra linha ou fabricante |
+| Experiência identificada da loja ou do cliente | Continuidade individual, investigação da queixa e hipótese local | Não generalizar um atendimento a todos os clientes |
+| Inferência por semelhança, marcador genérico, gráfico ilustrativo ou referência de preço | Pista para pesquisa | Sem vantagem técnica ou exclusão por si só |
+| Informação conflitante ou ausente | Registrar dúvida, origem e responsável pela conferência | Suspender apenas a afirmação afetada. Preservar o restante confirmado |
+
+Registrar fonte, país, edição, página ou endereço, data, benefício observável, condição, limitação e o que ainda precisa de confirmação. Se houver comparação direta, registrar também qual produto serviu de referência e em que condição. O grau de evidência pertence à afirmação individual. Um produto com dez páginas de publicidade e outro com uma ficha curta podem atender igualmente bem à mesma tarefa.
+
+**Personalização efetiva** — distinguir processo padrão ou automático permitido, seleção de variante de rotina e individualização por medidas. Registrar acesso da loja, dados necessários, medidas válidas daquela armação e aceitação no pedido. Sem acesso ao processo obrigatório, retirar da indicação principal. Com acesso e coleta pendente, explicar a condição. Quando opcional e ausente, comparar na configuração padrão se disponível. Uma medida da Torre só substitui uma medida proprietária quando houver aceitação confirmada.
+
+### 3. Relação com o cliente e regra de comparação
+
+1. Identificar a finalidade do par e quais tarefas são **indispensáveis**. Se uma delas for impossível, descartar a combinação. Se a cobertura indispensável estiver em aberto, sinalizar pendência. Não permitir que uma vantagem em outra dimensão compense a ausência comprovada.
+2. Distinguir **melhorar** (queixa ou prioridade explícita), **preservar** (o que já funciona), **considerar** (rotina conhecida) e **sem informação**. Pode haver mais de uma tarefa. Quando uma atividade já atendida gera a queixa, preservar o acesso e investigar o aspecto específico que falhou.
+3. Vincular a origem de cada sinal, por exemplo relato direto, rotina, receita ou dedução do sistema. Uma mesma observação pode gerar hipóteses alternativas. Em caso de ambiguidade, não creditar todas como necessidades independentes. Na convencional, manter alternativas adequadas sem ampliar o questionário.
+4. Registrar um ganho por necessidade e efeito. Se duas tecnologias, um tratamento e três nomes descreverem o mesmo benefício, explicar as contribuições sem repetir a vantagem. Só considerar dois ganhos quando houver efeitos distintos sustentados por evidência.
+5. Comparar alternativas de mesma finalidade. Dar preferência técnica quando houver ganho pertinente demonstrável sem perda conhecida em requisito indispensável. Se uma opção favorece perto e outra favorece longe, expor a diferença conforme a prioridade do cliente. Se faltar evidência para ordenar as duas, declarar a comparação inconclusiva. Não calcular média das características conhecidas.
+6. No convencional, usar os critérios comerciais aprovados entre opções compatíveis. Na Avançada, explicitar as limitações e as confirmações necessárias, inclusive a possibilidade de rever a montagem antes de substituir o produto. A ausência de diferencial técnico não impede a apresentação de uma opção equilibrada.
+
+### 4. Aplicação inicial da matriz
+
+| Exemplo | Registro proposto | O que ainda conferir |
+|---|---|---|
+| [LifeStyle 4](https://www.hoyavision.com/vision-products/progressive-lenses/hoyaluxidlifestyle4/) | Indoor favorece D2 e D3, Outdoor favorece D1, Urban é alternativa equilibrada. D9 informativa na família | Variante efetivamente disponível. Nenhuma dessas vantagens passa à PRO LIFE VI pela referência de reajuste |
+| LifeStyle 4i | Comparar a personalização com a 4 na mesma variante | Reconhecer apenas o benefício viável com os parâmetros individuais utilizados |
+| [Varilux e Kodak](#essilor) | Comfort Max orienta D7, Physio Extensee orienta D8, XR Design orienta D4 e D6. Unique UHD orienta D3 e D5 | Distinguir a prioridade relatada. Não estabelecer ranking universal entre essas lentes |
+| [Haytek](#haytek) | Smart é candidata em D4 ou D5, Top em D6 ou D8. Pro ID depende do processo disponível | Balanço e lateral estreita podem descrever o mesmo episódio. Confirmar o benefício principal |
+| [Gamalab](#gamalab) | Comparar 4K e Quantum em movimento. Tratar a leve diferença gráfica intermediária como hipótese | As barras não medem ganho em graus, nem justificam diferença técnica entre fabricantes |
+| [Optilab](#optilab) | iTop Progressiva atende uso geral. Preservar dimensões sem evidência específica como desconhecidas | Resolver a oferta, inclusive Ultra Light. Não conceder vantagem de campo apenas por Freeform |
+| [OMEGALUX e PRO LIFE](#decisoes-proprias) | Manter a relação direta 4K e PRO LIFE VI. IN e Digital seguem a hierarquia interna | Não utilizar a representação gráfica, o preço ou a referência Hoya como medida de desempenho |
+
+**Exemplo de explicação ao vendedor** — “O cliente lê o celular com dificuldade, mas está satisfeito com o monitor. Vamos comparar uma variante que favoreça perto e intermediário, mantendo longe para uso diário. Antes do pedido, confira se a variante está disponível e se a altura atende à armação.” Se o problema ocorrer só na troca entre celular e monitor, a comparação prioritária muda para D6.
+
+### 5. O que o motor atual permite observar
+
+Consulta local da Neosmart em 15/12/2026, HEAD de referência `4e05a92f`. Em `src/lib/recommendation/evaluation-case-input.ts`, adição presente ou idade informada a partir de 45 anos já inclui `adaptacao_rapida` e `conforto_visual`. O incômodo de adaptação repete o primeiro benefício. Em `src/lib/server/lens-recommendation.ts`, `scoreOffer` concede 4 pontos por correspondência de rotina e 3 por benefício. A regra adicional de adaptação crítica tem condição própria. O risco está em multiplicar nomes distintos da mesma necessidade e perder a origem do relato.
+
+Simulação em memória com a publicação Gamalab, política 2, −2,00 em ambos, ADD +2,00, loja equilibrada sem orçamento, preferência ou mapa. Receitas iguais, variando um sinal por vez.
+
+| Entrada | Evidência observada |
+|---|---|
+| Só receita, primeira multifocal ou incômodo principal de adaptação em testes separados | Mesmos dois benefícios desejados e mesmo trio com 25,72, 25,41 e 22 pontos. Incômodo principal difere do campo de dificuldade alta |
+| Computador 8 h e celular 3 h | Gamavision 4K, Pro Individual e Freeform com 36,69, 32 e 29,81 |
+| Mesma rotina acrescida de queixa de perto | Acrescentou perto e leitura como rotina, campo de perto e conforto próximo como benefícios. 4K e Pro Individual ganharam 4 pontos cada e Dynamic Pro assumiu o terceiro lugar. Não atribuir todo o resultado a um único fator |
+
+O ensaio é uma linha de base do código local. A associação indevida entre Gamavision 4K e Vision Plus 4K já registrada continua sendo um fator de confusão. Não usar esses pontos como referência de qualidade das famílias.
+
+**Controles para a futura avaliação** — uma simulação lógica isolada com perfis fictícios verificou dez casos. D3 favorecida com D2 preservada, exclusão de ocupacional sem longe obrigatório, repetição de D3, ausência de prioridade, benefício sem evidência, escritório com D2 especializada, longe desconhecido, processo obrigatório indisponível, D2 como prioridade sem contagem repetida e ausência de evidência em todas as prioridades. Esses controles não executam uma implementação da matriz na Torre.
 
 <a id="entrevista"></a>
 ## Entrevista avançada proposta
