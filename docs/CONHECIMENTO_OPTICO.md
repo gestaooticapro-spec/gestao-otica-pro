@@ -64,8 +64,8 @@ Nos dois modos, respeitar receita, compatibilidade, disponibilidade, finalidade 
 | [Haytek](#haytek) | Go! → Light → Smart → Top → Pro ID | Transição, flutuação, alternância de foco e parâmetros individuais. Separar acabadas. Não presumir que ID automático usa medidas individuais |
 | [Gamalab](#gamalab) | Gama HD → Life → Dynamic Pro → Gamavision Freeform → Dynamic Premium → Gamavision Pro Individual → Gamavision 4K → Quantum A.I. | Amplitude relativa e uso misto. Benefício incremental discreto na Quantum. Requisitos da Pro Individual em aberto |
 | [Optilab](#optilab) | iTop Progressiva sem nível cruzado. Multimarcas seguem a geração identificada | Resolver tecnologia e finalidade por oferta. Preservar diferenças de edição, selo, equipamento, serviço e adicional |
-| [OMEGALUX](#decisoes-proprias) | IN → Digital → 4K | Referências Liberty 3.0 e Comfort Max para as duas primeiras. A 4K mantém o topo interno e a representação visual revista pelo Grupo Globo |
-| [PRO LIFE VI](#decisoes-proprias) | Referência de desenho LifeStyle 4 | Continuidade com LifeStyle 4. Variantes encomendáveis desconhecidas. Não transferir os recursos individuais da 4i |
+| [OMEGALUX](#decisoes-proprias) | IN → Digital → 4K | Hierarquia interna para IN e Digital. 4K no topo, com referência de desenho PRO LIFE VI. Preservar a representação revista pelo Grupo Globo |
+| [PRO LIFE VI](#decisoes-proprias) | LifeStyle 4 como referência comercial sujeita a revisão | Sem equivalência óptica confirmada com Hoya. Variantes de pedido desconhecidas. Avaliar continuidade com OMEGALUX 4K |
 
 Ao comparar marcas diferentes, identificar o ganho técnico diretamente. Um quarto nível numa linha não equivale ao quarto de outra. No convencional, com histórico positivo, preservar benefícios mesmo pulando níveis. Sem identificação da lente anterior, não inferir categoria pelo preço. Com desenho confirmado equivalente, apresentar continuidade e explicar separadamente eventual ganho de material, tratamento ou montagem.
 
@@ -447,7 +447,22 @@ Simulações locais com `startRecommendationConversation`, política 2, loja equ
 3. Isolando as 32 OMEGALUX e 12 PRO LIFE sem grade em seus catálogos, os dois testes aceitaram −4,00 e +4,00 e recusaram −4,25 e +4,25. Manter a faixa aprovada de esfera −4 a +4, cilindro −2 a 0, ADD +0,75 a +3,00 e aviso de confirmação. A normalização anterior das 33 grades OMEGALUX existentes continua distinta das 32 ofertas sem grade.
 
 <a id="decisoes-proprias"></a>
-### Decisões OMEGALUX e PRO LIFE aprovadas em 15/12/2026
+### OMEGALUX e PRO LIFE · retorno do proprietário em 15/12/2026
+
+O usuário repassou as respostas do proprietário do Grupo Globo aos itens 1 a 9. O esclarecimento sobre AR Blue corresponde à pergunta 6. Esta revisão prevalece sobre as decisões iniciais nesses itens. Permanecem as decisões 10A e 11A do usuário. Alterações de cadastro e motor continuam pendentes.
+
+| Item | Orientação vigente para a matriz |
+|---|---|
+| 1A e 2B | IN → Digital → 4K. Usar a hierarquia interna. Não atribuir a IN e Digital os benefícios de Liberty 3.0 e Comfort Max. Conservar a rastreabilidade das grades e reajustes anteriores |
+| 3B | A resposta original agrupava PRO LIFE VI e LifeStyle 4. Considerando a ressalva do item 4, adotar PRO LIFE VI como referência direta da 4K. Preservar a geometria revista. Não estender a relação à Hoya por transitividade nem herdar requisitos de XR Pro. Validar a origem de fabricação antes de substituir as 14 grades herdadas |
+| 4B e 5C | LifeStyle 4 é referência comercial da PRO LIFE VI, sujeita a alterações futuras. Rever por edição. Não transferir campos, tecnologias ou variantes Indoor, Urban e Outdoor. Manter identificada a origem das 42 grades herdadas |
+| 6B com ressalva | AR Blue tem residual azul e opções com e sem filtro. As 11 linhas atuais não distinguem a escolha. Registrar separadamente a opção de pedido. Se houver exigência ou recusa de filtro, confirmar a configuração correspondente. Sem identificação, deixar filtragem em aberto. Não duplicar ofertas nem presumir preço igual |
+| 7A | As 18 UV Premium da OMEGALUX têm AR premium e proteção UV. Não inferir filtro azul |
+| 8A | As nove Blue Control da PRO LIFE VI correspondem a LongLife BlueControl. Reconhecer AR e filtro. Manter separadas as nove No Risk Blue ou BC |
+| 9A | Nas 56 FOTO manter somente fotossensível até confirmação da marca. Preservar os nomes das referências abaixo exclusivamente para histórico. Não prometer Transitions, Sensity ou geração específica |
+| 10A e 11A | Todas as 119 ofertas sob encomenda. Troca de desenho equivalente é continuidade. Exigir benefício demonstrável para alegar evolução. Entre PRO LIFE VI e LifeStyle 4, a equivalência comercial isolada não permite concluir continuidade nem evolução óptica |
+
+#### Histórico das decisões iniciais de 15/12/2026 · substituído nos itens 1 a 9
 
 1. **1A e 2A.** IN → Digital → 4K. Liberty 3.0 e Comfort Max orientam o perfil das duas primeiras. Preservar as condições de venda, disponibilidade e fabricação próprias.
 2. **3.** Segundo o usuário, OMEGALUX pertence ao Grupo Globo. O proprietário considerou a geometria exagerada e repassou a nova referência após conversar com o representante. Manter a correção visual da 4K. A referência gráfica PRO LIFE VI não estabelece o fabricante ou desenho entregue. Conservar a origem XR Pro das grades herdadas e do reajuste, sem transferir automaticamente credenciamento, instrumentos, desempenho ou personalização.
@@ -457,7 +472,7 @@ Simulações locais com `startRecommendationConversation`, política 2, loja equ
 6. **9.** Preservar a marca fotossensível da linha de origem quando identificada. A consulta abaixo distingue marca de referência, versão e disponibilidade. O CSV só informa FOTO. A interpretação proposta mantém a referência no conhecimento e reserva a promessa ao cliente para a oferta confirmada.
 7. **10A.** Todas as 119 ofertas são surfaçadas sob encomenda. Remover a indicação de pronta entrega na futura revisão do cadastro e conferir filtros, prazo, justificativas e cópias da loja. Não inventar prazo em dias.
 
-#### Conferência das 56 ofertas FOTO
+#### Histórico das 56 ofertas FOTO · comparação de origem sem efeito na indicação
 
 Consulta somente leitura de Essilor Setembro 2026 e HOYA Novembro 2026 com PRO LIFE. Comparação por família de referência e índice. O mesmo índice pode corresponder a materiais, tratamentos e processos diferentes. A coluna de correspondência serve para revisão comercial e não libera uma grade.
 
@@ -532,10 +547,10 @@ Manter os ensaios anteriores como linha de base. Casos abaixo descrevem o compor
 | 04 | Direção frequente → pedido específico de direção, ainda exigindo leitura | Manter opções com perto. Não oferecer RoadPilot como par único |
 | 05 | Sem equipamento → equipamento confirmado sem credenciamento → ambos disponíveis | Bloquear o pedido restrito até cumprir os dois requisitos. Depois informar medições restantes |
 | 06 | Altura desconhecida → 19 e 17 mm para mínimo 18 → trocar armação | Não bloquear por ausência na convencional. Sinalizar o segundo olho, verificar Short. Recalcular sem reutilizar a montagem descartada |
-| 07 | PRO LIFE VI satisfatória → LifeStyle 4 em composição equivalente | Continuidade. Se houver melhoria de tratamento, explicar esse ganho separadamente |
+| 07 | PRO LIFE VI satisfatória → OMEGALUX 4K ou LifeStyle 4 | Com a 4K de desenho equivalente, tratar como continuidade e explicar ganhos adicionais. Com LifeStyle 4, exigir evidência técnica independente da relação comercial |
 | 08 | Alternar preferência entre laboratórios de mérito semelhante | Convencional pode mudar a ordem. Avançada preserva classificação técnica, mesmo que a alternativa no orçamento mude |
-| 09 | Pedido de filtro azul em OMEGALUX → AR Blue sozinho | Residual azul não satisfaz o filtro. UV Premium não satisfaz exigência de AR confirmado |
-| 10 | FOTO genérico → pedido expresso de uma geração | Não promover versão sem correspondência confirmada. PRO LIFE não herda Transitions por marcador antigo |
+| 09 | Alternar pedido e recusa de filtro em AR Blue | Só aceitar a configuração correspondente confirmada. UV Premium atende AR premium com UV. Blue Control da PRO LIFE atende LongLife BlueControl |
+| 10 | FOTO genérico → pedido expresso de marca ou geração | As 56 ofertas atendem FOTO genérico. Não garantir marca ou geração pelo marcador antigo ou pela referência de reajuste |
 | 11 | Exigir pronta entrega | Nenhuma das 119 marcas próprias elegível. Conferir grades das prontas reais |
 | 12 | iTop 1,74 Digital Trio Easy Clean, −14,00 → −14,25, sem cilindro | Na edição estudada passar de R$ 2.856 para R$ 3.576, salvo exceção confirmada. Nunca indicar o adicional isolado |
 | 13 | Comparar Gamavision 4K, OMEGALUX 4K e Vision Plus 4K | Identidades separadas. Não usar o sufixo nem a representação visual para atribuir equivalência |
