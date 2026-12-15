@@ -4,7 +4,7 @@
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — levantar Essilor e Kodak, começando pelas diferenças entre XR Pro, Track, Track Lite, Design e Design Lite. Depois estudar Physio, Comfort, Liberty, Kodak, ocupacionais e antifadiga. Diretrizes da Hoya, das medições e do [fluxo PC → Torre](#fluxo-avancado) registradas. Consolidar e aprovar a matriz antes de mudar o motor.
+**Próxima ação** — validar as [decisões Essilor e Kodak](#essilor) sobre equipamentos e desempate de desenhos. Próxima pesquisa: Haytek. Diretrizes da Hoya, das medições e do [fluxo PC → Torre](#fluxo-avancado) registradas. Consolidar e aprovar a matriz antes de mudar o motor.
 
 [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya](#hoya) · [Decisões Hoya e medidas](#pendencias) · [Validação e sequência](#sequencia)
 
@@ -154,6 +154,58 @@ A decisão A1 substitui a escolha inicial 7C sobre onde conduzir a entrevista. P
 
 **Critérios para a futura implementação** — testar os dois caminhos entre Medidas e Mapa Visual, retomada sem redigitação, download repetido sem duplicar sessão, separação por loja e preservação do atendimento convencional. Se faltar a entrevista de um atendimento marcado como avançado, avisar o funcionário em vez de aplicar pesos comerciais silenciosamente. O vínculo com uma sessão convencional já iniciada requer definição separada para evitar duplicidade.
 
+<a id="essilor"></a>
+## Essilor e Kodak · levantamento de 15/12/2026
+
+**Situação** — pesquisa e simulações em memória. Propostas abaixo aguardam aprovação. Fonte brasileira: `F:\DOWNLOADS\ESSILOR SETEMBRO 2026.pdf`, comparativos pp. 4–7, seção de um par pp. 19–31. Excluído o bloco de dois pares. Na versão publicada Essilor Setembro 2026, 31 famílias e 1.418 ofertas. São 963 multifocais, 349 de visão simples, 90 ocupacionais, 12 na categoria solar e 4 de controle de miopia.
+
+### Equipamento e personalização · pp. 4, 20–22
+
+| Família | Ofertas | Condição de pedido |
+|---|---:|---|
+| XR Pro | 52 | Visioffice 2 ou superior, Fit Eyecode, comportamento da visão de perto (CVP) e olho dominante para 4D |
+| XR Track | 70 | Visioffice 2 ou superior, Fit Eyecode e CVP |
+| XR Track Lite | 70 | CVP obrigatório. A tabela destina esta linha a lojas com EyeRuler. Confirmar outros processos aceitos antes de liberar |
+| XR Design | 70 | Fit Eyecode opcional. As quatro colorações da p. 21 estão corretamente identificadas como XR Design Lite dentro da família. Valores conferidos de R$ 5.329, 5.449, 5.779 e 5.899 |
+| Physio Extensee Track | 54 | Visioffice 2 ou superior, Fit Eyecode e CVP |
+| Physio Extensee | 54 | Fit Eyecode opcional |
+
+As notas do catálogo já contêm as exigências. Não foi encontrada verificação desses instrumentos no motor. 246 ofertas envolvem personalização obrigatória. A presença na tabela não comprova que a loja consiga encomendá-las. O equipamento obrigatório é condição de pedido nos dois modos, independente dos pesos comerciais. Não presumir que câmera, mapa visual ou entrevista da Torre produzam medições proprietárias aceitas pela Essilor.
+
+**Proposta** — configurar uma vez por loja os processos de que dispõe, inclusive acesso externo confirmado pelo laboratório. Distinguir acesso ao processo de medição já realizada para aquele cliente. Sem acesso confirmado, priorizar soluções encomendáveis e identificar condicionais fora da lista principal. Com acesso, informar ao funcionário o que ainda medir. Evitar prometer personalização opcional sem os dados. Verificar também o significado operacional do selo Varilux Especialista antes de criar qualquer bloqueio por selo.
+
+### Desenhos por necessidade
+
+- [XR Series](https://www.essilor.com/br-pt/discover-varilux-xr-experts/) — movimento e alternância de distâncias. Não atribuir superioridade automática ao sufixo Track. [Physio Extensee](https://www.essilor.com/my-en/products/varilux/varilux-physio-extensee/) — iluminação variável, contraste e uso intermediário/próximo. Track acrescenta a individualização do perto.
+- [Comfort Max](https://www.essilor.com/sas-en/products/varilux/varilux-comfort-max/) — flexibilidade postural e leitura. Liberty 3.0 — transição e perto. Separar das tradicionais Comfort e Liberty. Não inferir dificuldade de adaptação pela primeira multifocal.
+- [Kodak Brasil](https://lenteskodak.com.br/home) e pp. 7, 29–30 — Precise tradicional → Precise Next digital com otimização de perto e transição → Network UHD com progressão variável e zona próxima → Unique UHD com leitura ampliada e menor distorção periférica → Unique Infinite com ênfase adicional em periferia e intermediário. Sequência proposta dentro da marca, sem equivalência numérica com Varilux ou Hoya.
+- Em três comparações, retirar somente o nome da família do início do rótulo original e comparar o restante com correspondência única. Mesmo preço base em 25 combinações Comfort / Max, 11 Liberty / 3.0 e 24 Precise / Next. Exemplo em 1,50 incolor Crizal Easy Pro por par, respectivamente R$ 2.009, 1.399 e 939. Conferir separadamente grade e disponibilidade. Proposta de desempate favorável à digital quando não houver motivo para preservar a tradicional. O preço sozinho não diferencia o desenho.
+- A resolução de perfil compartilhado da Torre agrupa XR, Physio com Track, Comfort com Max, Liberty com 3.0 e Precise com Next nos respectivos perfis genéricos. A família individual pode contribuir outras informações. Priorizar versão exata antes de completar com o perfil comum. Precise Next não equivale automaticamente a Precise UHD de outra tabela. Immersia Mid e Room não tiveram perfil compartilhado nem nível comercial para lente anterior.
+
+### Finalidades e variantes
+
+| Grupo | Limites e uso proposto |
+|---|---|
+| Immersia Mid e Room | 22 ofertas cada. Perto e intermediário, sem campo de longe. [Essilor Lab Rio](https://pt.linkedin.com/posts/essilorlabrio_varilux-immersia-chegou-activity-7500979615876845568-pyHv) e pp. 5 e 25 indicam até 1,5 e 3 m. Uma resposta “até 2 m” não assegura que Mid cubra a tarefa. Na avançada permitir informar a distância real ou selecionar 1,5 e 3 m |
+| Kodak SoftWear e Essilor Interview | 26 e 16 ofertas. Trabalho interno de perto/intermediário. Não presumir alcance em metros. No banco, Interview 0,80 corresponde a ADD +1,00 a +1,75 e 1,30 a +2,00 a +3,50. Não interpretar o nome como distância ou adição prescrita |
+| RoadPilot | 4 ofertas. Direção, longe e painel, sem campo de perto. Excluir de escritório e de soluções únicas que precisem de leitura. P. 25, variante 0,75 para ADD +1,00 a +2,00 e 1,25 para +2,25 a +3,50. Day & Night âmbar e Xperio solar exigem distinguir o uso |
+| Sport e Sport Wrap | 16 ofertas na família Sport. Longe amplo, intermediário e perto reduzido. Wrap para curvatura. P. 25, Sapphire HR apenas na face interna nas solares. Reservar prioridade a uso esportivo pertinente |
+| Eyezen | [Start](https://www.essilor.com/eastern-en/products/eyezen/eyezen-start/) é visão simples otimizada. Boost oferece apoios 0,40, 0,60 e 0,85 D. O detector atual de suporte inclui Start e Boost. Separar a assistência de potência da otimização digital. Propor confirmação profissional da intensidade, como na SYNC III |
+| Infantis | Eyezen Kids e Stellest têm finalidades diferentes. Preservar a política de controle de miopia e distinguir Stellest, 2.0 e respectivas Sun por oferta, sem automatizar escolha clínica por nível comercial |
+| Outras monofocais e solares | Distinguir Essilor prontas de VS Essilor Surfaçada. Kodak Acabadas reúne Intro, Blue, City e variações. Kodak Single é digital. Single Sun é solar com grau apesar da categoria interna plana_solar. Easy Sun é multifocal solar. Simulação isolada com objetivo solar e −2,00 selecionou Single Sun sem ADD e Easy Sun com ADD +2,00 |
+
+**Altura e adição** — verificar versão e material antes de filtrar por altura. No banco Comfort Max e Liberty 3.0 têm 17 mm nas características das ofertas. As pp. 23–24 admitem Short de 14 mm até ADD +3,00, sem solares e com restrições de material no Comfort Max. Conferir também Fit Eyecode como opção separada. Precise Next tem 14 mm e grade geral até +3,50, mas a p. 30 limita Short a +3,00. Não estender o teto Short ao desenho regular nem inferir Short só pela altura. Para combinações duvidosas confirmar com o laboratório. Não converter toda a família para 14 mm.
+
+### Reprodução no motor da Neosmart
+
+Simulação local com cópia em memória de consulta somente leitura, receita −2,00 em ambos, ADD +2,00, política 2, loja equilibrada sem preferência, sem orçamento nem mapa. Os recortes de catálogo são testes isolados, sem mudança da publicação.
+
+- Apenas receita, leitura 5 h ou direção 6 h devolveram o mesmo trio: XR Track Lite R$ 6.239, Comfort R$ 2.009 e Unique Infinite R$ 1.519. Sem as 246 ofertas de personalização obrigatória, XR Design R$ 5.559 assumiu a primeira posição. Entre 66 composições coincidentes de Track Lite e Design o diferencial foi R$ 680. Não é uma previsão para todas as lojas.
+- Queixa intermediária isolada trouxe SoftWear, Immersia Mid e Interview. Preservar uso geral se não houver finalidade ocupacional. Com apenas RoadPilot disponível, escritório e queixa intermediária aceitaram RoadPilot, direção 6 h sem objetivo específico não a trouxe. Criar teste negativo para escritório e positivo para pedido específico de direção.
+- No recorte Kodak, receita simples com ADD favoreceu Network UHD. Queixa de perto favoreceu Precise tradicional. Testar o desempate com Next. No recorte somente Sport, uso geral sem informação esportiva ainda recebeu Sport. Investigar o comportamento quando faltam alternativas, sem extrapolar para catálogo completo.
+
+**Decisões pendentes** — disponibilidade de Visioffice e EyeRuler nas lojas alvo e política quando desconhecida. Desempate entre gerações com mesmo preço. Confirmar se o selo de especialista restringe a encomenda no canal usado pelos lojistas.
+
 <a id="sequencia"></a>
 ## Como validar e continuar
 
@@ -172,7 +224,7 @@ Na Neosmart, começar por `src/lib/server/lens-recommendation.ts`, `src/lib/serv
 
 ### Sequência de trabalho
 
-1. **Agora** — Essilor e Kodak, Haytek, Gamalab e Optilab, depois marcas próprias com equivalência confirmada. Vision permanece em espera até nova orientação. Usar documentação brasileira, fontes do fabricante, oferta real e simulações controladas.
+1. **A seguir** — Haytek, Gamalab e Optilab, depois marcas próprias com equivalência confirmada. Vision permanece em espera até nova orientação. Usar documentação brasileira, fontes do fabricante, oferta real e simulações controladas.
 2. Resolver as pendências por fabricante, consolidar a matriz e submetê-la à aprovação. Definir como compartilhar dados e preservar o acesso offline.
 3. Implementar e validar a indicação convencional da Torre primeiro. Depois desenvolver a Avançada com coleta no PC e indicação na Torre. Acompanhamento posterior apenas no PC.
 4. A posição da entrega do catálogo inteligente do MB Optical nesse cronograma continua aberta. A primeira experiência proposta é enriquecer os detalhes de uma oferta sem aumentar a carga inicial.
