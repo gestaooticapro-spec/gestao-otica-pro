@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
 import { Check, ChevronDown, ChevronUp, Database, Loader2, RefreshCw, Search, UploadCloud } from 'lucide-react'
+import { catalogUpdates } from '@/lib/catalog-updates'
 import type { StoreCatalogOverview, StoreCatalogVersionSummary } from '@/lib/actions/global-catalog.actions'
 
 type Props = { publicCode?: string; endpoint?: string }
@@ -49,7 +50,12 @@ export default function TowerRemoteCatalogPanel({ publicCode, endpoint }: Props)
     )
   }, [overview, search])
 
+  const updates = catalogUpdates(overview?.versions ?? [], (overview?.versions ?? [])
+    .filter(v => v.activation?.status === 'active').map(v => v.id))
+
   function activate(version: StoreCatalogVersionSummary) {
+    const current = overview?.versions.find(v => v.laboratorio === version.laboratorio && v.activation?.status === 'active')
+    if (current && !window.confirm(`Ativar ${version.versao} nesta loja? Ela substituirá ${current.versao}.`)) return
     startTransition(async () => {
       if (!targetEndpoint) {
         setMessage('Endpoint de catalogo nao informado.')
@@ -84,6 +90,12 @@ export default function TowerRemoteCatalogPanel({ publicCode, endpoint }: Props)
       </div>
 
       {isOpen && <>
+      {!loading && updates.map(({ latest, current }) => (
+        <p key={latest.id} className="mt-4 rounded-xl bg-violet-400/10 p-4 text-sm text-violet-100">
+          <strong>Nova tabela disponível · {latest.versao}</strong><br />
+          A loja usa {current.versao}. Para trocar, selecione a nova tabela abaixo e confirme.
+        </p>
+      ))}
       <div className="mt-5 flex justify-end"><button type="button" onClick={() => void load()} disabled={loading || pending} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 px-4 text-xs font-black text-slate-200 hover:bg-white/5 disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />Atualizar</button></div>
       <div className="mt-6 flex items-center gap-2 rounded-xl border border-white/10 bg-slate-950 px-3"><Search className="h-4 w-4 text-slate-500" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar laboratório ou versão" className="h-11 w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-500" /></div>
       {message && <p className="mt-4 rounded-xl border border-violet-300/20 bg-violet-300/10 px-4 py-3 text-sm font-bold text-violet-100">{message}</p>}

@@ -23,6 +23,7 @@ import { runDashboardWhatsAppWakePing, type DashboardWhatsAppWakePingResult } fr
 import WhatsAppStatusContextModal from '@/components/modals/WhatsAppStatusContextModal'
 
 interface Props {
+  catalogNotices?: React.ReactNode
   storeId: number
   storeName: string
   deliveryDateEnabled?: boolean
@@ -146,6 +147,7 @@ function wakePingAuditStatusLabel(status: DashboardWhatsAppWakePingResult['statu
 export default function ActionMenuDashboard({
   storeId,
   storeName,
+  catalogNotices,
   deliveryDateEnabled = true,
   isWhatsAppAutomationEnabled,
   isWhatsAppChannelConfigured,
@@ -364,6 +366,7 @@ export default function ActionMenuDashboard({
             </div>
           </div>
 
+          {catalogNotices}
           {/* 0. ALERTAS CRÍTICOS */}
           {alerts.vendasEmAberto > 0 && (
             <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 backdrop-blur-md shadow-lg animate-in slide-in-from-top-2">

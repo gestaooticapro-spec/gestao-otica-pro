@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import type { CatalogUpdate } from '@/lib/catalog-updates'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
@@ -25,12 +26,14 @@ export default function PriceTableHeader({
   versions,
   activeCatalogs,
   canManage,
+  preview,
 }: {
   storeId: number
   scope: 'laboratorio' | 'lente'
   versions: { id: string; laboratorio: string; versao: string }[]
   activeCatalogs: { versionId: string; laboratorio: string }[]
   canManage: boolean
+  preview?: CatalogUpdate
 }) {
   const router = useRouter()
   const [modalOpen, setModalOpen] = useState(false)
@@ -85,6 +88,7 @@ export default function PriceTableHeader({
       }
 
       toast.success(isActive ? 'Tabela desligada.' : 'Tabela ligada.')
+      if (preview) router.replace(`/dashboard/loja/${storeId}/tabela-precos?versionId=${versionId}`)
       router.refresh()
     })
   }
@@ -161,6 +165,16 @@ export default function PriceTableHeader({
         </div>
       </div>
 
+      {preview && <section className="flex flex-wrap items-center gap-4 rounded-2xl border border-cyan-300/30 bg-cyan-400/10 p-5">
+        <div className="min-w-48 flex-1">
+          <h2 className="font-bold">Prévia · {preview.latest.versao}</h2>
+          <p className="mt-1 text-sm text-slate-300">Ao ativar, esta tabela substituirá {preview.current.versao} nesta loja.</p>
+        </div>
+        <Link className="text-sm underline" href={`/dashboard/loja/${storeId}/tabela-precos?versionId=${preview.current.id}`}>Voltar à tabela ativa</Link>
+        {canManage && <button type="button" disabled={isPending} className="rounded-xl bg-cyan-300 px-4 py-3 text-sm font-bold text-slate-950 disabled:opacity-50"
+          onClick={() => handleToggle(preview.latest.id, preview.latest.laboratorio, preview.latest.versao)}>Ativar nova tabela</button>}
+      </section>}
+
       {/* Modal */}
       {modalOpen && (
         <div
@@ -168,7 +182,7 @@ export default function PriceTableHeader({
           onClick={() => setModalOpen(false)}
         >
           <div
-            className="w-full max-w-xl rounded-3xl border border-white/10 bg-slate-900 p-6 shadow-2xl"
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-white/10 bg-slate-900 p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header do modal */}

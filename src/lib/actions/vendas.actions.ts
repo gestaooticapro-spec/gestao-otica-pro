@@ -3,6 +3,7 @@
 import type { ImportedReceipt } from '@/lib/imported-receipt'
 import { importedPrescription, linkedOrder, mergeOrderNotes, orderHistoryDate } from '@/lib/imported-prescription'
 import { operationalAccess } from '@/lib/server/operational-store'
+import { catalogSaleUnit } from '@/lib/server/catalog-sale-unit'
 
 
 import { createClient } from '@/lib/supabase/server'
@@ -1609,14 +1610,11 @@ export async function addVendaItem(
   }
 
   if (catalogOfferSnapshot) {
-    const { data: activeCatalogOffer, error: activeCatalogOfferError } = await (supabaseAdmin.from('tenant_commercial_offers') as any)
-      .select('id')
-      .eq('store_id', saleContext.store_id)
-      .eq('global_offer_id', catalogOfferSnapshot.globalOfferId)
-      .eq('is_active', true)
-      .maybeSingle()
-
-    if (activeCatalogOfferError || !activeCatalogOffer) {
+    const unit = await catalogSaleUnit(saleContext.store_id, catalogOfferSnapshot.globalOfferId)
+    if (unit === 'pair_only' && (data.unidade !== 'Par' || !Number.isSafeInteger(data.quantidade))) {
+      return { success: false, message: 'O laboratório fornece esta lente somente em pares completos.', timestamp: Date.now() }
+    }
+    if (!unit) {
       return {
         success: false,
         message: 'Esta lente não está mais disponível nas tabelas ativas da loja.',

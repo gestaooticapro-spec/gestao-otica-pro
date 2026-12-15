@@ -6,6 +6,8 @@ import { getProfileByAdmin } from '@/lib/supabase/admin'
 import { Suspense } from 'react'
 import { readCatalogs, readGeometryNames, readLab } from '@/lib/server/price-table'
 import type { PriceTableCatalogOption } from '@/lib/price-table'
+import CatalogNotice from '@/components/catalog/CatalogNotice'
+import CatalogPreview from '@/components/catalog/CatalogPreview'
 import PriceTableHeader from '@/components/catalog/PriceTableHeader'
 import PriceTableInterface from '@/components/catalog/PriceTableInterface'
 import PriceTableLensSearchInterface from '@/components/catalog/PriceTableLensSearchInterface'
@@ -18,6 +20,7 @@ export default async function StorePriceTablePage(
   props: {
     params: Promise<{ storeId: string }>
     searchParams?: Promise<{
+      preview?: string
       versionId?: string
       scope?: string
       q?: string
@@ -80,7 +83,8 @@ export default async function StorePriceTablePage(
     )
   }
 
-  const { activeCatalogs, versions } = await readCatalogs(storeId)
+  const { activeCatalogs, versions, updates } = await readCatalogs(storeId)
+  const preview = updates.find(update => update.latest.id === searchParams?.preview)
   const selected = activeCatalogs.find(c => c.versionId === searchParams?.versionId) ?? activeCatalogs[0]
   const catalogKey = [storeId, ...activeCatalogs.map(c => c.activationId + ':' + c.activatedAt)].join('|')
   const scope = searchParams?.scope === 'lente' ? 'lente' : 'laboratorio'
@@ -137,9 +141,16 @@ export default async function StorePriceTablePage(
           versions={versions}
           activeCatalogs={activeCatalogs}
           canManage={canManage}
+          preview={preview}
         />
 
-        {scope === 'laboratorio' && !selected ? (
+        {preview ? (
+          <Suspense key={preview.latest.id} fallback={<p role="status">Carregando preços…</p>}>
+            <CatalogPreview update={preview} />
+          </Suspense>
+        ) : updates.map(update => <CatalogNotice key={update.latest.id} storeId={storeId} update={update} />)}
+
+        {!preview && scope === 'laboratorio' && !selected ? (
           <div className="flex items-center justify-center px-2 py-4 text-white">
             <div className="max-w-2xl rounded-[2rem] border border-white/10 bg-slate-900/80 p-8 text-center shadow-[0_25px_80px_rgba(2,6,23,0.45)]">
               <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-cyan-500/10 text-cyan-200">
@@ -175,12 +186,12 @@ export default async function StorePriceTablePage(
           </div>
         ) : null}
 
-        {scope === 'laboratorio' && selected && (
+        {!preview && scope === 'laboratorio' && selected && (
           <Suspense key={catalogKey + returnTo} fallback={<p role="status" className="p-5 text-slate-300">Carregando famílias de lentes…</p>}>
             <LabTable storeId={storeId} selected={selected} catalogs={activeCatalogs} filters={initialLabFilters} returnTo={returnTo} />
           </Suspense>
         )}
-        {scope === 'lente' && selected && (
+        {!preview && scope === 'lente' && selected && (
           <PriceTableLensSearchInterface key={catalogKey} storeId={storeId} activeCount={activeCatalogs.length} />
         )}
       </div>

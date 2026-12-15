@@ -223,6 +223,7 @@ function MatrixTable({
                 <td className="sticky left-0 z-10 bg-slate-900/95 px-4 py-3 backdrop-blur-sm">
                   <div className="flex items-start justify-between gap-3">
                     <p className="font-bold text-white">{getOfferLabel(offer)}</p>
+                    <PairOnlyNotice offer={offer} />
                     <button
                       type="button"
                       className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-white/10 text-[10px] font-black text-slate-400 transition hover:border-white/25 hover:text-white"
@@ -552,6 +553,7 @@ function AtomicMatrixTable({
         </div>
       )}
 
+      {offers.length > 0 && offers.every(o => o.features.sale_unit === 'pair_only') && <PairOnlyNotice offer={offers[0]} />}
       {matrix.colItems.length ? (
       <div className="overflow-x-auto rounded-2xl border border-white/8">
         <table className="w-full text-sm">
@@ -688,11 +690,18 @@ function OfferDetailsModal({
         </div>
         <div className="mt-3 rounded-2xl border border-white/8 bg-black/20 p-4"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Grade e disponibilidade</p><p className="mt-2 text-sm leading-relaxed text-slate-300">{buildOfferDetailTitle(gridSummaryByOffer.get(offer.globalOfferId) || null, getFeatureNumber(offer.features || {}, 'min_fitting_height'))}</p></div>
         {(offer.canonicalLabel || offer.rawLabel) !== getOfferLabel(offer) && <div className="mt-3 rounded-2xl border border-white/8 bg-black/20 p-4"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Nome no catalogo</p><p className="mt-2 text-sm text-slate-300">{offer.canonicalLabel || offer.rawLabel}</p></div>}
+        {offer.features.sale_unit === 'pair_only' && <p className="mt-3 text-sm font-semibold text-amber-300">Venda somente por par. O laboratório não aceita pedidos de meio par para esta lente.</p>}
         <CatalogLensSaleActions storeId={storeId} globalOfferId={offer.globalOfferId} displayName={getOfferLabel(offer)} originalPrice={price || 0} laboratorio={laboratorio} versao={versao} />
       </div>
     </div>,
     document.body,
   )
+}
+
+function PairOnlyNotice({ offer }: { offer: Pick<PriceTableOffer, 'features'> }) {
+  return offer.features.sale_unit === 'pair_only'
+    ? <p className="text-xs font-bold text-amber-300">Venda somente por par</p>
+    : null
 }
 
 function AtomicOfferCard({ offer, onOpenOffer }: { offer: PriceTableOffer; onOpenOffer: (selection: OfferSelection) => void }) {
@@ -702,6 +711,7 @@ function AtomicOfferCard({ offer, onOpenOffer }: { offer: PriceTableOffer; onOpe
         <div className="flex items-center gap-2">
           <Package className="h-4 w-4 text-amber-300" />
           <p className="font-bold text-white">{getOfferLabel(offer)}</p>
+          <PairOnlyNotice offer={offer} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {offer.material && (
@@ -940,6 +950,7 @@ function FamilySection({
                       >
                         <div>
                           <p className="text-sm font-bold text-white">{getOfferLabel(offer)}</p>
+                          <PairOnlyNotice offer={offer} />
                           <p className="text-[10px] text-slate-500">
                             {[
                               offer.material,

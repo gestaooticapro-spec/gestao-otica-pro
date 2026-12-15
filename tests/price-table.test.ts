@@ -7,6 +7,13 @@ import {
   priceRange, treatmentTags, type PriceTableOffer,
 } from '../src/lib/price-table'
 
+test('restrição de venda por par acompanha o catálogo por família e a busca mista', () => {
+  for (const mixed of [true, false]) {
+    assert.deepEqual(displayFeatures({ sale_unit: 'pair_only' }, mixed), { sale_unit: 'pair_only' })
+    assert.deepEqual(displayFeatures(null, mixed), {})
+  }
+})
+
 test('preço final, acréscimo, valor zero e ausência de preço', () => {
   assert.deepEqual(priceRange(150, [
     { price_mode: 'final', special_price: 90 },

@@ -219,6 +219,7 @@ export async function reverseInstallmentReceipt(input: ReverseInstallmentReceipt
 export type ContratoQuitadoFiltro = {
     dataInicial?: string
     dataFinal?: string
+    numeroDuplicata?: string
 }
 
 export type ContratoQuitado = {
@@ -228,7 +229,7 @@ export type ContratoQuitado = {
     cliente_nome: string
     quantidade_parcelas: number
     valor_total: number
-    data_quitacao: string
+    data_quitacao: string | null
 }
 
 async function anexarStatusPix(supabaseAdmin: any, storeId: number, parcelas: any[]) {
@@ -271,17 +272,25 @@ export async function getContratosQuitados(storeId: number, filtros: ContratoQui
 
     try {
         const {db: supabaseAdmin} = await operationalAccess({storeId})
-        const { data, error } = await (supabaseAdmin.from('financiamento_parcelas') as any)
+        const numeroDuplicata = filtros.numeroDuplicata?.trim()
+        const financiamentoIdBusca = Number(numeroDuplicata)
+        if (numeroDuplicata && (!/^\d+$/.test(numeroDuplicata) || !Number.isSafeInteger(financiamentoIdBusca) || financiamentoIdBusca <= 0)) {
+            return { success: true, data: [] as ContratoQuitado[] }
+        }
+
+        let query = (supabaseAdmin.from('financiamento_parcelas') as any)
             .select(`
                 financiamento_id,
-                numero_parcela,
                 status,
                 data_pagamento,
+                valor_parcela,
                 customer_id,
                 customers ( full_name ),
                 financiamento_loja ( id, venda_id, customer_id, valor_total_financiado, quantidade_parcelas )
             `)
             .eq('store_id', storeId)
+        if (numeroDuplicata) query = query.eq('financiamento_id', financiamentoIdBusca)
+        const { data, error } = await query
 
         if (error) {
             console.error('Erro getContratosQuitados:', error)
@@ -298,19 +307,20 @@ export async function getContratosQuitados(storeId: number, filtros: ContratoQui
 
         const resultado: ContratoQuitado[] = []
         for (const [financiamentoId, parcelas] of grupos) {
-            const pagas = parcelas.filter((p) => p.status?.toLowerCase() === 'pago' || p.data_pagamento)
-            if (pagas.length !== parcelas.length || pagas.length === 0) continue
+            if (!parcelas.every((p) => p.status?.trim().toLowerCase() === 'pago')) continue
 
-            const dataQuitacao = pagas
+            const dataQuitacao = parcelas
                 .map((p) => p.data_pagamento)
                 .filter(Boolean)
                 .sort()
-                .at(-1)
-            if (!dataQuitacao) continue
+                .at(-1) ?? null
 
-            const dataDia = dataQuitacao.split('T')[0]
-            if (filtros.dataInicial && dataDia < filtros.dataInicial) continue
-            if (filtros.dataFinal && dataDia > filtros.dataFinal) continue
+            if (!numeroDuplicata) {
+                if (!dataQuitacao) continue
+                const dataDia = dataQuitacao.split('T')[0]
+                if (filtros.dataInicial && dataDia < filtros.dataInicial) continue
+                if (filtros.dataFinal && dataDia > filtros.dataFinal) continue
+            }
 
             const financiamento = parcelas[0].financiamento_loja
             const cliente = parcelas[0].customers
@@ -320,12 +330,12 @@ export async function getContratosQuitados(storeId: number, filtros: ContratoQui
                 customer_id: parcelas[0].customer_id,
                 cliente_nome: cliente?.full_name || 'Cliente desconhecido',
                 quantidade_parcelas: financiamento?.quantidade_parcelas ?? parcelas.length,
-                valor_total: Number(financiamento?.valor_total_financiado ?? pagas.reduce((sum, p) => sum + Number(p.valor_parcela || 0), 0)),
+                valor_total: Number(financiamento?.valor_total_financiado ?? parcelas.reduce((sum, p) => sum + Number(p.valor_parcela || 0), 0)),
                 data_quitacao: dataQuitacao,
             })
         }
 
-        resultado.sort((a, b) => b.data_quitacao.localeCompare(a.data_quitacao))
+        resultado.sort((a, b) => (b.data_quitacao ?? '').localeCompare(a.data_quitacao ?? ''))
         return { success: true, data: resultado }
     } catch (error) {
         console.error('getContratosQuitados exception:', error)

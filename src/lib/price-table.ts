@@ -130,7 +130,7 @@ export function displayFeatures(
 ) {
   const features: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(source ?? {})) {
-    if (key === 'min_fitting_height' || (!mixed && matrixFields.has(key))) {
+    if (key === 'min_fitting_height' || key === 'sale_unit' || (!mixed && matrixFields.has(key))) {
       features[key] = value
     }
   }

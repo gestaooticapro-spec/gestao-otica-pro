@@ -3018,6 +3018,7 @@ export async function loadRecommendationCatalog(versionId: string): Promise<Reco
       .from('global_lens_offers')
       .select('id,family_id,raw_label,canonical_label,material,clinical_category,features,base_price,is_atomic_offer,already_includes_treatment,allows_composition,source_page_reference')
       .in('family_id', chunk)
+      .order('id')
     )
     : []
 
@@ -3030,6 +3031,7 @@ export async function loadRecommendationCatalog(versionId: string): Promise<Reco
           .from('global_offer_diopter_grids')
           .select('offer_id,sph_min,sph_max,cyl_min,cyl_max,add_min,add_max')
           .in('offer_id', chunk)
+          .order('id')
       )
       : Promise.resolve([]),
     familyIds.length
@@ -3181,6 +3183,7 @@ export async function loadRecommendationCatalogMulti(versionIds: string[]): Prom
         .from('global_lens_offers')
         .select('id,family_id,raw_label,canonical_label,material,clinical_category,features,base_price,is_atomic_offer,already_includes_treatment,allows_composition,source_page_reference')
         .in('family_id', chunk)
+        .order('id')
     )
     : []
   const offerIds = offers.map((offer) => String(offer.id))
@@ -3192,6 +3195,7 @@ export async function loadRecommendationCatalogMulti(versionIds: string[]): Prom
           .from('global_offer_diopter_grids')
           .select('offer_id,sph_min,sph_max,cyl_min,cyl_max,add_min,add_max')
           .in('offer_id', chunk)
+          .order('id')
       )
       : Promise.resolve([]),
     familyIds.length

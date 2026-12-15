@@ -212,6 +212,7 @@ export default function PriceTableLensSearchInterface({
                       </h3>
 
                       <p className="mt-1 text-sm text-slate-400">{offer.sourceVersao}</p>
+                      {offer.features.sale_unit === 'pair_only' && <p className="mt-1 text-xs font-bold text-amber-300">Venda somente por par</p>}
 
                       <p className="mt-2 text-xs uppercase tracking-[0.16em] text-slate-500">
                         {[offer.material, offer.indiceRefracao != null ? `Indice ${offer.indiceRefracao}` : null]

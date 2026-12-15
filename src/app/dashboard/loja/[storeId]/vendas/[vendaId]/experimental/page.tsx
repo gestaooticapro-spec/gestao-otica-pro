@@ -3,6 +3,7 @@
 import { notFound, redirect } from 'next/navigation'
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache'
 import { getVendaPageData } from '@/lib/actions/vendas.actions'
+import { catalogSaleUnit } from '@/lib/server/catalog-sale-unit'
 import VendaInterfaceExperimental from '@/components/vendas/VendaInterfaceExperimental'
 import type { CatalogLensPrefill } from '@/components/vendas/AddItemFormExperimental'
 
@@ -72,6 +73,7 @@ export default async function VendaPageExperimental(props: Props) {
         catalogOfferPrice >= 0
             ? {
                 globalOfferId: searchParams.catalog_offer_id,
+                pairOnly: (await catalogSaleUnit(storeId, searchParams.catalog_offer_id)) === 'pair_only',
                 displayName: searchParams.catalog_offer_name,
                 originalPrice: catalogOfferPrice,
                 laboratorio: searchParams.catalog_offer_lab || null,

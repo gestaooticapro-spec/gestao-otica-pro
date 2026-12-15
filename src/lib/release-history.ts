@@ -8,6 +8,10 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
+  'Em Contratos quitados, é possível buscar pelo número da duplicata em qualquer data.',
+  'A tabela de preços identifica lentes vendidas somente por par. A venda impede pedidos avulsos dessas ofertas.',
+  'A Torre carrega ofertas e grades de grau em ordem estável para evitar omissões ou repetições em tabelas grandes.',
+  'A Central de Operações e as tabelas de preços avisam quando há uma nova tabela de um laboratório ativo. A loja pode conferir os preços antes de trocar a tabela. O painel da Torre também destaca as novidades.',
   'Nas consultas por lente e laboratório, os filtros agrupam nomes equivalentes, indicam quantas ofertas atendem à seleção e mostram as tecnologias fotossensíveis disponíveis.',
   'As tabelas de preços carregam os detalhes ao abrir cada família. A pesquisa por lente prepara os dados ao digitar ou abrir os filtros e mostra os resultados em etapas.',
   'O histórico da Discovery detalha o acréscimo e a forma de pagamento das vendas conferidas no SSÓtica, sem lançar novos recebimentos.',

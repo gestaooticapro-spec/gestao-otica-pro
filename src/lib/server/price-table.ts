@@ -1,4 +1,5 @@
 import 'server-only'
+import { catalogUpdates } from '@/lib/catalog-updates'
 import { classify, commercialFlags } from '@/lib/price-table-commercial'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
@@ -7,7 +8,7 @@ import {
   type PriceTableCatalogOption, type PriceTableData, type PriceTableMixedOffer,
 } from '@/lib/price-table'
 
-type Version = { id: string; laboratorio: string; versao: string; status: string }
+type Version = { id: string; laboratorio: string; versao: string; status: string; publishedAt: string | null; createdAt: string }
 type Activation = { id: string; global_version_id: string; activated_at: string | null }
 
 // Called only after the page or action has checked the user, store and module.
@@ -15,7 +16,7 @@ export async function readCatalogs(storeId: number) {
   const db = createAdminClient({ noStore: true }) as any
   const [versions, activations] = await Promise.all([
     collectPages<Version>((from, to) => db.from('global_catalog_versions')
-      .select('id,laboratorio,versao,status').order('created_at', { ascending: false }).order('id').range(from, to)),
+      .select('id,laboratorio,versao,status,publishedAt:published_at,createdAt:created_at').order('created_at', { ascending: false }).order('id').range(from, to)),
     collectPages<Activation>((from, to) => db.from('tenant_catalog_activations')
       .select('id,global_version_id,activated_at').eq('store_id', storeId).eq('status', 'active')
       .order('activated_at', { ascending: false }).order('id').range(from, to)),
@@ -26,7 +27,8 @@ export async function readCatalogs(storeId: number) {
     if (!v) throw new Error('Versão ativa não encontrada.')
     return { activationId: a.id, versionId: v.id, laboratorio: v.laboratorio, versao: v.versao, activatedAt: a.activated_at }
   })
-  return { versions: versions.filter(v => v.status === 'published'), activeCatalogs }
+  const updates = catalogUpdates(versions, activeCatalogs.map(c => c.versionId))
+  return { versions: versions.filter(v => v.status === 'published'), activeCatalogs, updates }
 }
 
 type IndexRow = {

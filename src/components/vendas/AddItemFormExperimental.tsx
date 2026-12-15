@@ -24,6 +24,7 @@ type AddItemFormProps = {
 }
 
 export type CatalogLensPrefill = {
+    pairOnly?: boolean
     globalOfferId: string
     displayName: string
     originalPrice: number
@@ -322,6 +323,7 @@ export default function AddItemFormExperimental({
                             <p className="mt-1 text-[10px] font-bold text-cyan-300">
                                 Lente carregada da tabela: {catalogLens.laboratorio || 'Catálogo global'}
                                 {catalogLens.versao ? ` • ${catalogLens.versao}` : ''}
+                                {catalogLens.pairOnly && <strong className="block text-amber-300">Venda somente por par. O laboratório não aceita pedidos de meio par.</strong>}
                             </p>
                         )}
 
@@ -398,7 +400,7 @@ export default function AddItemFormExperimental({
                             <select
                                 value={unidade}
                                 onChange={(e) => setUnidade(e.target.value)}
-                                disabled={disabled || isLensUnitSale}
+                                disabled={disabled || isLensUnitSale || catalogLens?.pairOnly === true}
                                 className={`${inputStyle} text-[10px] px-0.5 w-1/2 appearance-none text-center bg-white/5 text-slate-300`}
                             >
                                 <option value="Unidade" className="bg-slate-800">Un.</option>
