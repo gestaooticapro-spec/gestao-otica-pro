@@ -1,7 +1,6 @@
 import { DAILY_STORE_HEALTH_OPENAI_MODEL } from '@/lib/openai-models'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { isDailyHealthPaused } from '@/lib/daily-health-pause'
-import { getWhatsAppPendencias } from '@/lib/actions/consultas.actions'
 import { phonesMatch } from '@/lib/whatsapp/phone'
 import { customerDuplicateCandidates, productDuplicateCandidates } from '@/lib/daily-health-data-quality'
 import { generateMonthlyProgramUsageSnapshot, type MonthlyProgramUsageSnapshot } from '@/lib/monthly-program-usage'
@@ -1299,7 +1298,7 @@ export async function generateDailyStoreHealthReport(storeId = 1, reportDate = p
   const dueSoonKey = previousDateKey(asOfDateKey, -7)
 
   const [storeResult, settingsResult, salesResult, monthSalesResult, lastYearSalesResult, paymentsResult, monthPaymentsResult, lastYearPaymentsResult, financingsResult, monthFinancingsResult, lastYearFinancingsResult, installmentsResult, accountsPayableResult, ordersResult, lensSalesResult, postSalesResult, postSalesCompletedYesterdayResult, postSalesCompletedWeekResult, postSaleFollowupsResult, postSaleInteractionsResult, postSaleOrdersResult, itemsResult, whatsAppResult] = await Promise.allSettled([
-    (admin.from('stores') as any).select('tenant_id,created_at').eq('id', storeId).single(),
+    (admin.from('stores') as any).select('tenant_id,created_at,settings').eq('id', storeId).single(),
     (admin.from('daily_store_health_settings') as any).select('settings').eq('store_id', storeId).maybeSingle(),
     loadAllRows((from, to) => (admin.from('vendas') as any).select('id,valor_final,valor_restante,data_fechamento,financiamento_loja!financiamento_loja_venda_id_fkey(valor_total_financiado)').eq('store_id', storeId).eq('status', 'Fechada').gte('data_fechamento', target.start).lte('data_fechamento', target.end).range(from, to)),
     loadAllRows((from, to) => (admin.from('vendas') as any).select('id,valor_final,valor_restante,data_fechamento,financiamento_loja!financiamento_loja_venda_id_fkey(valor_total_financiado)').eq('store_id', storeId).eq('status', 'Fechada').gte('data_fechamento', monthTarget.start).lte('data_fechamento', monthTarget.end).range(from, to)),
@@ -1321,7 +1320,7 @@ export async function generateDailyStoreHealthReport(storeId = 1, reportDate = p
     loadAllRows((from, to) => (admin.from('post_sales_interactions') as any).select('post_sales_id,tipo_contato,resumo,created_at').eq('store_id', storeId).order('created_at', { ascending: false }).range(from, to)),
     loadAllRows((from, to) => (admin.from('service_orders') as any).select('id,customers(phone,fone_movel)').eq('store_id', storeId).range(from, to)),
     loadAllRows((from, to) => (admin.from('venda_itens') as any).select('id,product_id,valor_total_item,products(preco_custo),vendas!inner(data_fechamento,status)').eq('store_id', storeId).eq('vendas.status', 'Fechada').gte('vendas.data_fechamento', target.start).lte('vendas.data_fechamento', target.end).range(from, to)),
-    getWhatsAppPendencias(storeId),
+    import('@/lib/actions/consultas.actions').then(({getWhatsAppPendencias}) => getWhatsAppPendencias(storeId)),
   ])
 
   const read = <T>(result: PromiseSettledResult<any>, source: string, fallback: T): T => {
@@ -1398,9 +1397,11 @@ export async function generateDailyStoreHealthReport(storeId = 1, reportDate = p
   const reportEnd = new Date(target.end).getTime()
   const pickupOrders = orders.filter((order) => !order.dt_entregue_em && !['Cancelada', 'Devolvida'].includes(saleStatus(order)))
   const pickupAttention = buildReadyPickupAttention(pickupOrders, pickupNotices, reportEnd)
-  const oldWithoutLab = activeOrders.filter((order) => !order.dt_pedido_em && new Date(order.created_at).getTime() < reportEnd - settings.labRequestHours * 60 * 60 * 1000)
-  const lensNotArrivedByPromise = activeOrders.filter((order) => Boolean(order.dt_pedido_em) && !order.dt_lente_chegou && orderDate(order.dt_prometido_para) !== null && orderDate(order.dt_prometido_para)! <= asOfDateKey)
-  const { mountingOverdue, mountingWaitingForFrame } = buildMountingAttention(activeOrders, reportEnd)
+  const simplified = store?.settings?.has_own_lab === false
+  const hasRequest = (order: any) => Boolean(order.dt_pedido_em || (simplified && (order.dt_lente_chegou || order.dt_montado_no_lab || order.dt_montado_em)))
+  const oldWithoutLab = activeOrders.filter((order) => !hasRequest(order) && new Date(order.created_at).getTime() < reportEnd - settings.labRequestHours * 60 * 60 * 1000)
+  const lensNotArrivedByPromise = activeOrders.filter((order) => hasRequest(order) && !(simplified ? order.dt_montado_em : order.dt_lente_chegou) && orderDate(order.dt_prometido_para) !== null && orderDate(order.dt_prometido_para)! <= asOfDateKey)
+  const { mountingOverdue, mountingWaitingForFrame } = buildMountingAttention(simplified ? [] : activeOrders, reportEnd)
   const activeOrderSaleIds = [...new Set(activeOrders.map((order) => Number(order.venda_id)).filter(Number.isFinite))]
   const ophthalmicSaleIds = new Set<number>()
   if (activeOrderSaleIds.length) {
@@ -1475,7 +1476,7 @@ export async function generateDailyStoreHealthReport(storeId = 1, reportDate = p
   const alerts: DailyHealthAlert[] = []
   if (sourceAvailable('parcelas') && metrics.overdue > 0) alerts.push({ id: 'overdue-installments', area: 'financeiro', priority: metrics.overdue > settings.overdueCriticalValue ? 'critico' : 'atencao', title: `${metrics.overdueInstallments} parcelas vencidas`, detail: `${money(metrics.overdue)} permanecem em aberto.`, impact: metrics.overdue, confidence: 'alta', href: `/dashboard/loja/${storeId}/financeiro/parcelas`, records: { type: 'parcela', ids: overdue.map((item) => item.id) } })
   if (sourceAvailable('ordens de servico') && metrics.ordersWithoutLabRequest > 0) alerts.push({ id: 'orders-without-lab', area: 'operacao', priority: 'critico', title: `${metrics.ordersWithoutLabRequest} lentes ainda não foram pedidas ao laboratório`, detail: `Essas OS estão abertas há mais de ${settings.labRequestHours} horas sem pedido registrado.`, impact: metrics.ordersWithoutLabRequest, confidence: 'alta', href: `/dashboard/loja/${storeId}/laboratorio`, records: { type: 'os', ids: oldWithoutLab.map((item) => item.id) } })
-  if (sourceAvailable('ordens de servico') && metrics.labArrivalOverdue > 0) alerts.push({ id: 'lenses-not-arrived', area: 'operacao', priority: 'critico', title: `${metrics.labArrivalOverdue} lentes não chegaram até a data prometida`, detail: 'O pedido foi registrado no laboratório, mas a lente ainda não chegou para a montagem.', impact: metrics.labArrivalOverdue, confidence: 'alta', href: `/dashboard/loja/${storeId}/laboratorio`, records: { type: 'os', ids: lensNotArrivedByPromise.map((item) => item.id) } })
+  if (sourceAvailable('ordens de servico') && metrics.labArrivalOverdue > 0) alerts.push({ id: 'lenses-not-arrived', area: 'operacao', priority: 'critico', title: simplified ? `${metrics.labArrivalOverdue} pedidos de óculos com retorno atrasado` : `${metrics.labArrivalOverdue} lentes não chegaram até a data prometida`, detail: simplified ? 'Os óculos ainda não voltaram montados à loja.' : 'O pedido foi registrado no laboratório, mas a lente ainda não chegou para a montagem.', impact: metrics.labArrivalOverdue, confidence: 'alta', href: `/dashboard/loja/${storeId}/laboratorio`, records: { type: 'os', ids: lensNotArrivedByPromise.map((item) => item.id) } })
   if (sourceAvailable('ordens de servico') && metrics.mountingOverdue > 0) alerts.push({ id: 'lens-mounting-overdue', area: 'operacao', priority: 'critico', title: `${metrics.mountingOverdue} óculos aguardam montagem há mais de 24 horas`, detail: 'A lente já chegou na loja, mas a data da montagem local ainda não foi preenchida.', impact: metrics.mountingOverdue, confidence: 'alta', href: `/dashboard/loja/${storeId}/laboratorio`, records: { type: 'os', ids: mountingOverdue.map((item) => item.id) } })
   if (sourceAvailable('ordens de servico') && metrics.mountingWaitingForFrame > 0) alerts.push({ id: 'lens-mounting-waiting-frame', area: 'operacao', priority: 'atencao', title: `${metrics.mountingWaitingForFrame} óculos aguardam a armação do cliente há mais de 7 dias`, detail: 'A lente chegou na loja, mas a montagem depende da armação que ainda está com o cliente.', impact: metrics.mountingWaitingForFrame, confidence: 'alta', href: `/dashboard/loja/${storeId}/laboratorio`, records: { type: 'os', ids: mountingWaitingForFrame.map((item) => item.id) } })
   if (sourceAvailable('ordens de servico') && metrics.staleReadyForPickup > 0) alerts.push({ id: 'ready-pickup-stale', area: 'operacao', priority: metrics.readyForPickupLongStay > 0 ? 'critico' : 'atencao', title: `${metrics.staleReadyForPickup} óculos prontos estão na gaveta há mais de 7 dias`, detail: metrics.readyForPickupLongStay > 0 ? `${metrics.readyForPickupLongStay} já ultrapassaram 30 dias. Confira se houve abandono do cliente ou se a entrega ficou sem baixa.` : 'Confira se o cliente foi avisado e se a entrega foi registrada corretamente.', impact: metrics.staleReadyForPickup, confidence: 'alta', href: `/dashboard/loja/${storeId}/gaveta`, records: { type: 'os', ids: pickupAttention.staleReadyForPickup.map((item) => item.id) } })

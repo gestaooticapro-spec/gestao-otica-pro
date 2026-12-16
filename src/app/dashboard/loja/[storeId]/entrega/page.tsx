@@ -1,4 +1,5 @@
 'use client'
+import { useExternalAssembly } from '@/lib/contexts/StoreModulesContext'
 
 import { formatLabDate, serializeLabDates } from '@/lib/lab-input-date'
 import { useEffect, useMemo, useState, useTransition } from 'react'
@@ -49,6 +50,7 @@ function getDaysWaiting(dateString: string | null) {
 }
 
 export default function EntregaPage() {
+    const externalAssembly = useExternalAssembly()
     const params = useParams()
     const pathname = usePathname()
     const router = useRouter()
@@ -437,7 +439,7 @@ export default function EntregaPage() {
                                                 />
                                             </div>
 
-                                            <div>
+                                            {!externalAssembly && <div>
                                                 <label className="text-[10px] font-bold uppercase text-emerald-500/70 flex items-center gap-1.5 mb-1.5">
                                                     <Calendar className="h-3 w-3" /> Lente Chegou
                                                 </label>
@@ -447,16 +449,16 @@ export default function EntregaPage() {
                                                     defaultValue={formatForInput(selectedOS.dt_lente_chegou)}
                                                     className="w-full bg-emerald-950/40 border border-emerald-500/20 rounded-xl px-3 py-2 text-sm font-bold text-emerald-100 shadow-sm focus:border-emerald-400/50 outline-none"
                                                 />
-                                            </div>
+                                            </div>}
 
                                             <div>
                                                 <label className="text-[10px] font-bold uppercase text-emerald-500/70 flex items-center gap-1.5 mb-1.5">
-                                                    <Wrench className="h-3 w-3" /> Montado Em
+                                                    <Wrench className="h-3 w-3" /> {externalAssembly ? 'Chegou' : 'Montado Em'}
                                                 </label>
                                                 <input
                                                     type="datetime-local"
                                                     name="dt_montado_em"
-                                                    disabled={!!selectedOS.os_enviada_ao_lab}
+                                                    disabled={!externalAssembly && !!selectedOS.os_enviada_ao_lab}
                                                     defaultValue={formatForInput(selectedOS.dt_montado_em)}
                                                     className="w-full bg-emerald-950/40 border border-emerald-500/20 rounded-xl px-3 py-2 text-sm font-bold text-emerald-100 shadow-sm focus:border-emerald-400/50 outline-none"
                                                 />

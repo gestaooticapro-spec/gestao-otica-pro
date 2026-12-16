@@ -1,5 +1,6 @@
 // ARQUIVO: src/lib/actions/lab.actions.ts
 'use server'
+import { getLabDropDestinations, getAutoAdvanceField, getRegressField, externalTrackingPatch } from '@/lib/lab-stages'
 import { operationalAccess } from '@/lib/server/operational-store'
 
 
@@ -308,7 +309,9 @@ export async function toggleLabBoolean(
     field: 'armacao_com_cliente' | 'os_enviada_ao_lab',
     value: boolean
 ): Promise<{ ok: boolean }> {
-    const { db: supabase } = await operationalAccess({table: 'service_orders', id: osId})
+    const { db: supabase, storeId } = await operationalAccess({table: 'service_orders', id: osId})
+    const {data:store} = await (supabase.from('stores') as any).select('settings').eq('id',storeId).maybeSingle()
+    if (!store || store.settings?.has_own_lab === false) return {ok:false}
     if (!['armacao_com_cliente','os_enviada_ao_lab'].includes(field) || typeof value !== 'boolean') return {ok:false}
     const { error } = await (supabase.from('service_orders') as any)
         .update({ [field]: value })
@@ -328,6 +331,20 @@ async function moveLabStage(osId: number, storeId: number, field: TrackingDate, 
     }
 
     const supabase = createAdminClient()
+    const {data:store} = await (supabase.from('stores') as any).select('settings').eq('id',storeId).eq('tenant_id',profile.tenant_id).maybeSingle()
+    if (!store) return {success:false,message:'Loja indisponível.'}
+    const simplified = store.settings?.has_own_lab === false
+    let snapshot
+    if (simplified) {
+        const {data:os} = await (supabase.from('service_orders') as any)
+            .select('dt_pedido_em,dt_lente_chegou,dt_montado_no_lab,dt_montado_em,dt_recebido_na_loja,os_enviada_ao_lab')
+            .eq('id',osId).eq('store_id',storeId).eq('tenant_id',profile.tenant_id).maybeSingle()
+        if (!os) return {success:false,message:'OS indisponível.'}
+        const {current,previous} = getLabDropDestinations(os,true)
+        const expected = value ? getAutoAdvanceField(current,true) : previous ? getRegressField(current,os,true) : null
+        if (field!==expected) return {success:false,message:'Atualize a OS e confira a etapa atual.'}
+        snapshot = os
+    }
     const updates = field === 'dt_recebido_na_loja'
         ? { dt_recebido_na_loja: value, dt_montado_em: value }
         : { [field]: value }
@@ -338,8 +355,13 @@ async function moveLabStage(osId: number, storeId: number, field: TrackingDate, 
         .eq('tenant_id', profile.tenant_id)
         .is('dt_entregue_em', null)
         .is('lab_encerrada_em', null)
+    if (snapshot) {
+        for (const key of trackingDates) {
+            query = snapshot[key] == null ? query.is(key,null) : query.eq(key,snapshot[key])
+        }
+    }
     if (field === 'dt_montado_em') query = query.not('os_enviada_ao_lab','is',true)
-    if (field === 'dt_recebido_na_loja' || field === 'dt_montado_no_lab') {
+    if (!simplified && (field === 'dt_recebido_na_loja' || field === 'dt_montado_no_lab')) {
         query = query.eq('os_enviada_ao_lab', true)
         if (field === 'dt_recebido_na_loja' && value) query = query.not('dt_montado_no_lab', 'is', null)
     }
@@ -426,7 +448,7 @@ export async function updateLabTracking(osId: number, storeId: number, formData:
         return { success: false, message: 'Sem acesso a esta loja.' }
     }
     const { data: store } = await (supabase.from('stores') as any)
-        .select('id').eq('id', storeId).eq('tenant_id', profile.tenant_id).maybeSingle()
+        .select('id,settings').eq('id', storeId).eq('tenant_id', profile.tenant_id).maybeSingle()
     if (!store) return { success: false, message: 'Loja não encontrada nesta empresa.' }
     const toIsoOrNull = (fieldName: string) => {
         const rawValue = formData.get(fieldName)?.toString()
@@ -438,20 +460,31 @@ export async function updateLabTracking(osId: number, storeId: number, formData:
         return parsedDate.toISOString()
     }
 
-    const {data: current} = await (supabase.from('service_orders') as any).select('os_enviada_ao_lab,dt_montado_no_lab,dt_recebido_na_loja').eq('id',osId).eq('store_id',storeId).eq('tenant_id',profile.tenant_id).maybeSingle()
+    const {data: current} = await (supabase.from('service_orders') as any).select('os_enviada_ao_lab,dt_pedido_em,dt_lente_chegou,dt_montado_em,dt_montado_no_lab,dt_recebido_na_loja').eq('id',osId).eq('store_id',storeId).eq('tenant_id',profile.tenant_id).maybeSingle()
     if (!current) return {success:false, message:'OS não encontrada.'}
+    const simplified = store.settings?.has_own_lab === false
     const returned = formData.has('dt_recebido_na_loja') ? toIsoOrNull('dt_recebido_na_loja') : current.dt_recebido_na_loja
     const assembled = formData.has('dt_montado_no_lab') ? toIsoOrNull('dt_montado_no_lab') : current.dt_montado_no_lab
-    if (current.os_enviada_ao_lab && returned && !assembled) return {success:false, message:'Confirme a montagem no laboratório antes do retorno.'}
-    if (current.os_enviada_ao_lab && !returned && toIsoOrNull('dt_entregue_em')) return {success:false, message:'Confirme o retorno à loja antes da entrega.'}
+    if (!simplified && current.os_enviada_ao_lab && returned && !assembled && !current.dt_recebido_na_loja) return {success:false, message:'Confirme a montagem no laboratório antes do retorno.'}
+    if (!simplified && current.os_enviada_ao_lab && !returned && toIsoOrNull('dt_entregue_em')) return {success:false, message:'Confirme o retorno à loja antes da entrega.'}
+    let tracking
+    if (simplified) {
+        try {
+            tracking = externalTrackingPatch(current,toIsoOrNull('dt_pedido_em'),toIsoOrNull('dt_montado_em'),toIsoOrNull('dt_entregue_em'))
+        } catch (err) {
+            return {success:false,message:err instanceof Error ? err.message : 'Datas inválidas.'}
+        }
+    }
     const updates = {
         dt_pedido_em: toIsoOrNull('dt_pedido_em'),
         lab_nome: formData.get('lab_nome')?.toString() || null,
-        dt_lente_chegou: toIsoOrNull('dt_lente_chegou'),
-        dt_montado_em: current.os_enviada_ao_lab ? returned : toIsoOrNull('dt_montado_em'),
-        ...(formData.has('dt_montado_no_lab') ? { dt_montado_no_lab: toIsoOrNull('dt_montado_no_lab') } : {}),
-        ...(formData.has('dt_recebido_na_loja') ? { dt_recebido_na_loja: toIsoOrNull('dt_recebido_na_loja') } : {}),
-        dt_entregue_em: toIsoOrNull('dt_entregue_em'),
+        ...(tracking ?? {
+            dt_lente_chegou: toIsoOrNull('dt_lente_chegou'),
+            dt_montado_em: current.os_enviada_ao_lab ? returned : toIsoOrNull('dt_montado_em'),
+            ...(formData.has('dt_montado_no_lab') ? { dt_montado_no_lab: toIsoOrNull('dt_montado_no_lab') } : {}),
+            ...(formData.has('dt_recebido_na_loja') ? { dt_recebido_na_loja: toIsoOrNull('dt_recebido_na_loja') } : {}),
+            dt_entregue_em: toIsoOrNull('dt_entregue_em'),
+        }),
         lab_pedido_por_id: formData.get('lab_pedido_por_id') ? Number(formData.get('lab_pedido_por_id')) : null
     }
 

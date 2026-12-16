@@ -1,4 +1,5 @@
 'use client'
+import { useExternalAssembly } from '@/lib/contexts/StoreModulesContext'
 
 import { formatLabDate, serializeLabDates } from '@/lib/lab-input-date'
 import { useState, useEffect, useTransition } from 'react'
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export default function EntregaModal({ isOpen, onClose, storeId }: Props) {
+    const externalAssembly = useExternalAssembly()
     const router = useRouter()
 
     // --- ESTADO PARA O PORTAL ---
@@ -261,7 +263,7 @@ export default function EntregaModal({ isOpen, onClose, storeId }: Props) {
                                 </div>
 
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 relative z-10">
-                                    <div className="space-y-1.5">
+                                    {!externalAssembly && <div className="space-y-1.5">
                                         <label className="text-[10px] font-bold uppercase text-emerald-500/70 flex items-center gap-1.5">
                                             <Calendar className="h-3 w-3" /> Lente Chegou
                                         </label>
@@ -271,15 +273,15 @@ export default function EntregaModal({ isOpen, onClose, storeId }: Props) {
                                             defaultValue={formatForInput(selectedOS.dt_lente_chegou)}
                                             className="w-full bg-emerald-950/40 border border-emerald-500/20 rounded-lg px-3 py-2 text-xs font-bold text-emerald-100 shadow-sm outline-none focus:border-emerald-400/50"
                                         />
-                                    </div>
+                                    </div>}
                                     <div className="space-y-1.5">
                                         <label className="text-[10px] font-bold uppercase text-emerald-500/70 flex items-center gap-1.5">
-                                            <Wrench className="h-3 w-3" /> Montado Em
+                                            <Wrench className="h-3 w-3" /> {externalAssembly ? 'Chegou' : 'Montado Em'}
                                         </label>
                                         <input
                                             type="datetime-local"
                                             name="dt_montado_em"
-                                            disabled={!!selectedOS.os_enviada_ao_lab}
+                                            disabled={!externalAssembly && !!selectedOS.os_enviada_ao_lab}
                                             defaultValue={formatForInput(selectedOS.dt_montado_em)}
                                             className="w-full bg-emerald-950/40 border border-emerald-500/20 rounded-lg px-3 py-2 text-xs font-bold text-emerald-100 shadow-sm outline-none focus:border-emerald-400/50"
                                         />

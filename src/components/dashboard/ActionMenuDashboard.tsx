@@ -33,6 +33,7 @@ interface Props {
   alerts: {
     entregas: AlertaEntrega[]
     laboratorio: AlertaLaboratorio[]
+    preAttendance?: boolean
     vendasEmAberto: number
   }
   birthdays: Aniversariante[]
@@ -375,14 +376,14 @@ export default function ActionMenuDashboard({
                   <AlertCircle className="h-6 w-6" />
                 </div>
                 <div>
-                  <p className="font-bold text-amber-200 text-sm">⚠️ Vendas Paradas há +21 dias</p>
+                  <p className="font-bold text-amber-200 text-sm">⚠️ {alerts.preAttendance ? 'Pré-atendimentos parados' : 'Vendas Paradas'} há +21 dias</p>
                   <p className="text-amber-100/80 text-xs mt-0.5">
-                    <strong className="text-amber-300 underline underline-offset-2">{alerts.vendasEmAberto} vendas</strong> estão em aberto há mais de 21 dias. Possível esquecimento ou problema.
+                    <strong className="text-amber-300 underline underline-offset-2">{alerts.vendasEmAberto} {alerts.preAttendance ? 'pré-atendimentos' : 'vendas'}</strong> estão em aberto há mais de 21 dias. Possível esquecimento ou problema.
                   </p>
                 </div>
               </div>
               <Link
-                href={`/dashboard/loja/${storeId}/vendas`}
+                href={`/dashboard/loja/${storeId}/vendas${alerts.preAttendance ? "?mode=pre-atendimentos" : ""}`}
                 className="whitespace-nowrap px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-amber-950 text-xs font-black rounded-lg shadow-lg shadow-amber-900/20 transition-all transform hover:-translate-y-0.5 flex items-center gap-2"
               >
                 VERIFICAR AGORA <ArrowRight className="h-3 w-3" />

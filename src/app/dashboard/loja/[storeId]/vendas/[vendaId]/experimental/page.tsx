@@ -1,5 +1,7 @@
 // ARQUIVO: src/app/dashboard/loja/[storeId]/vendas/[vendaId]/experimental/page.tsx
 
+import { preSalePage } from '@/lib/server/pre-sales'
+import PreSaleWorkspace from '@/components/vendas/PreSaleWorkspace'
 import { notFound, redirect } from 'next/navigation'
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache'
 import { getVendaPageData } from '@/lib/actions/vendas.actions'
@@ -34,7 +36,26 @@ export default async function VendaPageExperimental(props: Props) {
 
     const { success, data, message } = await getVendaPageData(vendaId, storeId)
 
+    const catalogOfferPrice = Number(searchParams.catalog_offer_price)
+    const initialCatalogLens: CatalogLensPrefill | null =
+        searchParams.open_product === '1' &&
+        searchParams.catalog_offer_id &&
+        searchParams.catalog_offer_name &&
+        Number.isFinite(catalogOfferPrice) &&
+        catalogOfferPrice >= 0
+            ? {
+                globalOfferId: searchParams.catalog_offer_id,
+                pairOnly: (await catalogSaleUnit(storeId, searchParams.catalog_offer_id)) === 'pair_only',
+                displayName: searchParams.catalog_offer_name,
+                originalPrice: catalogOfferPrice,
+                laboratorio: searchParams.catalog_offer_lab || null,
+                versao: searchParams.catalog_offer_version || null,
+            }
+            : null
+
     if (!success || !data || !data.venda) {
+        const page = await preSalePage(storeId,vendaId)
+        if (page) return <PreSaleWorkspace key={page.draft.id} page={page} initialCatalogLens={initialCatalogLens} />
         console.error('Erro venda:', message)
         return notFound()
     }
@@ -64,22 +85,6 @@ export default async function VendaPageExperimental(props: Props) {
     }
 
     const isVendaFechadaOuCancelada = ['Fechada', 'Cancelada', 'Devolvida'].includes(venda.status)
-    const catalogOfferPrice = Number(searchParams.catalog_offer_price)
-    const initialCatalogLens: CatalogLensPrefill | null =
-        searchParams.open_product === '1' &&
-        searchParams.catalog_offer_id &&
-        searchParams.catalog_offer_name &&
-        Number.isFinite(catalogOfferPrice) &&
-        catalogOfferPrice >= 0
-            ? {
-                globalOfferId: searchParams.catalog_offer_id,
-                pairOnly: (await catalogSaleUnit(storeId, searchParams.catalog_offer_id)) === 'pair_only',
-                displayName: searchParams.catalog_offer_name,
-                originalPrice: catalogOfferPrice,
-                laboratorio: searchParams.catalog_offer_lab || null,
-                versao: searchParams.catalog_offer_version || null,
-            }
-            : null
 
     // FIX: Quitado = valor restante zerado E (não tem carnê OU todas parcelas do carnê pagas)
     const isQuitado = venda.valor_restante != null && Math.round(Number(venda.valor_restante) * 100) <= 0;

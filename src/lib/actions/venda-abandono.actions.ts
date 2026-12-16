@@ -31,6 +31,7 @@ type ServiceOrderResumo = {
 }
 
 type VendaItemResumo = {
+    detalhes_avulsos?: {pre_sale_key?: string} | null
     id: number
     product_id: number | null
     variant_id: number | null
@@ -316,7 +317,7 @@ export async function declararVendaAbandonada(
 
         const { data: itensRaw, error: itensError } = await supabaseAdmin
             .from('venda_itens')
-            .select('id, product_id, variant_id, quantidade, unidade, item_tipo, descricao')
+            .select('id, product_id, variant_id, quantidade, unidade, item_tipo, descricao, detalhes_avulsos')
             .eq('venda_id', vendaId)
 
         if (itensError) {
@@ -324,6 +325,18 @@ export async function declararVendaAbandonada(
         }
 
         const itens = (itensRaw ?? []) as unknown as VendaItemResumo[]
+        const promoted = itens.some(item=>item.detalhes_avulsos?.pre_sale_key)
+        let promotedLenses = 0
+        if (promoted) {
+            const ids = itens.filter(item=>item.item_tipo==='Lente').map(item=>item.id)
+            if (ids.length) {
+                const { count, error } = await (supabaseAdmin as any).from('stock_movements')
+                    .select('id',{head:true,count:'exact'}).eq('related_venda_id',vendaId)
+                    .eq('tipo','Saida').in('promoted_item_id',ids)
+                if (error) throw Error('Não foi possível conferir as reservas da promoção.')
+                promotedLenses = count ?? 0
+            }
+        }
         const reservasAtivas = osIds.length === 0
             ? []
             : (((await supabaseAdmin
@@ -332,13 +345,13 @@ export async function declararVendaAbandonada(
                 .in('related_os_id', osIds)
                 .eq('tipo', 'Reserva')).data ?? []) as unknown as ReservationMovement[])
 
-        if (options.acaoLente === 'nenhuma' && reservasAtivas.length > 0) {
+        if (options.acaoLente === 'nenhuma' && promotedLenses + reservasAtivas.length > 0) {
             throw new Error('Ha lentes reservadas nesta venda. Escolha devolver ao estoque ou lancar como perda para nao deixar estoque preso.')
         }
 
         if (options.acaoLente === 'perda') {
             const hasLensItems = itens.some((item) => LENS_ITEM_TYPES.has(item.item_tipo || ''))
-            if (hasLensItems && reservasAtivas.length === 0) {
+            if (hasLensItems && promotedLenses + reservasAtivas.length === 0) {
                 throw new Error('Nao encontrei reserva ativa de lente para lancar como perda. Verifique se a lente foi realmente reservada no estoque.')
             }
         }
@@ -354,7 +367,7 @@ export async function declararVendaAbandonada(
         })
 
         for (const item of itens) {
-            if (!item.product_id) continue
+            if (!item.product_id || item.detalhes_avulsos?.pre_sale_key) continue
 
             if (ARMACAO_ITEM_TYPES.has(item.item_tipo || '') && options.devolveArmacao) {
                 await restoreItemToStock({
@@ -392,14 +405,14 @@ export async function declararVendaAbandonada(
             }
         }
 
-        const cancelRpc = await (supabaseAdmin as any).rpc('cancel_sale_with_event', {
+        const cancelRpc = await (supabaseAdmin as any).rpc(promoted ? 'abandon_promoted_sale' : 'cancel_sale_with_event', {
             p_sale_id: vendaId,
             p_store_id: storeId,
             p_tenant_id: adminProfile.tenant_id,
             p_user_id: user.id,
-            p_origin: 'abandonment',
+            ...(promoted ? {p_return_frames:options.devolveArmacao,p_lens_action:options.acaoLente} : {p_origin:'abandonment'}),
         })
-        if (cancelRpc.error && /Could not find the function|does not exist/i.test(String(cancelRpc.error.message || ''))) {
+        if (!promoted && cancelRpc.error && /Could not find the function|does not exist/i.test(String(cancelRpc.error.message || ''))) {
             const { error: vendaCancelError } = await supabaseAdmin
                 .from('vendas')
                 .update(asDbWrite({ status: 'Cancelada' }))

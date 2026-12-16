@@ -15,6 +15,7 @@ import {
 import { Loader2, PlusCircle, Search, ScanBarcode } from 'lucide-react'
 
 type AddItemFormProps = {
+    saveItem?: typeof addVendaItem
     vendaId: number
     storeId: number
     onItemAdded: () => Promise<void>
@@ -94,6 +95,7 @@ export default function AddItemFormExperimental({
     disabled,
     lensSaleUnitMode,
     initialCatalogLens = null,
+    saveItem = addVendaItem,
 }: AddItemFormProps) {
     const formRef = useRef<HTMLFormElement>(null)
     const dropdownRef = useRef<HTMLDivElement>(null)
@@ -121,7 +123,7 @@ export default function AddItemFormExperimental({
     const [validationError, setValidationError] = useState<string | null>(null)
 
     const initialState: SaveVendaItemResult = { success: false, message: '' }
-    const [saveState, dispatchSave] = useFormState(addVendaItem, initialState)
+    const [saveState, dispatchSave] = useFormState(saveItem, initialState)
 
     const lastStateRef = useRef(initialState);
 
@@ -405,7 +407,7 @@ export default function AddItemFormExperimental({
                             >
                                 <option value="Unidade" className="bg-slate-800">Un.</option>
                                 <option value="Par" className="bg-slate-800">Par</option>
-                                {!catalogLens && <option value="Caixa" className="bg-slate-800">Cx.</option>}
+                                {!catalogLens && saveItem === addVendaItem && <option value="Caixa" className="bg-slate-800">Cx.</option>}
                             </select>
                         </div>
                     </div>

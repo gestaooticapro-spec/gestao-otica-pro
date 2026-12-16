@@ -320,6 +320,17 @@ export async function updateStoreSettings(storeId: number, newSettings: Partial<
             return { success: false, message: 'Loja não encontrada.' }
         }
 
+        if ('has_own_lab' in newSettings && typeof newSettings.has_own_lab !== 'boolean') {
+            return {success:false, message:'Opção de laboratório inválida.'}
+        }
+        if ('pre_attendance_enabled' in newSettings) {
+            if (typeof newSettings.pre_attendance_enabled !== 'boolean') return { success: false, message: 'Opção de pré-atendimento inválida.' }
+            if (newSettings.pre_attendance_enabled) {
+                const { error } = await (createAdminClient() as any).from('pre_sales').select('id,evaluation_id').eq('store_id', storeId).limit(1)
+                if (error) return { success: false, message: 'Estrutura de pré-atendimento indisponível. Confira a migração do banco.' }
+            }
+        }
+
         if ('installment_late_rates' in newSettings && !z.object({
             fine: z.number().finite().min(0).max(2).multipleOf(0.01),
             monthly: z.number().finite().min(0).max(1).multipleOf(0.01),

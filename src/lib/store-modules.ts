@@ -108,6 +108,8 @@ export type StoreSettings = {
   local_protocol_enabled?: boolean
   local_protocol_initial?: number
   pre_sale_analysis_enabled?: boolean
+  has_own_lab?: boolean
+  pre_attendance_enabled?: boolean
   module_global_tables_enabled?: boolean
   module_fiscal_enabled?: boolean
   module_installments_enabled?: boolean

@@ -233,11 +233,12 @@ export function NfcTrayClient({
 
   const osContext = initialResult.os
 
-  if (initialResult.nextAction === 'LENTE_CHEGOU') {
+  const order = initialResult.nextAction === 'REGISTRAR_PEDIDO'
+  if (order || initialResult.nextAction === 'LENTE_CHEGOU') {
     return (
       <div className="flex-1 flex flex-col items-center justify-center space-y-8">
         <h2 className="text-2xl font-bold text-center text-gray-800 leading-snug">
-          OS {osContext?.id} - {osContext?.os_enviada_ao_lab
+          OS {osContext?.id} - {order ? 'Confirma o envio do envelope com a armação?' : osContext?.os_enviada_ao_lab
             ? 'Confirma que as lentes chegaram ao laboratório para montagem?'
             : 'Confirma que a lente chegou do laboratório?'}
         </h2>
@@ -249,8 +250,8 @@ export function NfcTrayClient({
             disabled={loading}
             onClick={() =>
               handleAction(
-                () => advanceOsStatus(trayId, storeId, 'LENTE_CHEGOU'),
-                osContext?.os_enviada_ao_lab
+                () => advanceOsStatus(trayId, storeId, order ? 'REGISTRAR_PEDIDO' : 'LENTE_CHEGOU'),
+                order ? 'Pedido registrado.' : osContext?.os_enviada_ao_lab
                   ? `OS ${osContext?.id} - lentes chegaram ao laboratório`
                   : `OS ${osContext?.id} - lente chegou`
               )

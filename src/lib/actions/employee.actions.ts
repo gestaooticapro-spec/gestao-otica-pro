@@ -17,7 +17,7 @@ const EmployeeSchema = z.object({
   id: z.coerce.number().optional(),
   store_id: z.coerce.number(),
   full_name: z.string().min(2, 'Nome deve ter pelo menos 2 letras.'),
-  pin: z.string().min(4, 'O PIN deve ter pelo menos 4 números.'),
+  pin: z.string().regex(/^[0-9]{4,6}$/, 'Informe um PIN de 4 a 6 números.'),
   role: z.enum(['vendedor', 'gerente', 'tecnico']).optional().default('vendedor'),
   comm_rate_guaranteed: z.coerce.number().min(0).optional(),
   commission_on_collection: z.boolean().optional(),
@@ -104,44 +104,39 @@ export async function saveEmployee(
     if (!validated.success) {
       return {
         success: false,
-        message: 'Dados inválidos.',
+        message: validated.error.flatten().fieldErrors.pin?.[0] ?? 'Dados inválidos.',
         errors: validated.error.flatten().fieldErrors
       }
     }
 
     const { id, ...data } = validated.data
 
-    // --- VERIFICAÇÃO DE PIN DUPLICADO ---
-    // Cast 'as any' na chamada do banco
-    const { data: existingRaw } = await (supabaseAdmin.from('employees') as any)
-      .select('id, full_name')
+    const unlock = formData.get('unlock') === 'true'
+    let duplicateQuery = (supabaseAdmin.from('employees') as any)
+      .select('id')
       .eq('store_id', storeId)
       .eq('pin', data.pin)
-      .maybeSingle()
-
-    const existingEmployee = existingRaw as any;
-
-    // Se achou alguém E (estamos criando novo OU editando e o ID é diferente do encontrado)
-    if (existingEmployee && (!id || existingEmployee.id !== id)) {
-      return {
-        success: false,
-        message: `Erro: O PIN ${data.pin} já pertence a ${existingEmployee.full_name}.`
-      }
+    if (id) duplicateQuery = duplicateQuery.neq('id', id)
+    const { data: duplicates, error: duplicateError } = await duplicateQuery.limit(1)
+    if (duplicateError) throw duplicateError
+    if (duplicates?.length) {
+      return { success: false, message: 'Este PIN já pertence a outro funcionário da loja.' }
     }
-    // -------------------------------------
 
     const payload: EmployeeInsert & { tenant_id: string } = { ...data, tenant_id: profile.tenant_id }
 
     if (id) {
-      // ATUALIZAÇÃO: O payload já contém os novos campos graças ao spread '...data'
-      const { error } = await (supabaseAdmin.from('employees') as any)
-        .update(payload) // Payload completo com comissões
+      const { data: saved, error } = await (supabaseAdmin.from('employees') as any)
+        .update(unlock ? { ...payload, is_active: true } : payload)
         .eq('id', id)
         .eq('store_id', storeId)
         .eq('tenant_id', profile.tenant_id)
-        .select('id').single()
+        .select('pin, is_active').single()
 
       if (error) throw error
+      if (saved?.pin !== data.pin || (unlock && !saved.is_active)) {
+        return { success: false, message: 'Não foi possível confirmar o PIN. Reabra o cadastro e confira o acesso.' }
+      }
     } else {
       const insertPayload = { ...payload, is_active: true }
       const { error } = await (supabaseAdmin.from('employees') as any)
@@ -161,7 +156,7 @@ export async function saveEmployee(
     revalidatePath(`/dashboard/loja/${storeId}/config`)
     revalidatePath(`/dashboard/loja/${storeId}/financeiro/comissoes`)
     revalidatePath(`/dashboard/loja/${storeId}/reports/avaliacoes`)
-    return { success: true, message: 'Funcionário salvo com sucesso!' }
+    return { success: true, message: unlock ? 'Funcionário desbloqueado com o PIN salvo.' : 'Funcionário salvo com sucesso!' }
 
   } catch (error: any) {
     return { success: false, message: error.message }
@@ -210,26 +205,27 @@ export async function getEmployees(
   return data as Employee[]
 }
 
-// 3. ALTERAR STATUS (SOFT DELETE)
-export async function toggleEmployeeStatus(
+// O desbloqueio exige salvar um PIN válido em saveEmployee.
+export async function blockEmployee(
   employeeId: number,
-  currentStatus: boolean,
   storeId: number
 ): Promise<EmployeeActionResult> {
   try {
-    const { db: supabaseAdmin } = await operationalAccess({storeId}, true)
+    const { db: supabaseAdmin, tenantId } = await operationalAccess({storeId}, true)
 
     // Cast 'as any' na chamada
     const { error } = await (supabaseAdmin.from('employees') as any)
-      .update({ is_active: !currentStatus })
+      .update({ is_active: false })
       .eq('id', employeeId)
       .eq('store_id', storeId)
+      .eq('tenant_id', tenantId)
+      .select('id').single()
 
     if (error) throw error
 
     revalidatePath(`/dashboard/loja/${storeId}/config`)
     revalidatePath(`/dashboard/loja/${storeId}/reports/avaliacoes`)
-    return { success: true, message: `Funcionário ${!currentStatus ? 'ativado' : 'inativado'}.` }
+    return { success: true, message: 'Funcionário inativado.' }
   } catch (error: any) {
     return { success: false, message: error.message }
   }

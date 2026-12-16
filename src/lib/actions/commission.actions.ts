@@ -191,19 +191,7 @@ export async function calcularComissoesGlobais(storeId: number, inicio: string, 
             if (existingError) throw existingError
 
             const currentCommissions = (existingCommissions || []) as ExistingGlobalCommission[]
-            const items = globalCommissionItems(source, emp.id)
-            const totalVendido = items.reduce((n, item) => n + item.valor_venda, 0)
-            const totalRecebido = items.reduce((n, item) => n + item.valor_recebido, 0)
-            const totalLucro = Math.max(0, items.reduce((n, item) => n + item.valor_lucro, 0))
-            const cTotal = totalVendido * ((emp.comm_rate_store_total || 0) / 100)
-            const cRec = totalRecebido * ((emp.comm_rate_received || 0) / 100)
-            const cProf = totalLucro * ((emp.comm_rate_profit || 0) / 100)
-
-            const totalGlobal = cTotal + cRec + cProf
-            const totalPago = currentCommissions
-                .filter(commission => commission.status === 'Pago')
-                .reduce((acc, commission) => acc + Number(commission.amount || 0), 0)
-            const saldoPendente = parseFloat(Math.max(0, totalGlobal - totalPago).toFixed(2))
+            const saldoPendente = pendingGlobal(source, emp, currentCommissions)
             const existingPending = currentCommissions
                 .find(commission => commission.status === 'Pendente')
 
@@ -253,6 +241,91 @@ export async function calcularComissoesGlobais(storeId: number, inicio: string, 
         }
     } catch (e) {
         console.error("Erro ao recalcular comissoes globais:", e)
+    }
+}
+
+type GlobalRates = {
+    id: number
+    comm_rate_store_total: number | null
+    comm_rate_received: number | null
+    comm_rate_profit: number | null
+}
+
+function pendingGlobal(source: Awaited<ReturnType<typeof loadGlobalCommissionSource>>, emp: GlobalRates, currentCommissions: ExistingGlobalCommission[]) {
+    const items = globalCommissionItems(source, emp.id)
+    const totalVendido = items.reduce((n, item) => n + item.valor_venda, 0)
+    const totalRecebido = items.reduce((n, item) => n + item.valor_recebido, 0)
+    const totalLucro = Math.max(0, items.reduce((n, item) => n + item.valor_lucro, 0))
+    const cTotal = totalVendido * ((emp.comm_rate_store_total || 0) / 100)
+    const cRec = totalRecebido * ((emp.comm_rate_received || 0) / 100)
+    const cProf = totalLucro * ((emp.comm_rate_profit || 0) / 100)
+
+    const totalGlobal = cTotal + cRec + cProf
+    const totalPago = currentCommissions
+        .filter(commission => commission.status === 'Pago')
+        .reduce((acc, commission) => acc + Number(commission.amount || 0), 0)
+    return parseFloat(Math.max(0, totalGlobal - totalPago).toFixed(2))
+}
+
+const pinFailures = new Map<number, { count: number, until: number }>()
+
+export async function getMyCommission(storeId: number, pin: string, month?: string) {
+    try {
+        const { db, tenantId } = await operationalAccess({ storeId })
+        const current = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 7)
+        const period = month ?? current
+        if (typeof period !== 'string' || !/^20\d{2}-(0[1-9]|1[0-2])$/.test(period) || period > current)
+            return { error: 'Escolha o mês atual ou um mês anterior.' } as const
+        const invalid = { data: undefined, error: 'PIN inválido ou funcionário inativo nesta loja.' } as const
+        if (typeof pin !== 'string' || !/^\d{4,6}$/.test(pin)) return invalid
+        const now = Date.now()
+        const last = pinFailures.get(storeId)
+        const attempts = last && last.until > now ? last : { count: 0, until: now + 60000 }
+        if (attempts.count >= 8) return { error: 'Muitas tentativas. Aguarde um minuto.' } as const
+        attempts.count++
+        pinFailures.set(storeId, attempts)
+        const { data: employees, error } = await (db.from('employees') as any)
+            .select('id, full_name, comm_rate_store_total, comm_rate_received, comm_rate_profit')
+            .eq('tenant_id', tenantId).eq('store_id', storeId).eq('is_active', true).eq('pin', pin).limit(2)
+        if (error) throw error
+        if (employees.length !== 1) return invalid
+        attempts.count--
+        const employee = employees[0]
+        const startKey = period + '-01'
+        const endKey = formatDateOnly(new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5)), 0)))
+        const { startIso } = getStoreDayRangeFromKey(startKey)
+        const { endIso } = getStoreDayRangeFromKey(endKey)
+        const rows = await commissionPages(() => (db.from('commissions') as any)
+            .select('id,amount,status,type,commission_stage,created_at,venda_id,collection_operation_id,period_ref,vendas(created_at)')
+            .eq('store_id', storeId).eq('tenant_id', tenantId).eq('employee_id', employee.id)
+            .in('status', ['Pago', 'Pendente']))
+
+        const project = period === current && [employee.comm_rate_store_total, employee.comm_rate_received, employee.comm_rate_profit].some(rate => rate > 0)
+        const isMonthly = (row: any) => row.type === 'global_store' && row.period_ref === startKey + '_' + endKey
+        const entries = rows.flatMap(row => {
+            const global = row.type === 'global_store'
+            const receipt = row.collection_operation_id != null
+            const date: string = global || receipt ? row.created_at : row.vendas?.created_at || row.created_at
+            const time = Date.parse(date)
+            if (!(time >= Date.parse(startIso) && time <= Date.parse(endIso))) return []
+            if (project && isMonthly(row) && row.status === 'Pendente') return []
+            return [{
+                date, sale: global ? null : row.venda_id as number | null,
+                category: global ? 'Global' : receipt ? (row.type === 'global_collection' ? 'Carnê global' : 'Carnê') : 'Venda própria',
+                paid: row.status === 'Pago', provisional: row.commission_stage === 'provisional',
+                cents: Math.round(Number(row.amount) * 100)
+            }]
+        })
+        if (project) {
+            const source = await loadGlobalCommissionSource(storeId, startIso, endIso, await getCommissionGenerationMode(storeId))
+            const balance = pendingGlobal(source, employee, rows.filter(isMonthly))
+            if (balance > 0) entries.push({ date: endIso, sale: null, category: 'Global', paid: false,
+                provisional: true, cents: Math.round(balance * 100) })
+        }
+        entries.sort((a,b) => Date.parse(b.date) - Date.parse(a.date))
+        return { data: { name: String(employee.full_name), period, current, entries } } as const
+    } catch {
+        return { error: 'Não foi possível consultar a comissão. Confira a sessão e tente novamente.' } as const
     }
 }
 

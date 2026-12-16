@@ -72,6 +72,34 @@ test('comissão de carteira individual e global acompanha o principal por opera�
       insert into service_orders(id,store_id,os_enviada_ao_lab,dt_montado_em) values (9,1,true,'2026-06-01');
     `)
     await db.exec(readFileSync(new URL('../supabase/migrations/20261208200000_lab_return_and_paid_commission_stage.sql',import.meta.url),'utf8'))
+    await db.exec('alter table service_orders add column dt_pedido_em timestamptz')
+    await db.exec(readFileSync(new URL('../supabase/migrations/20261215190000_external_assembly_nfc.sql',import.meta.url),'utf8'))
+    await db.exec(`
+      insert into stores values(12,'{"has_own_lab":false}');
+      insert into nfc_trays values('externo',12,120,'active');
+      insert into service_orders(id,store_id,os_enviada_ao_lab) values(120,12,false);
+    `)
+    const external = action => db.query("select advance_nfc_tray('externo',12,$1)",[action])
+    await assert.rejects(external('RECEBER_NA_LOJA'),/pedido/)
+    await external('REGISTRAR_PEDIDO')
+    await assert.rejects(external('REGISTRAR_PEDIDO'),/já foi/)
+    await assert.rejects(external('LENTE_CHEGOU'),/apenas/)
+    await external('RECEBER_NA_LOJA')
+    await assert.rejects(external('RECEBER_NA_LOJA'),/já foi/)
+    const received=(await db.query('select * from service_orders where id=120')).rows[0]
+    assert.ok(received.dt_pedido_em && received.dt_montado_em)
+    assert.deepEqual(received.dt_recebido_na_loja,received.dt_montado_em)
+    assert.equal(received.dt_lente_chegou,null)
+    assert.equal(received.dt_montado_no_lab,null)
+    assert.deepEqual((await db.query("select action from nfc_tray_events where tray_id='externo' order by action")).rows.map(r=>r.action),['ORDER_SENT','RECEIVED_AT_STORE'])
+    await external('DESVINCULAR_BANDEJA')
+    await db.exec(`
+      insert into service_orders(id,store_id,os_enviada_ao_lab,dt_montado_no_lab) values(121,12,true,'2026-01-02');
+      update nfc_trays set current_service_order_id=121 where id='externo';
+    `)
+    await external('RECEBER_NA_LOJA')
+    const oldExternal=(await db.query("select dt_montado_no_lab::date::text original,dt_recebido_na_loja is not null ready from service_orders where id=121")).rows[0]
+    assert.deepEqual(oldExternal,{original:'2026-01-02',ready:true})
     const legacy = (await db.query('select dt_montado_no_lab::date::text montagem,dt_recebido_na_loja retorno from service_orders where id=9')).rows[0]
     assert.deepEqual(legacy,{montagem:'2026-06-01',retorno:null})
     await db.exec("insert into nfc_trays values('envelope',1,1,'active'); insert into service_orders values(1,1,true,null,null,null,now())")

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from 'react'
 import { ArrowRight, Briefcase, Loader2, Plus, Search, ShoppingCart, X } from 'lucide-react'
+import { catalogPreSales } from '@/lib/actions/pre-sales.actions'
 import { createNewVenda, getSalesList, searchCustomersByName } from '@/lib/actions/vendas.actions'
 import { getEmployees } from '@/lib/actions/employee.actions'
 import { useRouter } from 'next/navigation'
@@ -52,7 +53,12 @@ export default function CatalogLensSaleActions({
         setMessage(result.message || 'Não foi possível carregar as vendas abertas.')
         return
       }
-      setSales(result.data || [])
+      try {
+        setSales([...(await catalogPreSales(storeId)),...(result.data || [])])
+      } catch {
+        setSales(result.data || [])
+        setMessage('Não foi possível consultar os pré-atendimentos.')
+      }
     })
   }, [mode, storeId])
 
@@ -216,7 +222,7 @@ export default function CatalogLensSaleActions({
             <option value="" className="bg-slate-900 text-slate-200">{isPending ? 'Carregando vendas abertas...' : 'Selecione uma venda aberta'}</option>
             {sales.map((sale) => (
               <option key={sale.id} value={sale.id} className="bg-slate-900 text-white">
-                #{sale.id} · {sale.customers?.full_name || 'Cliente não identificado'} · {new Date(sale.created_at).toLocaleDateString('pt-BR')}
+                {sale.preSale?'Pré-atendimento':'Venda'} #{sale.id} · {sale.customers?.full_name || 'Cliente não identificado'} · {new Date(sale.created_at).toLocaleDateString('pt-BR')}
               </option>
             ))}
           </select>

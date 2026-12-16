@@ -1,5 +1,7 @@
 
 'use server'
+import { externalTrackingPatch, type StageDates } from '@/lib/lab-stages'
+import { startPreSale } from '@/lib/server/pre-sales'
 import type { ImportedReceipt } from '@/lib/imported-receipt'
 import { importedPrescription, linkedOrder, mergeOrderNotes, orderHistoryDate } from '@/lib/imported-prescription'
 import { operationalAccess } from '@/lib/server/operational-store'
@@ -350,7 +352,7 @@ export async function saveServiceOrder(
     return { success: false, message: 'Não é permitido criar ou alterar OS em venda histórica importada.', timestamp: Date.now() }
   }
   const { data: authorizedStore } = await (supabaseAdmin.from('stores') as any)
-    .select('id')
+    .select('id,settings')
     .eq('id', osData.store_id)
     .eq('tenant_id', tenant_id)
     .maybeSingle()
@@ -369,11 +371,12 @@ export async function saveServiceOrder(
     }
   }
 
+  let previousTracking: StageDates | null = null
   let previousSourceEvaluationId: number | null = null
 
   if (id) {
     const { data: existingOrderLink } = await (supabaseAdmin.from('service_orders') as any)
-      .select('source_optical_evaluation_id')
+      .select('source_optical_evaluation_id,dt_pedido_em,dt_montado_em,dt_lente_chegou,dt_montado_no_lab,dt_recebido_na_loja,os_enviada_ao_lab')
       .eq('id', id)
       .eq('store_id', osData.store_id)
       .eq('tenant_id', tenant_id)
@@ -383,6 +386,7 @@ export async function saveServiceOrder(
       return { success: false, message: 'OS nao encontrada nesta loja.', timestamp: Date.now() }
     }
 
+    previousTracking = existingOrderLink
     previousSourceEvaluationId = existingOrderLink?.source_optical_evaluation_id ?? null
   }
 
@@ -551,6 +555,24 @@ export async function saveServiceOrder(
       ...orderDataWithoutEvaluationLink
     } = osData
     const payload: any = { ...orderDataWithoutEvaluationLink, tenant_id }
+    // A ficha compacta da venda não envia os campos de rastreio.
+    if (id) {
+      for (const key of ['lab_nome','dt_pedido_em','dt_lente_chegou','dt_montado_em','dt_entregue_em','dt_prometido_para']) {
+        if (!formData.has(key)) delete payload[key]
+      }
+      if (!formData.has('dt_pedido_em')) delete payload.lab_pedido_por_id
+    }
+    if (authorizedStore.settings?.has_own_lab === false) {
+      delete payload.armacao_com_cliente
+      delete payload.os_enviada_ao_lab
+      delete payload.dt_lente_chegou
+      if (formData.has('dt_montado_em')) {
+        Object.assign(payload, externalTrackingPatch(previousTracking, payload.dt_pedido_em, payload.dt_montado_em, payload.dt_entregue_em))
+      } else {
+        delete payload.dt_pedido_em
+        delete payload.dt_entregue_em
+      }
+    }
     if (rawPrescriptionDate !== null) payload.data_receita = prescriptionDate.data
     let savedId: number
 
@@ -1195,7 +1217,7 @@ export async function createNewVenda(
   employeeId: number | null,
   storeId: number,
   indicatedBy?: IndicatedByInput | null
-): Promise<CreateVendaResult> {
+): Promise<Omit<CreateVendaResult, 'data'> & {data?: Venda | {id:number}}> {
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) { return { success: false, message: 'Usuário não autenticado.' } }
@@ -1212,7 +1234,7 @@ export async function createNewVenda(
   }
   const supabaseAdmin = createAdminClient()
   const { data: store, error: storeError } = await (supabaseAdmin.from('stores') as any)
-    .select('id').eq('id', storeId).eq('tenant_id', profile.tenant_id).maybeSingle()
+    .select('id,settings').eq('id', storeId).eq('tenant_id', profile.tenant_id).maybeSingle()
   if (storeError || !store) return { success: false, message: 'Loja não encontrada nesta empresa.' }
   const { data: customer, error: customerError } = await (supabaseAdmin.from('customers') as any)
     .select('id').eq('id', customerId).eq('store_id', storeId).eq('tenant_id', profile.tenant_id).maybeSingle()
@@ -1281,6 +1303,14 @@ export async function createNewVenda(
         blockedEvaluationId: recentOpenEvaluation.id,
         blockedEvaluationUpdatedAt: recentOpenEvaluation.updated_at,
       }
+    }
+
+    if (store.settings?.pre_attendance_enabled === true) {
+      const id = await startPreSale(storeId,user.id,employeeId,{
+        action:'save',customer_id:customerId,items:[],orders:[],
+        indicado_por_status:indicatedByStatus,indicado_por:indicatedByName
+      })
+      return { success:true, message:'Pré-atendimento iniciado.', data:{id} }
     }
 
     const { data, error } = await (supabaseAdmin.from('vendas') as any)
@@ -2233,7 +2263,7 @@ export async function registrarSaidaVenda(vendaId: number, storeId: string | num
 
   // Busca itens da venda que têm product_id (itens reais de estoque)
   const { data: itens } = await (supabaseAdmin.from('venda_itens') as any)
-    .select('id, product_id, quantidade, unidade, descricao')
+    .select('id, product_id, quantidade, unidade, descricao, detalhes_avulsos, item_tipo')
     .eq('venda_id', vendaId)
     .not('product_id', 'is', null)
 
@@ -2267,6 +2297,8 @@ export async function registrarSaidaVenda(vendaId: number, storeId: string | num
   }
 
   for (const item of itens) {
+    // As unidades já separadas na promoção têm movimento próprio por item e olho.
+    if (item.detalhes_avulsos?.pre_sale_key && ['Armacao','Solar','Lente'].includes(item.item_tipo)) continue
     if (reservedProductIds.has(Number(item.product_id))) continue
     const { data: existingMovement } = await (supabaseAdmin.from('stock_movements') as any)
       .select('id')
@@ -2282,7 +2314,7 @@ export async function registrarSaidaVenda(vendaId: number, storeId: string | num
       .eq('store_id', storeId)
       .eq('product_id', item.product_id)
       .eq('tipo', 'Saida')
-      .ilike('motivo', `Venda #${vendaId}%`)
+      .ilike('motivo', `Venda #${vendaId} %`)
       .limit(1)
       .maybeSingle()
     if (legacyMovement) continue
@@ -2331,7 +2363,7 @@ async function estornarSaidaVenda(vendaId: number, storeId: string | number, use
     .select('id, product_id, quantidade, custo_unitario_momento, motivo')
     .eq('store_id', storeId)
     .eq('tipo', 'Saida')
-    .ilike('motivo', `Venda #${vendaId}%`)
+    .ilike('motivo', `Venda #${vendaId} %`)
 
   const saidasParaEstornar = (movimentos || []).filter((mov: any) => {
     const reason = String(mov.motivo || '').toLowerCase()

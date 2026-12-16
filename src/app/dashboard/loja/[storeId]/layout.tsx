@@ -132,7 +132,7 @@ export default async function StoreLayout(
   if (userRole === 'store_operator') {
     return (
       <TenantFeaturesProvider features={tenantFeatures} currentUserId={user.id}>
-      <StoreModulesProvider modules={storeModules}>
+      <StoreModulesProvider externalAssembly={typedSettings?.has_own_lab === false} modules={storeModules}>
         <ModalsProvider storeId={storeIdParam}>
           <WhatsAppSoundAlertMonitor storeId={storeIdParam} />
           <BillingStatusBanner storeId={storeIdParam} />
@@ -150,7 +150,7 @@ export default async function StoreLayout(
   if (userRole === 'manager') {
     return (
       <TenantFeaturesProvider features={tenantFeatures} currentUserId={user.id}>
-      <StoreModulesProvider modules={storeModules}>
+      <StoreModulesProvider externalAssembly={typedSettings?.has_own_lab === false} modules={storeModules}>
         <ModalsProvider storeId={storeIdParam}>
           <WhatsAppSoundAlertMonitor storeId={storeIdParam} />
           <BillingStatusBanner storeId={storeIdParam} />
@@ -167,7 +167,7 @@ export default async function StoreLayout(
 
   return (
     <TenantFeaturesProvider features={tenantFeatures} currentUserId={user.id}>
-    <StoreModulesProvider modules={storeModules}>
+    <StoreModulesProvider externalAssembly={typedSettings?.has_own_lab === false} modules={storeModules}>
       <ModalsProvider storeId={storeIdParam}>
         <WhatsAppSoundAlertMonitor storeId={storeIdParam} />
         <BillingStatusBanner storeId={storeIdParam} />

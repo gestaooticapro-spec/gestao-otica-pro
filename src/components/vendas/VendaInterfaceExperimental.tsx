@@ -1,5 +1,8 @@
 'use client'
+import { useExternalAssembly } from '@/lib/contexts/StoreModulesContext'
 
+import { NearPrescription } from '@/components/NearPrescription'
+import { loadedNear } from '@/lib/near-prescription'
 import { useCallback, useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useFormState, useFormStatus } from 'react-dom'
@@ -101,7 +104,7 @@ interface VendaInterfaceProps {
 }
 
 // Componente de Modal Simples Local
-function SimpleModal({ isOpen, onClose, title, children, headerClass = "bg-white/5 text-slate-200", productLayout = false }: { isOpen: boolean; onClose: () => void; title: string; children: React.ReactNode, headerClass?: string; productLayout?: boolean }) {
+export function SimpleModal({ isOpen, onClose, title, children, headerClass = "bg-white/5 text-slate-200", productLayout = false }: { isOpen: boolean; onClose: () => void; title: string; children: React.ReactNode, headerClass?: string; productLayout?: boolean }) {
     const [mounted, setMounted] = useState(false)
     const mouseDownTargetRef = useRef<EventTarget | null>(null)
 
@@ -191,7 +194,8 @@ const themeStyles: Record<SectionTheme, { headerBg: string; borderColor: string;
 };
 
 // Componente de Seção (Quadro Glassmorphism)
-function SectionCard({
+export function SectionCard({
+    compact = false,
     title,
     count,
     icon: Icon,
@@ -206,27 +210,28 @@ function SectionCard({
     onAdd?: () => void,
     children: React.ReactNode,
     actionLabel?: string,
+    compact?: boolean,
     theme?: SectionTheme
 }) {
     const styles = themeStyles[theme];
 
     return (
         <div className={`bg-black/20 backdrop-blur-md rounded-2xl shadow-xl border ${styles.borderColor} overflow-hidden flex flex-col transition-all hover:bg-black/30 hover:shadow-2xl hover:border-white/10`}>
-            <div className={`${styles.headerBg} px-6 py-3 border-b ${styles.borderColor} relative flex items-center justify-center h-20 shrink-0`}>
+            <div className={`${styles.headerBg} px-6 py-3 border-b ${styles.borderColor} relative flex items-center ${compact ? "justify-between gap-2" : "justify-center"} h-20 shrink-0`}>
                 {/* ICON (LEFT) */}
-                <div className="absolute left-6 top-1/2 -translate-y-1/2">
+                <div className={compact ? "hidden sm:block" : "absolute left-6 top-1/2 -translate-y-1/2"}>
                     <div className={`p-2.5 rounded-xl ${styles.iconBg} shadow-lg ring-1 ring-white/10`}>
                         <Icon className={`h-8 w-8 ${styles.iconColor}`} strokeWidth={2.5} />
                     </div>
                 </div>
 
                 {/* TITLE (CENTERED) */}
-                <span className={`text-2xl font-black ${styles.titleColor} uppercase tracking-[0.25em] leading-none drop-shadow-sm pointer-events-none`}>
+                <span className={`${compact ? "text-base tracking-wide" : "text-2xl tracking-[0.25em]"} font-black ${styles.titleColor} uppercase leading-none drop-shadow-sm pointer-events-none`}>
                     {title}
                 </span>
 
                 {/* QUANTITY AND BUTTON (RIGHT) */}
-                <div className="absolute right-6 top-1/2 -translate-y-1/2 flex items-center gap-8">
+                <div className={compact ? "flex" : "absolute right-6 top-1/2 -translate-y-1/2 flex items-center gap-8"}>
                     {count !== undefined && (
                         <div className="flex flex-col items-end">
                             <span className="text-[10px] text-white/20 font-black uppercase tracking-widest mb-0.5">Qtd</span>
@@ -234,7 +239,7 @@ function SectionCard({
                         </div>
                     )}
                     {onAdd && (
-                        <button onClick={onAdd} className={`flex items-center justify-center gap-2 text-white px-4 h-11 rounded-xl text-[10px] font-black uppercase transition-all shadow-xl active:scale-95 hover:brightness-110 w-48 shrink-0 border border-white/10
+                        <button onClick={onAdd} className={`flex items-center justify-center gap-2 text-white px-4 h-11 rounded-xl text-[10px] font-black uppercase transition-all shadow-xl active:scale-95 hover:brightness-110 ${compact ? "" : "w-48"} shrink-0 border border-white/10
                             ${theme === 'blue' ? 'bg-blue-600 hover:bg-blue-500 shadow-blue-900/40' :
                                 theme === 'orange' ? 'bg-amber-600 hover:bg-amber-500 shadow-amber-900/40' :
                                     theme === 'green' ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-900/40' :
@@ -273,7 +278,11 @@ function SingleOSSubmitButton({ hasOrder, loadingPrescription }: { hasOrder: boo
     )
 }
 
-function SingleServiceOrderCard({
+type OrderItem = Pick<VendaItem,'id'|'descricao'|'quantidade'|'item_tipo'>
+type EditableOrder = Partial<ServiceOrderWithLinks> & {id:number}
+
+export function SingleServiceOrderCard({
+    draftAction,
     venda,
     customer,
     vendaItens,
@@ -292,14 +301,14 @@ function SingleServiceOrderCard({
     onNextOrder,
     disabled,
 }: {
-    venda: Venda
-    customer: Customer | null
-    vendaItens: VendaItem[]
-    serviceOrder?: ServiceOrderWithLinks
-    serviceOrders: ServiceOrderWithLinks[]
+    venda: Pick<Venda,'id'|'employee_id'|'store_id'|'customer_id'>
+    customer: Pick<Customer,'id'|'full_name'> | null
+    vendaItens: OrderItem[]
+    serviceOrder?: EditableOrder
+    serviceOrders: EditableOrder[]
     dependentes: Dependente[]
     oftalmologistas: Oftalmologista[]
-    employees: Employee[]
+    employees: Pick<Employee,'id'>[]
     onDataReload: () => Promise<void>
     onCancelDraft: () => void
     orderIndex: number
@@ -309,9 +318,11 @@ function SingleServiceOrderCard({
     onPreviousOrder: () => void
     onNextOrder: () => void
     disabled: boolean
+    draftAction?: typeof saveServiceOrder
 }) {
     const initialState: SaveSOResult = { success: false, message: '' }
-    const [saveState, dispatch] = useFormState(saveServiceOrder, initialState)
+    const externalAssembly = useExternalAssembly()
+    const [saveState, dispatch] = useFormState(draftAction ?? saveServiceOrder, initialState)
     const onDataReloadRef = useRef(onDataReload)
     onDataReloadRef.current = onDataReload
     const [localDependentes, setLocalDependentes] = useState(dependentes)
@@ -337,8 +348,11 @@ function SingleServiceOrderCard({
     const [longeOeEsf, setLongeOeEsf] = useState('')
     const [longeOeCil, setLongeOeCil] = useState('')
     const [longeOeEixo, setLongeOeEixo] = useState('')
-    const [pertoOdEsf, setPertoOdEsf] = useState(''); const [pertoOdCil, setPertoOdCil] = useState(''); const [pertoOdEixo, setPertoOdEixo] = useState('')
-    const [pertoOeEsf, setPertoOeEsf] = useState(''); const [pertoOeCil, setPertoOeCil] = useState(''); const [pertoOeEixo, setPertoOeEixo] = useState('')
+    const [near, setNear] = useState(() => loadedNear())
+    const editDistance = (setter: (value: string) => void) => (value: string) => {
+        setNear(previous => previous.preserveBlanks ? { manual: previous.manual } : previous)
+        setter(value)
+    }
     const [adicao, setAdicao] = useState('')
 
     const [dnpOd, setDnpOd] = useState('')
@@ -359,12 +373,7 @@ function SingleServiceOrderCard({
         setLongeOeEsf(recipe?.receita_longe_oe_esferico ?? '')
         setLongeOeCil(recipe?.receita_longe_oe_cilindrico ?? '')
         setLongeOeEixo(recipe?.receita_longe_oe_eixo ?? '')
-        setPertoOdEsf(recipe?.receita_perto_od_esferico ?? '')
-        setPertoOdCil(recipe?.receita_perto_od_cilindrico ?? '')
-        setPertoOdEixo(recipe?.receita_perto_od_eixo ?? '')
-        setPertoOeEsf(recipe?.receita_perto_oe_esferico ?? '')
-        setPertoOeCil(recipe?.receita_perto_oe_cilindrico ?? '')
-        setPertoOeEixo(recipe?.receita_perto_oe_eixo ?? '')
+        setNear(loadedNear(recipe))
         setAdicao(recipe?.receita_adicao ?? '')
         setDnpOd(recipe?.medida_dnp_od ?? '')
         setDnpOe(recipe?.medida_dnp_oe ?? '')
@@ -427,15 +436,10 @@ function SingleServiceOrderCard({
         setLongeOdEsf(os.receita_longe_od_esferico ?? '')
         setLongeOdCil(os.receita_longe_od_cilindrico ?? '')
         setLongeOdEixo(os.receita_longe_od_eixo ?? '')
-        setPertoOdEsf(os.receita_perto_od_esferico ?? '')
-        setPertoOdCil(os.receita_perto_od_cilindrico ?? '')
-        setPertoOdEixo(os.receita_perto_od_eixo ?? '')
         setLongeOeEsf(os.receita_longe_oe_esferico ?? '')
         setLongeOeCil(os.receita_longe_oe_cilindrico ?? '')
         setLongeOeEixo(os.receita_longe_oe_eixo ?? '')
-        setPertoOeEsf(os.receita_perto_oe_esferico ?? '')
-        setPertoOeCil(os.receita_perto_oe_cilindrico ?? '')
-        setPertoOeEixo(os.receita_perto_oe_eixo ?? '')
+        setNear(loadedNear(os))
         setAdicao(os.receita_adicao ?? '')
         setDnpOd(os.medida_dnp_od ?? '')
         setDnpOe(os.medida_dnp_oe ?? '')
@@ -475,14 +479,14 @@ function SingleServiceOrderCard({
             .map((link) => link.venda_item_id)
     )
 
-    const isLenteDisponivel = (item: VendaItem, olho: 'OD' | 'OE') => {
+    const isLenteDisponivel = (item: OrderItem, olho: 'OD' | 'OE') => {
         if ((item as any).unidade === 'Par') return true
         const outroOlhoId = olho === 'OD' ? lenteOeItemId : lenteOdItemId
         if (!outroOlhoId || outroOlhoId !== item.id.toString()) return true
         return Number((item as any).quantidade || 0) >= 2
     }
 
-    const isLenteDisponivelEmOutraOs = (item: VendaItem, olho: 'OD' | 'OE') => {
+    const isLenteDisponivelEmOutraOs = (item: OrderItem, olho: 'OD' | 'OE') => {
         const selecaoAtual = olho === 'OD' ? lenteOdItemId : lenteOeItemId
         return selecaoAtual === item.id.toString() || !lenteItemIdsEmOutraOs.has(item.id)
     }
@@ -700,37 +704,23 @@ function SingleServiceOrderCard({
                             </div>
                             <div className="grid grid-cols-7 gap-2 mb-2 items-center">
                                 <div className="font-black text-right pr-2 text-cyan-300">OD</div>
-                                <div className="col-span-2"><DegreeInput name="receita_longe_od_esferico" value={longeOdEsf} onChange={setLongeOdEsf} className={osGridInput} /></div>
-                                <div className="col-span-2"><DegreeInput name="receita_longe_od_cilindrico" value={longeOdCil} onChange={setLongeOdCil} className={osGridInput} /></div>
-                                <div className="col-span-2"><input name="receita_longe_od_eixo" value={longeOdEixo} onChange={(e) => setLongeOdEixo(e.target.value)} disabled={disabled} className={osGridInput} /></div>
+                                <div className="col-span-2"><DegreeInput name="receita_longe_od_esferico" value={longeOdEsf} onChange={editDistance(setLongeOdEsf)} className={osGridInput} /></div>
+                                <div className="col-span-2"><DegreeInput name="receita_longe_od_cilindrico" value={longeOdCil} onChange={editDistance(setLongeOdCil)} className={osGridInput} /></div>
+                                <div className="col-span-2"><input name="receita_longe_od_eixo" value={longeOdEixo} onChange={(e) => editDistance(setLongeOdEixo)(e.target.value)} disabled={disabled} className={osGridInput} /></div>
                             </div>
                             <div className="grid grid-cols-7 gap-2 mb-3 items-center">
                                 <div className="font-black text-right pr-2 text-cyan-300">OE</div>
-                                <div className="col-span-2"><DegreeInput name="receita_longe_oe_esferico" value={longeOeEsf} onChange={setLongeOeEsf} className={osGridInput} /></div>
-                                <div className="col-span-2"><DegreeInput name="receita_longe_oe_cilindrico" value={longeOeCil} onChange={setLongeOeCil} className={osGridInput} /></div>
-                                <div className="col-span-2"><input name="receita_longe_oe_eixo" value={longeOeEixo} onChange={(e) => setLongeOeEixo(e.target.value)} disabled={disabled} className={osGridInput} /></div>
+                                <div className="col-span-2"><DegreeInput name="receita_longe_oe_esferico" value={longeOeEsf} onChange={editDistance(setLongeOeEsf)} className={osGridInput} /></div>
+                                <div className="col-span-2"><DegreeInput name="receita_longe_oe_cilindrico" value={longeOeCil} onChange={editDistance(setLongeOeCil)} className={osGridInput} /></div>
+                                <div className="col-span-2"><input name="receita_longe_oe_eixo" value={longeOeEixo} onChange={(e) => editDistance(setLongeOeEixo)(e.target.value)} disabled={disabled} className={osGridInput} /></div>
                             </div>
                             <div className="max-w-44">
                                 <label className={osLabelStyle}>Adição</label>
-                                <DegreeInput name="receita_adicao" value={adicao} onChange={setAdicao} className={osGridInput} />
+                                <DegreeInput name="receita_adicao" value={adicao} onChange={editDistance(setAdicao)} className={osGridInput} />
                             </div>
-                            <details open={Boolean(pertoOdEsf || pertoOdCil || pertoOdEixo || pertoOeEsf || pertoOeCil || pertoOeEixo)}
-                                className="mt-3 space-y-2 rounded-lg border border-white/10 p-2">
-                                <summary className="cursor-pointer text-xs font-bold text-cyan-200">Grau para perto</summary>
-                                <div className="grid grid-cols-[auto_repeat(3,minmax(0,1fr))] items-center gap-1 text-center text-xs text-slate-400">
-                                    <span /><span>ESF</span><span>CIL</span><span>EIXO</span>
-                                    <span>OD</span>
-                                    <DegreeInput name="receita_perto_od_esferico" value={pertoOdEsf} onChange={setPertoOdEsf} className={osGridInput} />
-                                    <DegreeInput name="receita_perto_od_cilindrico" value={pertoOdCil} onChange={setPertoOdCil} className={osGridInput} />
-                                    <input name="receita_perto_od_eixo" value={pertoOdEixo}
-                                        onChange={event => setPertoOdEixo(event.target.value)} className={osGridInput} aria-label="Eixo para perto OD" />
-                                    <span>OE</span>
-                                    <DegreeInput name="receita_perto_oe_esferico" value={pertoOeEsf} onChange={setPertoOeEsf} className={osGridInput} />
-                                    <DegreeInput name="receita_perto_oe_cilindrico" value={pertoOeCil} onChange={setPertoOeCil} className={osGridInput} />
-                                    <input name="receita_perto_oe_eixo" value={pertoOeEixo}
-                                        onChange={event => setPertoOeEixo(event.target.value)} className={osGridInput} aria-label="Eixo para perto OE" />
-                                </div>
-                            </details>
+                            <NearPrescription state={near} onChange={setNear} inputClass={osGridInput} addition={adicao}
+                                distance={{ od_esferico: longeOdEsf, od_cilindrico: longeOdCil, od_eixo: longeOdEixo,
+                                    oe_esferico: longeOeEsf, oe_cilindrico: longeOeCil, oe_eixo: longeOeEixo }} />
                             <label className="mt-3 block">
                                 <span className={osLabelStyle}>Observações</span>
                                 <textarea name="obs_os" value={obsOs} onChange={event => setObsOs(event.target.value)}
@@ -777,14 +767,17 @@ function SingleServiceOrderCard({
                                 Laboratório
                             </h3>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                <label className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300">
+                                {!externalAssembly && <label className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300">
                                     <input type="checkbox" name="armacao_com_cliente" checked={armacaoComCliente} onChange={(e) => setArmacaoComCliente(e.target.checked)} disabled={disabled} className="h-4 w-4 rounded border-white/20 bg-slate-900 text-cyan-500 focus:ring-cyan-500" />
                                     Armação com cliente
-                                </label>
-                                <label className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300">
+                                </label>}
+                                {draftAction ? <label className="flex items-center gap-2 text-xs text-slate-300">
+                                    Prazo
+                                    <input type="date" name="dt_prometido_para" defaultValue={serviceOrder?.dt_prometido_para?.slice(0,10) ?? ''} className={osInputStyle} />
+                                </label> : externalAssembly ? <span className="text-xs text-slate-300">A armação segue com o envelope para montagem.</span> : <label className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300">
                                     <input type="checkbox" name="os_enviada_ao_lab" checked={osEnviadaAoLab} onChange={(e) => setOsEnviadaAoLab(e.target.checked)} disabled={disabled} className="h-4 w-4 rounded border-white/20 bg-slate-900 text-cyan-500 focus:ring-cyan-500" />
                                     OS enviada pra montagem no laboratório
-                                </label>
+                                </label>}
                             </div>
                         </div>
                     </div>

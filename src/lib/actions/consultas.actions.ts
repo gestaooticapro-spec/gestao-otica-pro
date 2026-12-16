@@ -1,6 +1,8 @@
 // Caminho: src/lib/actions/consultas.actions.ts
 'use server'
 
+import { operationalAccess } from '@/lib/server/operational-store'
+import { stalledPreSales } from '@/lib/server/pre-sales'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getInstallmentOutstanding } from '@/lib/installment-balance'
 import { phonesMatch } from '@/lib/whatsapp/phone'
@@ -31,6 +33,7 @@ export type AlertaLaboratorio = {
 export type DashboardAlerts = {
     entregas: AlertaEntrega[]
     laboratorio: AlertaLaboratorio[]
+    preAttendance?: boolean
     vendasEmAberto: number
 }
 
@@ -41,6 +44,11 @@ export async function getAlertasOperacionais(storeId: number): Promise<Dashboard
     amanha.setDate(hoje.getDate() + 1)
 
     try {
+        const { tenantId } = await operationalAccess({storeId})
+        const { data: store, error: storeError } = await (supabaseAdmin.from('stores') as any)
+            .select('settings').eq('tenant_id', tenantId).eq('id', storeId).single()
+        if (storeError) throw storeError
+        const preAttendance = store.settings?.pre_attendance_enabled === true
         // 1. Buscas Paralelas para otimizar tempo
         const [resEntrega, resLab, resVendas] = await Promise.all([
             // Entregas (Cast as any para evitar erro de relacionamento aninhado)
@@ -57,7 +65,7 @@ export async function getAlertasOperacionais(storeId: number): Promise<Dashboard
             // Laboratório (Parado > 24h sem pedido)
             (supabaseAdmin
                 .from('service_orders') as any)
-                .select('id, created_at, venda_id, customers(full_name), vendas!inner(status)')
+                .select('id, created_at, venda_id, dt_lente_chegou, dt_montado_em, dt_montado_no_lab, dt_recebido_na_loja, customers(full_name), vendas!inner(status)')
                 .eq('store_id', storeId)
                 .is('dt_pedido_em', null)
                 .is('dt_entregue_em', null)
@@ -67,6 +75,7 @@ export async function getAlertasOperacionais(storeId: number): Promise<Dashboard
 
             // Contagem de Vendas em Aberto há mais de 21 dias (urgência)
             (() => {
+                if (preAttendance) return stalledPreSales(supabaseAdmin, storeId, tenantId, true)
                 const limite = new Date(hoje);
                 limite.setDate(hoje.getDate() - 21);
                 return (supabaseAdmin
@@ -88,7 +97,10 @@ export async function getAlertasOperacionais(storeId: number): Promise<Dashboard
         }))
 
         // Processamento Laboratório
-        const laboratorio: AlertaLaboratorio[] = (resLab.data || []).map((item: any) => {
+        const laboratorio: AlertaLaboratorio[] = (resLab.data || [])
+          .filter((item:any) => store.settings?.has_own_lab !== false ||
+              !(item.dt_lente_chegou || item.dt_montado_no_lab || item.dt_recebido_na_loja || item.dt_montado_em))
+          .map((item: any) => {
             const criado = new Date(item.created_at).getTime()
             const horas = Math.floor((hoje.getTime() - criado) / (1000 * 60 * 60))
             return {
@@ -103,6 +115,7 @@ export async function getAlertasOperacionais(storeId: number): Promise<Dashboard
         return {
             entregas,
             laboratorio,
+            preAttendance,
             vendasEmAberto: resVendas.count || 0
         }
 
@@ -128,6 +141,7 @@ export async function realizarBuscaUniversal(termo: string, storeId: number): Pr
     if (!cleanTerm) return resultados
 
     try {
+        const { tenantId } = await operationalAccess({storeId})
         const isNumeric = /^\d+$/.test(cleanTerm)
 
         // --- PASSO ZERO: DETECTA DEPENDENTES ---
@@ -240,6 +254,15 @@ export async function realizarBuscaUniversal(termo: string, storeId: number): Pr
                 })
             }
         })
+        const drafts = (supabaseAdmin as any).from('pre_sales')
+            .select('id,created_at,discount,customers!inner(full_name),pre_sale_items(quantity,unit_price)')
+            .eq('tenant_id',tenantId).eq('store_id',storeId).eq('status','open').order('created_at',{ascending:false}).limit(10)
+        const {data:openDrafts} = await (isNumeric ? drafts.eq('id',cleanTerm) : drafts.ilike('customers.full_name','%'+cleanTerm+'%'))
+        for (const draft of openDrafts || []) {
+            const cents = draft.pre_sale_items.reduce((sum:number,i:{quantity:number,unit_price:number})=>sum+Math.round(i.quantity*i.unit_price*100),0)
+            mapVendasUnicas.set(draft.id,{id:draft.id,data:draft.created_at,valor:cents/100-draft.discount,status:'Pré-atendimento',
+                historica:false,numeroOrigem:null,cliente:draft.customers.full_name})
+        }
         resultados.vendas = Array.from(mapVendasUnicas.values())
 
         // --- 3. BUSCAR OS ---

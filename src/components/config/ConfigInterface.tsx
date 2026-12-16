@@ -7,7 +7,7 @@ import {
     Store, MapPin, Phone, QrCode, ArrowLeft, AlertCircle, Sparkles, FileText, Wallet, HeartHandshake, Zap, Printer, UploadCloud,
     MessageCircle, Clock, CalendarDays, Files, ReceiptText, ClipboardList, Glasses, Hash
 } from 'lucide-react';
-import { getEmployees, saveEmployee, toggleEmployeeStatus } from '@/lib/actions/employee.actions';
+import { getEmployees, saveEmployee, blockEmployee } from '@/lib/actions/employee.actions';
 import { getStoreProfile, updateStoreProfile, updateStoreSettings, uploadStoreLogo } from '@/lib/actions/store.actions';
 import { Database } from '@/lib/database.types';
 import { useRouter } from 'next/navigation';
@@ -1149,6 +1149,26 @@ function ResourcesForm({ storeId }: { storeId: number }) {
                     </div>
                 </div>
 
+                <label className="flex items-start gap-4 rounded-xl border border-sky-400/20 bg-black/20 p-4 cursor-pointer hover:bg-white/5">
+                    <input type="checkbox" checked={data?.settings?.has_own_lab !== false}
+                        onChange={event => handleSettingChange('has_own_lab', event.target.checked)}
+                        disabled={isSaving} className="mt-1 h-4 w-4 accent-sky-400" />
+                    <span>
+                        <strong className="block text-sm text-sky-200">A loja possui laboratório próprio</strong>
+                        <span className="text-xs text-slate-400">Desmarque se a armação vai com o envelope e os óculos voltam montados. O Kanban passa a mostrar somente Falta pedir, Pedido e Chegou, inclusive para as OSs em andamento.</span>
+                    </span>
+                </label>
+
+                <label className="flex items-start gap-4 rounded-xl border border-amber-400/20 bg-black/20 p-4 cursor-pointer hover:bg-white/5">
+                    <input type="checkbox" checked={data?.settings?.pre_attendance_enabled === true}
+                        onChange={event => handleSettingChange('pre_attendance_enabled', event.target.checked)}
+                        disabled={isSaving} className="mt-1 h-4 w-4 accent-amber-400" />
+                    <span>
+                        <strong className="block text-sm text-amber-200">Pré-atendimento</strong>
+                        <span className="text-xs text-slate-400">Inicia vendas de receituário como pré-atendimentos com reserva de estoque. Vendas Paradas mostra negociações com mais de 21 dias. A Venda Expressa continua direta.</span>
+                    </span>
+                </label>
+
                 {false && (<label className="flex items-start gap-4 rounded-xl border border-white/10 bg-black/20 p-4 cursor-pointer hover:bg-white/5 transition-colors group">
                     <input
                         type="checkbox"
@@ -1311,7 +1331,8 @@ function TeamManagement({ storeId }: { storeId: number }) {
     const [selectedId, setSelectedId] = useState<number | null>(null);
     const [isCreatingNew, setIsCreatingNew] = useState(false);
     const [loadingList, setLoadingList] = useState(true);
-    const [isSaving, startTransition] = useTransition();
+    const [isSaving, setSaving] = useState(false);
+    const selected = employees.find(emp => emp.id === selectedId);
 
     // Formulário
     const [formData, setFormData] = useState(EMPTY_EMPLOYEE_FORM);
@@ -1333,7 +1354,7 @@ function TeamManagement({ storeId }: { storeId: number }) {
         setIsCreatingNew(false);
             setFormData({
                 full_name: emp.full_name || '',
-                pin: emp.pin || '',
+                pin: /^[0-9]{4,6}$/.test(emp.pin) ? emp.pin : '',
                 role: (emp.role || 'vendedor') as EmployeeRole,
                 comm_rate_guaranteed: emp.comm_rate_guaranteed || 0,
                 commission_on_collection: Boolean(emp.commission_on_collection),
@@ -1359,6 +1380,11 @@ function TeamManagement({ storeId }: { storeId: number }) {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         const payload = new FormData();
+        const unlock = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('name') === 'unlock';
+        if (unlock) {
+            if (!selected || selected.is_active || !confirm(`Salvar os dados e desbloquear o acesso de ${formData.full_name}?`)) return;
+            payload.append('unlock', 'true');
+        }
         if (selectedId) payload.append('id', selectedId.toString());
         payload.append('store_id', String(storeId));
         payload.append('full_name', formData.full_name);
@@ -1372,31 +1398,34 @@ function TeamManagement({ storeId }: { storeId: number }) {
         payload.append('comm_rate_received', formData.comm_rate_received.toString());
         payload.append('comm_rate_profit', formData.comm_rate_profit.toString());
 
-        startTransition(async () => {
+        setSaving(true);
+        try {
             const result = await saveEmployee({ success: false, message: '' }, payload);
+            alert(result.message);
             if (result.success) {
-                alert(result.message);
-                if (!selectedId) resetEditor();
-                loadData();
-            } else {
-                alert(`Erro: ${result.message}`);
+                resetEditor();
+                await loadData();
             }
-        });
+        } finally {
+            setSaving(false);
+        }
     };
 
-    const handleToggleStatus = async (emp: Employee) => {
-        if (!confirm(`Deseja ${emp.is_active ? 'INATIVAR' : 'ATIVAR'} o acesso de ${emp.full_name}?`)) return;
-
-        startTransition(async () => {
-            const result = await toggleEmployeeStatus(emp.id, emp.is_active ?? true, storeId);
+    const handleBlock = async (emp: Employee) => {
+        if (!confirm(`Deseja bloquear o acesso de ${emp.full_name}?`)) return;
+        setSaving(true);
+        try {
+            const result = await blockEmployee(emp.id, storeId);
             if (result.success) {
-                loadData();
-                if (selectedId === emp.id) resetEditor();
+                resetEditor();
+                await loadData();
             } else {
                 alert(result.message);
             }
-        });
-    }
+        } finally {
+            setSaving(false);
+        }
+    };
 
     const RoleIcon = ({ role }: { role: string }) => {
         if (role === 'gerente') return <Briefcase className="h-3 w-3" />
@@ -1429,7 +1458,7 @@ function TeamManagement({ storeId }: { storeId: number }) {
                                         ? 'bg-indigo-500/30 border border-indigo-500/40 shadow-lg shadow-indigo-500/10'
                                         : 'bg-white/5 border border-white/5 hover:border-white/10 hover:bg-white/10'}
                                 `}
-                                onClick={() => handleSelect(emp)}
+                                onClick={() => !isSaving && handleSelect(emp)}
                             >
                                 <div>
                                     <div className="flex items-center gap-2">
@@ -1498,10 +1527,13 @@ function TeamManagement({ storeId }: { storeId: number }) {
                                     </select>
                                 </div>
                                 <div>
-                                    <label className={labelStyle}>PIN (4+ Dígitos)</label>
+                                    <label className={labelStyle}>PIN (4 a 6 dígitos)</label>
                                     <div className="relative">
                                         <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
-                                        <input type="text" required value={formData.pin} onChange={e => setFormData({ ...formData, pin: e.target.value.replace(/\D/g, '') })} maxLength={6} className={`${inputStyle} bg-slate-950/70 text-slate-100 pl-9 tracking-widest`} style={{ backgroundColor: 'rgba(2, 6, 23, 0.7)', color: '#e2e8f0' }} placeholder="****" disabled={isSaving} />
+                                        <input type="text" required inputMode="numeric" pattern="[0-9]{4,6}" minLength={4} value={formData.pin} onChange={e => setFormData({ ...formData, pin: e.target.value.replace(/\D/g, '') })} maxLength={6} className={`${inputStyle} bg-slate-950/70 text-slate-100 pl-9 tracking-widest`} style={{ backgroundColor: 'rgba(2, 6, 23, 0.7)', color: '#e2e8f0' }} placeholder="Digite um novo PIN" disabled={isSaving} />
+                                        {selected && !/^[0-9]{4,6}$/.test(selected.pin) && (
+                                            <p className="mt-1 text-xs text-amber-300">PIN bloqueado. Digite um novo PIN e clique em {selected.is_active ? 'Salvar dados' : 'Salvar e desbloquear'}.</p>
+                                        )}
                                     </div>
                                 </div>
                             </div>
@@ -1575,9 +1607,9 @@ function TeamManagement({ storeId }: { storeId: number }) {
                         </div>
 
                         <div className="flex justify-between items-center pt-4 border-t border-white/10">
-                            {selectedId ? (
-                                <button type="button" onClick={() => { const emp = employees.find(e => e.id === selectedId); if (emp) handleToggleStatus(emp); }} disabled={isSaving} className="px-4 py-2 bg-white/5 border border-white/10 text-slate-400 hover:text-red-300 hover:bg-red-500/10 hover:border-red-500/30 rounded-lg font-bold text-xs shadow-sm transition-colors flex items-center gap-2">
-                                    <Power className="h-4 w-4" /> {employees.find(e => e.id === selectedId)?.is_active ? 'BLOQUEAR' : 'DESBLOQUEAR'}
+                            {selected ? (
+                                <button type={selected.is_active ? "button" : "submit"} name={selected.is_active ? "block" : "unlock"} onClick={selected.is_active ? () => handleBlock(selected) : undefined} disabled={isSaving} className="px-4 py-2 bg-white/5 border border-white/10 text-slate-400 hover:text-red-300 hover:bg-red-500/10 hover:border-red-500/30 rounded-lg font-bold text-xs shadow-sm transition-colors flex items-center gap-2">
+                                    <Power className="h-4 w-4" /> {selected.is_active ? 'BLOQUEAR' : 'SALVAR E DESBLOQUEAR'}
                                 </button>
                             ) : <div></div>}
                             <div className="flex items-center gap-2">

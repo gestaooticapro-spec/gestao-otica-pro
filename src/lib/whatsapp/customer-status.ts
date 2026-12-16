@@ -1822,6 +1822,7 @@ async function findOpenOsForCustomer(storeId: number, customerId: number, limit 
       created_at,
       dt_pedido_em,
       dt_lente_chegou,
+      stores(own_lab:settings->has_own_lab),
       dt_montado_em,
       armacao_com_cliente,
       dependentes ( full_name )
@@ -1839,7 +1840,7 @@ async function findOpenOsForCustomer(storeId: number, customerId: number, limit 
     created_at: row.created_at,
     dependente_name: row.dependentes?.full_name ?? null,
     dt_pedido_em: row.dt_pedido_em,
-    dt_lente_chegou: row.dt_lente_chegou,
+    dt_lente_chegou: row.stores?.own_lab === false ? null : row.dt_lente_chegou,
     dt_montado_em: row.dt_montado_em,
     armacao_com_cliente: row.armacao_com_cliente ?? false,
   }))
@@ -1857,6 +1858,7 @@ async function findOpenOsByNumber(storeId: number, value: string, customerId?: n
       created_at,
       dt_pedido_em,
       dt_lente_chegou,
+      stores(own_lab:settings->has_own_lab),
       dt_montado_em,
       armacao_com_cliente,
       customers ( id, full_name, cpf ),
@@ -1889,7 +1891,7 @@ async function findOpenOsByNumber(storeId: number, value: string, customerId?: n
       created_at: data.created_at,
       dependente_name: data.dependentes?.full_name ?? null,
       dt_pedido_em: data.dt_pedido_em,
-      dt_lente_chegou: data.dt_lente_chegou,
+      dt_lente_chegou: data.stores?.own_lab === false ? null : data.dt_lente_chegou,
       dt_montado_em: data.dt_montado_em,
       armacao_com_cliente: data.armacao_com_cliente ?? false,
     },

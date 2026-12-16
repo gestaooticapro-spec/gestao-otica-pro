@@ -73,6 +73,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({
             laboratorio: alertas.laboratorio,
             entregas: alertas.entregas,
+            preAttendance: alertas.preAttendance,
             vendasEmAberto: alertas.vendasEmAberto,
             aniversariantes: aniversariantes,
             vencimentos: vencimentos,

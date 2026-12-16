@@ -11,6 +11,7 @@ import { currentPathWithSearch, withReturnTo } from '@/lib/return-navigation'
 import { formatIndicatedByForDisplay } from '@/lib/tenant-features'
 
 interface VendasListInterfaceProps {
+    preSales?: number
     vendas: any[]
     storeId: number
     mode: 'pendencias' | 'historico'
@@ -18,7 +19,7 @@ interface VendasListInterfaceProps {
     endDate?: string
 }
 
-export default function VendasListInterface({ vendas, storeId, mode, startDate, endDate }: VendasListInterfaceProps) {
+export default function VendasListInterface({ preSales, vendas, storeId, mode, startDate, endDate }: VendasListInterfaceProps) {
     const { preference } = useBackgroundPreference()
     const router = useRouter()
     const pathname = usePathname()
@@ -119,6 +120,11 @@ export default function VendasListInterface({ vendas, storeId, mode, startDate, 
             </div>
 
             <div className="relative z-10 flex-1 overflow-hidden p-4 lg:p-6 flex flex-col gap-6">
+                {!!preSales && <Link href={`/dashboard/loja/${storeId}/vendas?mode=negociacoes`}
+                    className="flex items-center justify-between rounded-xl border border-amber-400/30 bg-amber-500/15 px-5 py-3 text-sm font-bold text-amber-200">
+                    <span>Pré-atendimentos em negociação · {preSales}</span>
+                    <span className="flex items-center gap-2">Ver lista <ArrowRight size={16}/></span>
+                </Link>}
                 <VendasFilter />
 
                 <div className="bg-white/5 backdrop-blur-md rounded-2xl shadow-xl border border-white/10 overflow-hidden flex flex-col flex-1">

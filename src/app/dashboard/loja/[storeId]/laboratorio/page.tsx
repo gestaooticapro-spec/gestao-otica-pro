@@ -1,4 +1,5 @@
 'use client'
+import { useExternalAssembly } from '@/lib/contexts/StoreModulesContext'
 
 import { serializeLabDates } from '@/lib/lab-input-date'
 import { useEffect, useMemo, useState, useTransition } from 'react'
@@ -41,7 +42,7 @@ import {
 } from '@/lib/actions/lab.actions'
 import LensGradeMonitorModal from '@/components/modals/LensGradeMonitorModal'
 
-import { getLabStage, getLabDropDestinations, getAutoAdvanceField, getRegressField, STAGE_ORDER, type LabStage } from '@/lib/lab-stages'
+import { getLabStage, getLabDropDestinations, getAutoAdvanceField, getRegressField, EXTERNAL_STAGES, STAGE_ORDER, type LabStage } from '@/lib/lab-stages'
 
 const STAGE_META: Record<LabStage, { title: string, subtitle: string, color: string, border: string, badge: string }> = {
     falta_pedir: {
@@ -123,6 +124,7 @@ function formatStageElapsed(dateString: string | null) {
 }
 
 export default function LaboratorioPage() {
+    const externalAssembly = useExternalAssembly()
     const params = useParams()
     const router = useRouter()
     const pathname = usePathname()
@@ -211,9 +213,16 @@ export default function LaboratorioPage() {
         })
     }, [items, search])
 
+    const stages = externalAssembly ? EXTERNAL_STAGES : STAGE_ORDER
+    const stageMeta = externalAssembly ? {
+        ...STAGE_META,
+        falta_pedir: {...STAGE_META.falta_pedir, title:'Falta pedir', subtitle:'Envelope e armação aguardando envio'},
+        lentes_pedidas: {...STAGE_META.lentes_pedidas, title:'Pedido', subtitle:'Aguardando retorno do laboratório'},
+        oculos_montado: {...STAGE_META.oculos_montado, title:'Chegou', subtitle:'Óculos montados, prontos para retirada'},
+    } : STAGE_META
     const itemsByStage = useMemo(() => {
-        return STAGE_ORDER.reduce((acc, stage) => {
-            acc[stage] = filteredItems.filter((item) => getLabStage(item) === stage)
+        return stages.reduce((acc, stage) => {
+            acc[stage] = filteredItems.filter((item) => getLabStage(item, externalAssembly) === stage)
             return acc
         }, {
             falta_pedir: [] as LabOSResult[],
@@ -223,7 +232,7 @@ export default function LaboratorioPage() {
             aguardando_retorno: [] as LabOSResult[],
             oculos_montado: [] as LabOSResult[]
         })
-    }, [filteredItems])
+    }, [filteredItems, stages, externalAssembly])
 
     const nextNfcTagUrl = useMemo(() => {
         const highestTagNumber = nfcTags.reduce((highest, tag) => {
@@ -261,7 +270,7 @@ export default function LaboratorioPage() {
     }
 
     const draggedItem = items.find((item) => item.id === draggedId)
-    const dropDestinations = draggedItem && getLabDropDestinations(draggedItem)
+    const dropDestinations = draggedItem && getLabDropDestinations(draggedItem, externalAssembly)
 
     const handleDrop = (targetStage: LabStage) => {
         setDropStage(null)
@@ -270,7 +279,7 @@ export default function LaboratorioPage() {
 
         const { current, next, previous, arrivalAlias } = dropDestinations
         if (targetStage === next || targetStage === arrivalAlias) {
-            const field = getAutoAdvanceField(current)
+            const field = getAutoAdvanceField(current, externalAssembly)
             if (!field) return
             startTransition(async () => {
                 const result = await advanceLabStage(draggedItem.id, storeId, field)
@@ -287,7 +296,7 @@ export default function LaboratorioPage() {
         }
 
         if (targetStage === previous) {
-            const field = getRegressField(current, draggedItem)
+            const field = getRegressField(current, draggedItem, externalAssembly)
             if (!field) return
             startTransition(async () => {
                 const result = await regressLabStage(draggedItem.id, storeId, field)
@@ -303,7 +312,7 @@ export default function LaboratorioPage() {
 
         const availableStages = [next, arrivalAlias, previous]
             .filter((stage): stage is LabStage => stage !== undefined)
-            .map(stage => STAGE_META[stage].title)
+            .map(stage => stageMeta[stage].title)
         toast.error(`Para esta OS, arraste para ${availableStages.join(' ou ')}.`)
     }
 
@@ -500,9 +509,9 @@ export default function LaboratorioPage() {
                     </div>
                 ) : (
                     <div className={`grid gap-6 ${selectedOS ? '2xl:grid-cols-[minmax(0,1fr)_420px]' : 'grid-cols-1'}`}>
-                        <div className="grid grid-cols-1 xl:grid-cols-3 2xl:grid-cols-6 gap-5 items-stretch">
-                            {STAGE_ORDER.map((stage) => {
-                                const meta = STAGE_META[stage]
+                        <div className={externalAssembly ? "grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch" : "grid grid-cols-1 xl:grid-cols-3 2xl:grid-cols-6 gap-5 items-stretch"}>
+                            {stages.map((stage) => {
+                                const meta = stageMeta[stage]
                                 const stageItems = itemsByStage[stage]
                                 const canDrop = dropDestinations && [
                                     dropDestinations.next, dropDestinations.previous, dropDestinations.arrivalAlias
@@ -548,14 +557,14 @@ export default function LaboratorioPage() {
                                                     const patientName = item.dependente_name || item.customer_name || 'Consumidor'
                                                     const customerName = item.customer_name || patientName
                                                     const customerPhone = item.customer_phone || ''
-                                                    const currentStage = getLabStage(item)
+                                                    const currentStage = getLabStage(item, externalAssembly)
                                                     const canDrag = true
                                                     const isSelected = selectedOS?.id === item.id
                                                     const waitDate =
                                                         currentStage === 'falta_pedir'
                                                             ? item.created_at
                                                             : currentStage === 'lentes_pedidas'
-                                                                ? item.dt_pedido_em
+                                                                ? item.dt_pedido_em || item.dt_lente_chegou || item.dt_montado_no_lab
                                                                 : currentStage === 'lentes_chegaram' || currentStage === 'montagem_externa'
                                                                     ? item.dt_lente_chegou
                                                                     : currentStage === 'aguardando_retorno'
@@ -615,12 +624,12 @@ export default function LaboratorioPage() {
 
                                                                 {/* Flags booleanas — só leitura */}
                                                                 <div className="flex flex-wrap gap-1.5 pt-1">
-                                                                    {item.armacao_com_cliente && (
+                                                                    {!externalAssembly && item.armacao_com_cliente && (
                                                                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-amber-500/20 text-amber-300 border-amber-500/30">
                                                                             ✓ Armação c/ cliente
                                                                         </span>
                                                                     )}
-                                                                    {item.os_enviada_ao_lab && (
+                                                                    {!externalAssembly && item.os_enviada_ao_lab && (
                                                                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-sky-500/20 text-sky-300 border-sky-500/30">
                                                                             ✓ Enviada p/ montagem
                                                                         </span>
@@ -630,29 +639,29 @@ export default function LaboratorioPage() {
                                                                             Montado no laboratório · aguardando retorno
                                                                         </span>
                                                                     )}
-                                                                    {item.os_enviada_ao_lab && item.dt_recebido_na_loja && (
+                                                                    {!externalAssembly && item.os_enviada_ao_lab && item.dt_recebido_na_loja && (
                                                                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-500/20 text-emerald-300 border-emerald-500/30">
                                                                             Recebido na loja · pronto para entrega
                                                                         </span>
                                                                     )}
                                                                 </div>
 
-                                                                {item.os_enviada_ao_lab && currentStage === 'lentes_pedidas' && (
+                                                                {!externalAssembly && item.os_enviada_ao_lab && currentStage === 'lentes_pedidas' && (
                                                                     <p className="text-[11px] text-sky-200">
                                                                         Ao registrar a chegada, a OS segue para montagem no laboratório.
                                                                     </p>
                                                                 )}
-                                                                {item.os_enviada_ao_lab && item.dt_lente_chegou && (
+                                                                {!externalAssembly && item.os_enviada_ao_lab && item.dt_lente_chegou && (
                                                                     <p className="text-[11px] text-sky-300/80">
                                                                         Chegou ao laboratório: {formatDateTime(item.dt_lente_chegou)}
                                                                     </p>
                                                                 )}
-                                                                {item.os_enviada_ao_lab && item.dt_montado_no_lab && (
+                                                                {!externalAssembly && item.os_enviada_ao_lab && item.dt_montado_no_lab && (
                                                                     <p className="text-[11px] text-violet-300/80">
                                                                         Montado no laboratório: {formatDateTime(item.dt_montado_no_lab)}
                                                                     </p>
                                                                 )}
-                                                                {item.os_enviada_ao_lab && item.dt_recebido_na_loja && (
+                                                                {!externalAssembly && item.os_enviada_ao_lab && item.dt_recebido_na_loja && (
                                                                     <p className="text-[11px] text-emerald-300/80">
                                                                         Recebido na loja: {formatDateTime(item.dt_recebido_na_loja)}
                                                                     </p>
@@ -723,7 +732,7 @@ export default function LaboratorioPage() {
                                                 OS #{selectedOS.id}
                                             </h2>
                                             <p className="text-[10px] uppercase tracking-wider text-sky-500/60 font-bold">
-                                                {STAGE_META[getLabStage(selectedOS)].title}
+                                                {stageMeta[getLabStage(selectedOS, externalAssembly)].title}
                                             </p>
                                         </div>
                                     </div>
@@ -793,7 +802,7 @@ export default function LaboratorioPage() {
                                                 />
                                             </div>
 
-                                            <div>
+                                            {!externalAssembly && <div>
                                                 <label className="text-[10px] font-bold uppercase text-sky-300/70 flex items-center gap-1.5 mb-1.5">
                                                     <Truck className="h-3 w-3" /> Lente Chegou
                                                 </label>
@@ -803,22 +812,22 @@ export default function LaboratorioPage() {
                                                     defaultValue={formatForInput(selectedOS.dt_lente_chegou)}
                                                     className="w-full bg-sky-950/40 border border-sky-500/20 rounded-xl px-3 py-2 text-sm font-bold text-sky-100 shadow-sm focus:border-sky-400/50 outline-none"
                                                 />
-                                            </div>
+                                            </div>}
 
                                             <div>
                                                 <label className="text-[10px] font-bold uppercase text-sky-300/70 flex items-center gap-1.5 mb-1.5">
-                                                    <Wrench className="h-3 w-3" /> Montado Em
+                                                    <Wrench className="h-3 w-3" /> {externalAssembly ? 'Chegou' : 'Montado Em'}
                                                 </label>
                                                 <input
                                                     type="datetime-local"
                                                     name="dt_montado_em"
-                                                    disabled={!!selectedOS.os_enviada_ao_lab}
+                                                    disabled={!externalAssembly && !!selectedOS.os_enviada_ao_lab}
                                                     defaultValue={formatForInput(selectedOS.dt_montado_em)}
                                                     className="w-full bg-sky-950/40 border border-sky-500/20 rounded-xl px-3 py-2 text-sm font-bold text-sky-100 shadow-sm focus:border-sky-400/50 outline-none"
                                                 />
                                             </div>
 
-                                            {selectedOS.os_enviada_ao_lab && (
+                                            {!externalAssembly && selectedOS.os_enviada_ao_lab && (
                                                 <>
                                                     <div>
                                                         <label className="text-[10px] font-bold uppercase text-violet-300/80 flex items-center gap-1.5 mb-1.5">
@@ -864,7 +873,7 @@ export default function LaboratorioPage() {
                                         <button
                                             type="button"
                                             onClick={() => {
-                                                if (getLabStage(selectedOS) === 'oculos_montado') {
+                                                if (getLabStage(selectedOS, externalAssembly) === 'oculos_montado') {
                                                     router.push(`/dashboard/loja/${storeId}/entrega`)
                                                 } else if (selectedOS.venda_id) {
                                                     router.push(withReturnTo(
@@ -875,8 +884,8 @@ export default function LaboratorioPage() {
                                             }}
                                             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10 transition-all"
                                         >
-                                            {getLabStage(selectedOS) === 'oculos_montado' ? <PackageCheck className="h-4 w-4" /> : <Search className="h-4 w-4" />}
-                                            {getLabStage(selectedOS) === 'oculos_montado' ? 'Ir para Entrega' : 'Abrir OS Completa'}
+                                            {getLabStage(selectedOS, externalAssembly) === 'oculos_montado' ? <PackageCheck className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+                                            {getLabStage(selectedOS, externalAssembly) === 'oculos_montado' ? 'Ir para Entrega' : 'Abrir OS Completa'}
                                         </button>
 
                                         <button

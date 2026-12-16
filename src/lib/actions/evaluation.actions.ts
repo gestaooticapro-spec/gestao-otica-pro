@@ -1,5 +1,6 @@
 'use server'
 
+import { startPreSale } from '@/lib/server/pre-sales'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createAdminClient, getProfileByAdmin } from '@/lib/supabase/admin'
@@ -1103,6 +1104,50 @@ export async function createSaleAndServiceOrderFromEvaluation(
       (tenantCommercialOffer?.price_sell != null ? Number(tenantCommercialOffer.price_sell) : 0)
     const itemDescription = tenantCommercialOffer?.display_name || data.displayName
 
+    const snapshot = {
+      source: data.source,
+      resolution_status: tenantCommercialOffer ? 'matched' : 'snapshot_only',
+      tenant_commercial_offer_id: tenantCommercialOffer?.id || null,
+      global_offer_id: data.globalOfferId || tenantCommercialOffer?.global_offer_id || null,
+      display_name: itemDescription,
+      final_price: resolvedPrice,
+      commercial_summary: data.commercialSummary || null,
+      option_snapshot: data.optionSnapshot || null,
+      optical_evaluation_id: evaluation.id,
+    }
+    const obsParts = [
+      data.source === 'deferred'
+        ? 'Venda iniciada pela avaliacao; lente ainda nao definida.'
+        : `Lente escolhida na avaliacao: ${itemDescription}`,
+      data.commercialSummary || evaluation.commercial_recommendation_raw || null,
+      data.source === 'deferred'
+        ? 'Origem: avaliacao optica com decisao comercial pendente.'
+        : data.source === 'ivision'
+          ? 'Origem: sugestao importada do iVision.'
+          : 'Origem: sugestao assistida por IA.',
+    ].filter(Boolean)
+
+    const {data:ownerStore,error:storeError} = await (supabaseAdmin.from('stores') as any)
+      .select('settings').eq('id',data.storeId).eq('tenant_id',auth.tenantId).single()
+    if (storeError || !ownerStore) throw Error('Confira a configuração da loja.')
+    if (ownerStore.settings?.pre_attendance_enabled === true) {
+      if (!auth.userId) throw Error('Abra a avaliação na loja para iniciar o pré-atendimento.')
+      const deferred = data.source==='deferred'
+      const fields = Object.fromEntries(Object.entries(evaluation).filter(([name]) =>
+        name.startsWith('receita_') || ['medida_dnp_od','medida_dnp_oe','medida_altura_od','medida_altura_oe'].includes(name)))
+      const id = await startPreSale(data.storeId,auth.userId,data.employeeId ?? evaluation.employee_id,{
+        action:'save',customer_id:customerId,indicado_por_status:indicatedByStatus,indicado_por:indicatedByName,
+        evaluation_id:evaluation.id,
+        items:deferred ? [] : [{key:'1',kind:'Lente',description:itemDescription,unit_price:resolvedPrice,quantity:1,unit:'Par',
+          details:{original_price:resolvedPrice,selected_recommendation:snapshot}}],
+        orders:[{key:'1',dependent_id:evaluation.evaluated_dependente_id ?? undefined,fields:{...fields,
+          evaluation_id:evaluation.id,obs_os:obsParts.join('\n\n'),
+          links:deferred ? [] : [{item_id:'1',uso:'lente_od'},{item_id:'1',uso:'lente_oe'}]}}]
+      })
+      return {success:true,message:'Pré-atendimento iniciado.',data:{vendaId:id,serviceOrderId:0,vendaItemId:null,
+        tenantCommercialOfferId:tenantCommercialOffer?.id ?? null}}
+    }
+
     const { data: venda, error: vendaError } = await (supabaseAdmin.from('vendas') as any)
       .insert({
         tenant_id: auth.tenantId,
@@ -1122,17 +1167,6 @@ export async function createSaleAndServiceOrderFromEvaluation(
     if (vendaError || !venda) throw vendaError || new Error('Falha ao criar venda.')
     createdVendaId = venda.id
 
-    const snapshot = {
-      source: data.source,
-      resolution_status: tenantCommercialOffer ? 'matched' : 'snapshot_only',
-      tenant_commercial_offer_id: tenantCommercialOffer?.id || null,
-      global_offer_id: data.globalOfferId || tenantCommercialOffer?.global_offer_id || null,
-      display_name: itemDescription,
-      final_price: resolvedPrice,
-      commercial_summary: data.commercialSummary || null,
-      option_snapshot: data.optionSnapshot || null,
-      optical_evaluation_id: evaluation.id,
-    }
 
     let vendaItem: { id: number } | null = null
 
@@ -1163,17 +1197,6 @@ export async function createSaleAndServiceOrderFromEvaluation(
       createdVendaItemId = insertedVendaItem.id
     }
 
-    const obsParts = [
-      data.source === 'deferred'
-        ? 'Venda iniciada pela avaliacao; lente ainda nao definida.'
-        : `Lente escolhida na avaliacao: ${itemDescription}`,
-      data.commercialSummary || evaluation.commercial_recommendation_raw || null,
-      data.source === 'deferred'
-        ? 'Origem: avaliacao optica com decisao comercial pendente.'
-        : data.source === 'ivision'
-          ? 'Origem: sugestao importada do iVision.'
-          : 'Origem: sugestao assistida por IA.',
-    ].filter(Boolean)
 
     const { data: serviceOrder, error: osError } = await (supabaseAdmin.from('service_orders') as any)
       .insert({

@@ -1,4 +1,5 @@
 'use client'
+import { useExternalAssembly } from '@/lib/contexts/StoreModulesContext'
 
 import { getGavetaItems } from '@/lib/actions/gaveta.actions'
 import Link from 'next/link'
@@ -12,7 +13,8 @@ export default function GavetaPage(
     params: { storeId: string }
   }
 ) {
-  const params = props.params;
+  const externalAssembly = useExternalAssembly()
+    const params = props.params;
   const storeId = parseInt(params.storeId)
   const [itens, setItens] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -104,7 +106,7 @@ export default function GavetaPage(
             <p className="text-lg font-bold text-slate-400">A gaveta está vazia!</p>
             <p className="text-sm mt-1">Todos os óculos prontos já foram entregues.</p>
             <p className="text-xs text-amber-400/80 mt-4 bg-amber-500/10 px-4 py-2 rounded-lg border border-amber-500/20 max-w-sm text-center">
-              💡 Se houver óculos físicos na gaveta, verifique se foram marcados como <strong>"Montado"</strong> na Ordem de Serviço.
+              💡 Se houver óculos físicos na gaveta, verifique se foram marcados como <strong>{externalAssembly ? 'Chegou' : 'Montado'}</strong> na Ordem de Serviço.
             </p>
           </div>
         ) : (
@@ -151,7 +153,7 @@ export default function GavetaPage(
                         </p>
                       )}
                       <p className="text-xs text-slate-500 pl-7 mt-1">
-                        Montado em: {new Date(item.dt_montado_em).toLocaleDateString('pt-BR')}
+                        {externalAssembly ? 'Chegou em' : 'Montado em'}: {new Date(item.dt_montado_em).toLocaleDateString('pt-BR')}
                       </p>
                     </div>
 

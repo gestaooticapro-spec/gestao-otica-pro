@@ -135,6 +135,7 @@ export type OSContext = {
 }
 
 export type NfcAction =
+  | 'REGISTRAR_PEDIDO'
   | 'LENTE_CHEGOU'
   | 'MONTAGEM_CONCLUIDA'
   | 'RECEBER_NA_LOJA'
@@ -146,6 +147,7 @@ export type TrayContextResult = {
   tray?: TrayData
   os?: OSContext
   nextAction?:
+    | 'REGISTRAR_PEDIDO'
     | 'VINCULAR_OS'
     | 'LENTE_CHEGOU'
     | 'MONTAGEM_LAB_CONCLUIDA'
@@ -485,14 +487,17 @@ export async function getTrayContext(
     }
   }
 
+  const {data:store} = await (createAdminClient().from('stores') as any).select('settings').eq('id',storeId).maybeSingle()
+  if (!store) return { success:false, message:'Não foi possível verificar o fluxo da loja.' }
+  const simplified = store.settings?.has_own_lab === false
   const nextAction = ({
-    falta_pedir: 'LENTE_CHEGOU',
-    lentes_pedidas: 'LENTE_CHEGOU',
+    falta_pedir: simplified ? 'REGISTRAR_PEDIDO' : 'LENTE_CHEGOU',
+    lentes_pedidas: simplified ? 'RECEBIMENTO_NA_LOJA' : 'LENTE_CHEGOU',
     lentes_chegaram: 'MONTAGEM_CONCLUIDA',
     montagem_externa: 'MONTAGEM_LAB_CONCLUIDA',
     aguardando_retorno: 'RECEBIMENTO_NA_LOJA',
     oculos_montado: 'PRONTO',
-  } as const)[getLabStage(osData)]
+  } as const)[getLabStage(osData, simplified)]
 
   const os: OSContext = {
     id: osData.id,
@@ -604,6 +609,7 @@ export async function advanceOsStatus(
   }
 
   const allowedActions: NfcAction[] = [
+    'REGISTRAR_PEDIDO',
     'LENTE_CHEGOU',
     'MONTAGEM_CONCLUIDA',
     'RECEBER_NA_LOJA',

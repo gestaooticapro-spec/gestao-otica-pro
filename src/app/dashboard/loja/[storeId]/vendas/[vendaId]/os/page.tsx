@@ -1,6 +1,9 @@
 
 "use client"
+import { useExternalAssembly } from '@/lib/contexts/StoreModulesContext'
 
+import { NearPrescription } from '@/components/NearPrescription'
+import { loadedNear, nearValues } from '@/lib/near-prescription'
 import { useState, useEffect, useCallback, useRef, useTransition } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
 import { useFormState, useFormStatus } from 'react-dom'
@@ -273,6 +276,7 @@ function ServiceOrderFormContent({
     venda
 }: FormProps) {
 
+    const externalAssembly = useExternalAssembly()
     const searchParams = useSearchParams()
     const targetOsId = searchParams.get('os_id')
     const returnTo = searchParams.get('returnTo')
@@ -329,9 +333,15 @@ function ServiceOrderFormContent({
     // Receita
     const [longeOdEsf, setLongeOdEsf] = useState(''); const [longeOdCil, setLongeOdCil] = useState(''); const [longeOdEixo, setLongeOdEixo] = useState('')
     const [longeOeEsf, setLongeOeEsf] = useState(''); const [longeOeCil, setLongeOeCil] = useState(''); const [longeOeEixo, setLongeOeEixo] = useState('')
-    const [pertoOdEsf, setPertoOdEsf] = useState(''); const [pertoOdCil, setPertoOdCil] = useState(''); const [pertoOdEixo, setPertoOdEixo] = useState('')
-    const [pertoOeEsf, setPertoOeEsf] = useState(''); const [pertoOeCil, setPertoOeCil] = useState(''); const [pertoOeEixo, setPertoOeEixo] = useState('')
+    const [near, setNear] = useState(() => loadedNear())
+    const editDistance = (setter: (value: string) => void) => (value: string) => {
+        setNear(previous => previous.preserveBlanks ? { manual: previous.manual } : previous)
+        setter(value)
+    }
     const [adicao, setAdicao] = useState('')
+    const distance = { od_esferico: longeOdEsf, od_cilindrico: longeOdCil, od_eixo: longeOdEixo,
+        oe_esferico: longeOeEsf, oe_cilindrico: longeOeCil, oe_eixo: longeOeEixo }
+    const calculatedNear = nearValues(distance, adicao, near)
 
     // Medidas
     const [medH, setMedH] = useState(''); const [medV, setMedV] = useState(''); const [medDiag, setMedDiag] = useState(''); const [medPonte, setMedPonte] = useState('')
@@ -431,12 +441,7 @@ function ServiceOrderFormContent({
         setLongeOeEsf(recipe?.receita_longe_oe_esferico ?? '')
         setLongeOeCil(recipe?.receita_longe_oe_cilindrico ?? '')
         setLongeOeEixo(recipe?.receita_longe_oe_eixo ?? '')
-        setPertoOdEsf(recipe?.receita_perto_od_esferico ?? '')
-        setPertoOdCil(recipe?.receita_perto_od_cilindrico ?? '')
-        setPertoOdEixo(recipe?.receita_perto_od_eixo ?? '')
-        setPertoOeEsf(recipe?.receita_perto_oe_esferico ?? '')
-        setPertoOeCil(recipe?.receita_perto_oe_cilindrico ?? '')
-        setPertoOeEixo(recipe?.receita_perto_oe_eixo ?? '')
+        setNear(loadedNear(recipe))
         setAdicao(recipe?.receita_adicao ?? '')
         setDnpOd(recipe?.medida_dnp_od ?? '')
         setDnpOe(recipe?.medida_dnp_oe ?? '')
@@ -501,7 +506,7 @@ function ServiceOrderFormContent({
         setPrescriptionDate('')
         setDependenteId(''); setOftalmologistaId(''); setLenteOdItemId(''); setLenteOeItemId(''); setArmacaoItemId('')
         setLongeOdEsf(''); setLongeOdCil(''); setLongeOdEixo(''); setLongeOeEsf(''); setLongeOeCil(''); setLongeOeEixo('')
-        setPertoOdEsf(''); setPertoOdCil(''); setPertoOdEixo(''); setPertoOeEsf(''); setPertoOeCil(''); setPertoOeEixo(''); setAdicao('')
+        setNear(loadedNear()); setAdicao('')
         setMedH(''); setMedV(''); setMedDiag(''); setMedPonte(''); setDnpOd(''); setDnpOe(''); setAltOd(''); setAltOe(''); setDiametro('')
         setDiamOd(''); setDiamOe(''); setPalpebraOd(''); setPalpebraOe(''); setTipoLente(''); setFotoMedicaoUrl(''); setTokenLab(null)
         setDtPedido(''); setPedidoPorId(''); setLabNome(''); setDtChegou(''); setDtMontado(''); setDtEntregue(''); setDtPrometido(''); setObsOs('')
@@ -528,8 +533,7 @@ function ServiceOrderFormContent({
             const linkArmacao = os.links?.find((l: any) => l.uso_na_os === 'armacao'); setArmacaoItemId(linkArmacao?.venda_item_id.toString() ?? '')
             setLongeOdEsf(os.receita_longe_od_esferico ?? ''); setLongeOdCil(os.receita_longe_od_cilindrico ?? ''); setLongeOdEixo(os.receita_longe_od_eixo ?? '')
             setLongeOeEsf(os.receita_longe_oe_esferico ?? ''); setLongeOeCil(os.receita_longe_oe_cilindrico ?? ''); setLongeOeEixo(os.receita_longe_oe_eixo ?? '')
-            setPertoOdEsf(os.receita_perto_od_esferico ?? ''); setPertoOdCil(os.receita_perto_od_cilindrico ?? ''); setPertoOdEixo(os.receita_perto_od_eixo ?? '')
-            setPertoOeEsf(os.receita_perto_oe_esferico ?? ''); setPertoOeCil(os.receita_perto_oe_cilindrico ?? ''); setPertoOeEixo(os.receita_perto_oe_eixo ?? '')
+            setNear(loadedNear(os))
             setAdicao(os.receita_adicao ?? '')
             setMedH(os.medida_horizontal ?? ''); setMedV(os.medida_vertical ?? ''); setMedDiag(os.medida_diagonal ?? ''); setMedPonte(os.medida_ponte ?? '')
             setDnpOd(os.medida_dnp_od ?? ''); setDnpOe(os.medida_dnp_oe ?? ''); setAltOd(os.medida_altura_od ?? ''); setAltOe(os.medida_altura_oe ?? ''); setDiametro(os.medida_diametro ?? '')
@@ -593,6 +597,7 @@ function ServiceOrderFormContent({
             manualPrescription.skipPendingImport()
             setLongeOdEsf(data.receita_longe_od_esferico || ''); setLongeOdCil(data.receita_longe_od_cilindrico || ''); setLongeOdEixo(data.receita_longe_od_eixo || '');
             setLongeOeEsf(data.receita_longe_oe_esferico || ''); setLongeOeCil(data.receita_longe_oe_cilindrico || ''); setLongeOeEixo(data.receita_longe_oe_eixo || '');
+            setNear(loadedNear(data))
             setAdicao(data.receita_adicao || ''); setDnpOd(data.medida_dnp_od || ''); setDnpOe(data.medida_dnp_oe || '');
             setIsHistoryModalOpen(false);
         }
@@ -616,12 +621,12 @@ function ServiceOrderFormContent({
                 currentReceitaLongeOeEsferico: longeOeEsf || null,
                 currentReceitaLongeOeCilindrico: longeOeCil || null,
                 currentReceitaLongeOeEixo: longeOeEixo || null,
-                currentReceitaPertoOdEsferico: pertoOdEsf || null,
-                currentReceitaPertoOdCilindrico: pertoOdCil || null,
-                currentReceitaPertoOdEixo: pertoOdEixo || null,
-                currentReceitaPertoOeEsferico: pertoOeEsf || null,
-                currentReceitaPertoOeCilindrico: pertoOeCil || null,
-                currentReceitaPertoOeEixo: pertoOeEixo || null,
+                currentReceitaPertoOdEsferico: calculatedNear.od_esferico || null,
+                currentReceitaPertoOdCilindrico: calculatedNear.od_cilindrico || null,
+                currentReceitaPertoOdEixo: calculatedNear.od_eixo || null,
+                currentReceitaPertoOeEsferico: calculatedNear.oe_esferico || null,
+                currentReceitaPertoOeCilindrico: calculatedNear.oe_cilindrico || null,
+                currentReceitaPertoOeEixo: calculatedNear.oe_eixo || null,
                 currentReceitaAdicao: adicao || null,
                 currentMedidaDnpOd: dnpOd || null,
                 currentMedidaDnpOe: dnpOe || null,
@@ -645,12 +650,14 @@ function ServiceOrderFormContent({
             setLongeOeEsf(result.data.receitaLongeOeEsferico || '')
             setLongeOeCil(result.data.receitaLongeOeCilindrico || '')
             setLongeOeEixo(result.data.receitaLongeOeEixo || '')
-            setPertoOdEsf(result.data.receitaPertoOdEsferico || '')
-            setPertoOdCil(result.data.receitaPertoOdCilindrico || '')
-            setPertoOdEixo(result.data.receitaPertoOdEixo || '')
-            setPertoOeEsf(result.data.receitaPertoOeEsferico || '')
-            setPertoOeCil(result.data.receitaPertoOeCilindrico || '')
-            setPertoOeEixo(result.data.receitaPertoOeEixo || '')
+            setNear(loadedNear({
+                receita_perto_od_esferico: result.data.receitaPertoOdEsferico,
+                receita_perto_od_cilindrico: result.data.receitaPertoOdCilindrico,
+                receita_perto_od_eixo: result.data.receitaPertoOdEixo,
+                receita_perto_oe_esferico: result.data.receitaPertoOeEsferico,
+                receita_perto_oe_cilindrico: result.data.receitaPertoOeCilindrico,
+                receita_perto_oe_eixo: result.data.receitaPertoOeEixo,
+            }))
             setAdicao(result.data.receitaAdicao || '')
             setDnpOd(result.data.medidaDnpOd || '')
             setDnpOe(result.data.medidaDnpOe || '')
@@ -1121,7 +1128,7 @@ ${tokenLab ? `\nFoto das medidas:\nhttps://gestao-otica-pro.vercel.app/lab/${tok
                                         )}
                                         <button
                                             type="button"
-                                            onClick={() => { setLongeOdEsf('+0,00'); setLongeOdCil('+0,00'); setLongeOdEixo('0'); setLongeOeEsf('+0,00'); setLongeOeCil('+0,00'); setLongeOeEixo('0'); setAdicao('+0,00'); }}
+                                            onClick={() => { editDistance(setLongeOdEsf)('+0,00'); setLongeOdCil('+0,00'); setLongeOdEixo('0'); setLongeOeEsf('+0,00'); setLongeOeCil('+0,00'); setLongeOeEixo('0'); setAdicao('+0,00'); }}
                                             className="text-[10px] font-bold text-slate-400 border border-white/10 hover:bg-white/5 hover:text-white px-3 py-1 rounded-lg transition-colors uppercase tracking-wide"
                                         >
                                             <FileDown className="h-3 w-3 inline mr-1" /> Zerar
@@ -1194,9 +1201,9 @@ ${tokenLab ? `\nFoto das medidas:\nhttps://gestao-otica-pro.vercel.app/lab/${tok
                                         {/* OD */}
                                         <div className="grid grid-cols-7 gap-2 mb-3 items-center p-3 bg-black/20 rounded-xl border border-white/5 shadow-inner">
                                             <div className="col-span-1 font-black text-right pr-3 text-xl text-cyan-400">OD</div>
-                                            <div className="col-span-2"><DegreeInput name="receita_longe_od_esferico" value={longeOdEsf} onChange={setLongeOdEsf} className={gridInput} /></div>
-                                            <div className="col-span-2"><DegreeInput name="receita_longe_od_cilindrico" value={longeOdCil} onChange={setLongeOdCil} className={gridInput} /></div>
-                                            <div className="col-span-2"><input name="receita_longe_od_eixo" value={longeOdEixo} onChange={e => setLongeOdEixo(e.target.value)} className={gridInput} placeholder="0º" /></div>
+                                            <div className="col-span-2"><DegreeInput name="receita_longe_od_esferico" value={longeOdEsf} onChange={editDistance(setLongeOdEsf)} className={gridInput} /></div>
+                                            <div className="col-span-2"><DegreeInput name="receita_longe_od_cilindrico" value={longeOdCil} onChange={editDistance(setLongeOdCil)} className={gridInput} /></div>
+                                            <div className="col-span-2"><input name="receita_longe_od_eixo" value={longeOdEixo} onChange={e => editDistance(setLongeOdEixo)(e.target.value)} className={gridInput} placeholder="0º" /></div>
                                         </div>
 
                                         <StockBadge matches={oeMatches} label="OE" onOpen={() => setStockModalOpen('OE')} />
@@ -1209,9 +1216,9 @@ ${tokenLab ? `\nFoto das medidas:\nhttps://gestao-otica-pro.vercel.app/lab/${tok
                                         {/* OE */}
                                         <div className="grid grid-cols-7 gap-2 mb-3 items-center p-3 bg-black/20 rounded-xl border border-white/5 shadow-inner">
                                             <div className="col-span-1 font-black text-right pr-3 text-xl text-cyan-400">OE</div>
-                                            <div className="col-span-2"><DegreeInput name="receita_longe_oe_esferico" value={longeOeEsf} onChange={setLongeOeEsf} className={gridInput} /></div>
-                                            <div className="col-span-2"><DegreeInput name="receita_longe_oe_cilindrico" value={longeOeCil} onChange={setLongeOeCil} className={gridInput} /></div>
-                                            <div className="col-span-2"><input name="receita_longe_oe_eixo" value={longeOeEixo} onChange={e => setLongeOeEixo(e.target.value)} className={gridInput} placeholder="0º" /></div>
+                                            <div className="col-span-2"><DegreeInput name="receita_longe_oe_esferico" value={longeOeEsf} onChange={editDistance(setLongeOeEsf)} className={gridInput} /></div>
+                                            <div className="col-span-2"><DegreeInput name="receita_longe_oe_cilindrico" value={longeOeCil} onChange={editDistance(setLongeOeCil)} className={gridInput} /></div>
+                                            <div className="col-span-2"><input name="receita_longe_oe_eixo" value={longeOeEixo} onChange={e => editDistance(setLongeOeEixo)(e.target.value)} className={gridInput} placeholder="0º" /></div>
                                         </div>
                                     </div>
 
@@ -1223,30 +1230,15 @@ ${tokenLab ? `\nFoto das medidas:\nhttps://gestao-otica-pro.vercel.app/lab/${tok
                                                 <DegreeInput
                                                     name="receita_adicao"
                                                     value={adicao}
-                                                    onChange={setAdicao}
+                                                    onChange={editDistance(setAdicao)}
                                                     className="w-full bg-transparent text-center font-bold text-white text-xl placeholder-slate-700 h-full min-h-[80px]"
                                                 />
                                             </div>
                                         </div>
                                     </div>
                                 </div>
-                                <details open={Boolean(pertoOdEsf || pertoOdCil || pertoOdEixo || pertoOeEsf || pertoOeCil || pertoOeEixo)}
-                                    className="mt-3 space-y-2 rounded-lg border border-white/10 p-2">
-                                    <summary className="cursor-pointer text-xs font-bold text-cyan-200">Grau para perto</summary>
-                                    <div className="grid grid-cols-[auto_repeat(3,minmax(0,1fr))] items-center gap-1 text-center text-xs text-slate-400">
-                                        <span /><span>ESF</span><span>CIL</span><span>EIXO</span>
-                                        <span>OD</span>
-                                        <DegreeInput name="receita_perto_od_esferico" value={pertoOdEsf} onChange={setPertoOdEsf} className={gridInput} />
-                                        <DegreeInput name="receita_perto_od_cilindrico" value={pertoOdCil} onChange={setPertoOdCil} className={gridInput} />
-                                        <input name="receita_perto_od_eixo" value={pertoOdEixo}
-                                            onChange={event => setPertoOdEixo(event.target.value)} className={gridInput} aria-label="Eixo para perto OD" />
-                                        <span>OE</span>
-                                        <DegreeInput name="receita_perto_oe_esferico" value={pertoOeEsf} onChange={setPertoOeEsf} className={gridInput} />
-                                        <DegreeInput name="receita_perto_oe_cilindrico" value={pertoOeCil} onChange={setPertoOeCil} className={gridInput} />
-                                        <input name="receita_perto_oe_eixo" value={pertoOeEixo}
-                                            onChange={event => setPertoOeEixo(event.target.value)} className={gridInput} aria-label="Eixo para perto OE" />
-                                    </div>
-                                </details>
+                                <NearPrescription state={near} onChange={setNear} inputClass={gridInput} addition={adicao}
+                                    distance={distance} />
                             </div>
                             {/* CARD TEAL (PRAZOS) */}
                             <div className={cardTeal}>
@@ -1303,7 +1295,7 @@ ${tokenLab ? `\nFoto das medidas:\nhttps://gestao-otica-pro.vercel.app/lab/${tok
                                     </div>
                                     <div><label className={labelAmber}>Laboratório</label><input type="text" name="lab_nome" value={labNome} onChange={e => setLabNome(e.target.value)} className={inputStyle} placeholder="Ex: Hoya" /></div>
 
-                                    <div className="col-span-2 flex gap-6 pt-1">
+                                    {!externalAssembly && <div className="col-span-2 flex gap-6 pt-1">
                                         <label className="flex items-center gap-2 cursor-pointer select-none">
                                             <input type="checkbox" name="armacao_com_cliente" checked={armacaoComCliente} onChange={e => setArmacaoComCliente(e.target.checked)} className="w-4 h-4 rounded accent-emerald-500" />
                                             <span className="text-xs font-medium text-slate-300">Armação com o cliente</span>
@@ -1312,11 +1304,11 @@ ${tokenLab ? `\nFoto das medidas:\nhttps://gestao-otica-pro.vercel.app/lab/${tok
                                             <input type="checkbox" name="os_enviada_ao_lab" checked={osEnviadaAoLab} onChange={e => setOsEnviadaAoLab(e.target.checked)} className="w-4 h-4 rounded accent-sky-500" />
                                             <span className="text-xs font-medium text-slate-300">OS enviada ao laboratório para montagem</span>
                                         </label>
-                                    </div>
+                                    </div>}
                                     <div aria-hidden="true" />
 
-                                    <div><label className={labelAmber}>Lente Chegou</label><input type="datetime-local" name="dt_lente_chegou" value={dtChegou} onChange={e => setDtChegou(e.target.value)} className={inputStyle} /></div>
-                                    <div><label className={labelAmber}>Montado Em</label><input type="datetime-local" name="dt_montado_em" value={dtMontado} onChange={e => setDtMontado(e.target.value)} className={inputStyle} /></div>
+                                    {!externalAssembly && <div><label className={labelAmber}>Lente Chegou</label><input type="datetime-local" name="dt_lente_chegou" value={dtChegou} onChange={e => setDtChegou(e.target.value)} className={inputStyle} /></div>}
+                                    <div><label className={labelAmber}>{externalAssembly ? 'Chegou' : 'Montado Em'}</label><input type="datetime-local" name="dt_montado_em" value={dtMontado} onChange={e => setDtMontado(e.target.value)} className={inputStyle} /></div>
                                     <div><label className={labelAmber}>Entregue</label><input type="datetime-local" name="dt_entregue_em" value={dtEntregue} onChange={e => setDtEntregue(e.target.value)} className={inputStyle} /></div>
                                 </div>
                             </div>

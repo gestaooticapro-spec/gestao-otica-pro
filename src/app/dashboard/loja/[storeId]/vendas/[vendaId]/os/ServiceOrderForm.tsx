@@ -1,6 +1,9 @@
 // ARQUIVO: src/app/dashboard/loja/[storeId]/vendas/[vendaId]/os/ServiceOrderForm.tsx
 'use client'
+import { useExternalAssembly } from '@/lib/contexts/StoreModulesContext'
 
+import { NearPrescription } from '@/components/NearPrescription'
+import { loadedNear } from '@/lib/near-prescription'
 import {
     useState,
     useEffect,
@@ -301,6 +304,7 @@ export default function ServiceOrderFormContent({
 }: ServiceOrderFormProps) {
 
     const router = useRouter()
+    const externalAssembly = useExternalAssembly()
     const searchParams = useSearchParams()
     const targetOsId = searchParams.get('os_id')
 
@@ -335,8 +339,11 @@ export default function ServiceOrderFormContent({
     // Receita
     const [longeOdEsf, setLongeOdEsf] = useState(''); const [longeOdCil, setLongeOdCil] = useState(''); const [longeOdEixo, setLongeOdEixo] = useState('')
     const [longeOeEsf, setLongeOeEsf] = useState(''); const [longeOeCil, setLongeOeCil] = useState(''); const [longeOeEixo, setLongeOeEixo] = useState('')
-    const [pertoOdEsf, setPertoOdEsf] = useState(''); const [pertoOdCil, setPertoOdCil] = useState(''); const [pertoOdEixo, setPertoOdEixo] = useState('')
-    const [pertoOeEsf, setPertoOeEsf] = useState(''); const [pertoOeCil, setPertoOeCil] = useState(''); const [pertoOeEixo, setPertoOeEixo] = useState('')
+    const [near, setNear] = useState(() => loadedNear())
+    const editDistance = (setter: (value: string) => void) => (value: string) => {
+        setNear(previous => previous.preserveBlanks ? { manual: previous.manual } : previous)
+        setter(value)
+    }
     const [adicao, setAdicao] = useState('')
 
     // Medidas
@@ -494,7 +501,7 @@ Obs.: ${obsOs}`.trim();
     const resetForm = useCallback(() => {
         setDependenteId(''); setOftalmologistaId(''); setLenteOdItemId(''); setLenteOeItemId(''); setArmacaoItemId('')
         setLongeOdEsf(''); setLongeOdCil(''); setLongeOdEixo(''); setLongeOeEsf(''); setLongeOeCil(''); setLongeOeEixo('')
-        setPertoOdEsf(''); setPertoOdCil(''); setPertoOdEixo(''); setPertoOeEsf(''); setPertoOeCil(''); setPertoOeEixo(''); setAdicao('')
+        setNear(loadedNear()); setAdicao('')
         setMedH(''); setMedV(''); setMedDiag(''); setMedPonte(''); setDnpOd(''); setDnpOe(''); setAltOd(''); setAltOe(''); setDiametro('')
         setDiamOd(''); setDiamOe(''); setPalpebraOd(''); setPalpebraOe(''); setTipoLente(''); setFotoMedicaoUrl('')
         setDtPedido(''); setPedidoPorId(''); setLabNome(''); setDtChegou(''); setDtMontado(''); setDtEntregue(''); setDtPrometido(''); setObsOs('')
@@ -511,8 +518,7 @@ Obs.: ${obsOs}`.trim();
             const linkArmacao = os.links?.find((l: any) => l.uso_na_os === 'armacao'); setArmacaoItemId(linkArmacao?.venda_item_id.toString() ?? '')
             setLongeOdEsf(os.receita_longe_od_esferico ?? ''); setLongeOdCil(os.receita_longe_od_cilindrico ?? ''); setLongeOdEixo(os.receita_longe_od_eixo ?? '')
             setLongeOeEsf(os.receita_longe_oe_esferico ?? ''); setLongeOeCil(os.receita_longe_oe_cilindrico ?? ''); setLongeOeEixo(os.receita_longe_oe_eixo ?? '')
-            setPertoOdEsf(os.receita_perto_od_esferico ?? ''); setPertoOdCil(os.receita_perto_od_cilindrico ?? ''); setPertoOdEixo(os.receita_perto_od_eixo ?? '')
-            setPertoOeEsf(os.receita_perto_oe_esferico ?? ''); setPertoOeCil(os.receita_perto_oe_cilindrico ?? ''); setPertoOeEixo(os.receita_perto_oe_eixo ?? '')
+            setNear(loadedNear(os))
             setAdicao(os.receita_adicao ?? '')
             setMedH(os.medida_horizontal ?? ''); setMedV(os.medida_vertical ?? ''); setMedDiag(os.medida_diagonal ?? ''); setMedPonte(os.medida_ponte ?? '')
             setDnpOd(os.medida_dnp_od ?? ''); setDnpOe(os.medida_dnp_oe ?? ''); setAltOd(os.medida_altura_od ?? ''); setAltOe(os.medida_altura_oe ?? ''); setDiametro(os.medida_diametro ?? '')
@@ -553,6 +559,7 @@ Obs.: ${obsOs}`.trim();
         if (confirm("Deseja preencher os campos com os dados desta receita antiga?")) {
             setLongeOdEsf(data.receita_longe_od_esferico || ''); setLongeOdCil(data.receita_longe_od_cilindrico || ''); setLongeOdEixo(data.receita_longe_od_eixo || '');
             setLongeOeEsf(data.receita_longe_oe_esferico || ''); setLongeOeCil(data.receita_longe_oe_cilindrico || ''); setLongeOeEixo(data.receita_longe_oe_eixo || '');
+            setNear(loadedNear(data))
             setAdicao(data.receita_adicao || ''); setDnpOd(data.medida_dnp_od || ''); setDnpOe(data.medida_dnp_oe || '');
             setIsHistoryModalOpen(false);
         }
@@ -800,7 +807,7 @@ Obs.: ${obsOs}`.trim();
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={() => { setLongeOdEsf('+0,00'); setLongeOdCil('+0,00'); setLongeOdEixo('0'); setLongeOeEsf('+0,00'); setLongeOeCil('+0,00'); setLongeOeCil('+0,00'); setLongeOeEixo('0'); }}
+                                            onClick={() => { editDistance(setLongeOdEsf)('+0,00'); setLongeOdCil('+0,00'); setLongeOdEixo('0'); setLongeOeEsf('+0,00'); setLongeOeCil('+0,00'); setLongeOeCil('+0,00'); setLongeOeEixo('0'); }}
                                             className="text-[10px] font-bold text-slate-400 border border-white/10 hover:bg-white/5 hover:text-white px-3 py-1 rounded-lg transition-colors uppercase tracking-wide"
                                         >
                                             <FileDown className="h-3 w-3 inline mr-1" /> Zerar
@@ -817,9 +824,9 @@ Obs.: ${obsOs}`.trim();
                                 {/* OD */}
                                 <div className="grid grid-cols-7 gap-2 mb-3 items-center p-3 bg-black/20 rounded-xl border border-white/5 shadow-inner">
                                     <div className="col-span-1 font-black text-right pr-3 text-xl text-cyan-400">OD</div>
-                                    <div className="col-span-2"><DegreeInput name="receita_longe_od_esferico" value={longeOdEsf} onChange={setLongeOdEsf} className={gridInput} /></div>
-                                    <div className="col-span-2"><DegreeInput name="receita_longe_od_cilindrico" value={longeOdCil} onChange={setLongeOdCil} className={gridInput} /></div>
-                                    <div className="col-span-2"><input name="receita_longe_od_eixo" value={longeOdEixo} onChange={e => setLongeOdEixo(e.target.value)} className={gridInput} placeholder="0º" /></div>
+                                    <div className="col-span-2"><DegreeInput name="receita_longe_od_esferico" value={longeOdEsf} onChange={editDistance(setLongeOdEsf)} className={gridInput} /></div>
+                                    <div className="col-span-2"><DegreeInput name="receita_longe_od_cilindrico" value={longeOdCil} onChange={editDistance(setLongeOdCil)} className={gridInput} /></div>
+                                    <div className="col-span-2"><input name="receita_longe_od_eixo" value={longeOdEixo} onChange={e => editDistance(setLongeOdEixo)(e.target.value)} className={gridInput} placeholder="0º" /></div>
                                 </div>
 
                                 <StockBadge matches={oeMatches} label="OE" onOpen={() => setStockModalOpen('OE')} />
@@ -827,17 +834,20 @@ Obs.: ${obsOs}`.trim();
                                 {/* OE */}
                                 <div className="grid grid-cols-7 gap-2 mb-3 items-center p-3 bg-black/20 rounded-xl border border-white/5 shadow-inner">
                                     <div className="col-span-1 font-black text-right pr-3 text-xl text-cyan-400">OE</div>
-                                    <div className="col-span-2"><DegreeInput name="receita_longe_oe_esferico" value={longeOeEsf} onChange={setLongeOeEsf} className={gridInput} /></div>
-                                    <div className="col-span-2"><DegreeInput name="receita_longe_oe_cilindrico" value={longeOeCil} onChange={setLongeOeCil} className={gridInput} /></div>
-                                    <div className="col-span-2"><input name="receita_longe_oe_eixo" value={longeOeEixo} onChange={e => setLongeOeEixo(e.target.value)} className={gridInput} placeholder="0º" /></div>
+                                    <div className="col-span-2"><DegreeInput name="receita_longe_oe_esferico" value={longeOeEsf} onChange={editDistance(setLongeOeEsf)} className={gridInput} /></div>
+                                    <div className="col-span-2"><DegreeInput name="receita_longe_oe_cilindrico" value={longeOeCil} onChange={editDistance(setLongeOeCil)} className={gridInput} /></div>
+                                    <div className="col-span-2"><input name="receita_longe_oe_eixo" value={longeOeEixo} onChange={e => editDistance(setLongeOeEixo)(e.target.value)} className={gridInput} placeholder="0º" /></div>
                                 </div>
 
                                 <div className="flex justify-center mt-3">
                                     <div className="w-40 bg-white/5 border border-white/10 p-3 rounded-xl text-center shadow-lg">
                                         <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1 tracking-wider">Adição</label>
-                                        <DegreeInput name="receita_adicao" value={adicao} onChange={setAdicao} className={`${gridInput} h-10 text-2xl font-black bg-transparent border-transparent text-emerald-400 focus:ring-0`} placeholder="+0.00" />
+                                        <DegreeInput name="receita_adicao" value={adicao} onChange={editDistance(setAdicao)} className={`${gridInput} h-10 text-2xl font-black bg-transparent border-transparent text-emerald-400 focus:ring-0`} placeholder="+0.00" />
                                     </div>
                                 </div>
+                                <NearPrescription state={near} onChange={setNear} inputClass={gridInput} addition={adicao}
+                                distance={{ od_esferico: longeOdEsf, od_cilindrico: longeOdCil, od_eixo: longeOdEixo,
+                                    oe_esferico: longeOeEsf, oe_cilindrico: longeOeCil, oe_eixo: longeOeEixo }} />
                             </div>
 
                             {/* CARD PRAZOS */}
@@ -890,8 +900,8 @@ Obs.: ${obsOs}`.trim();
                                     </div>
                                     <div><label className={labelStyle}>Laboratório</label><input type="text" name="lab_nome" value={labNome} onChange={e => setLabNome(e.target.value)} className={inputStyle} placeholder="Ex: Hoya" /></div>
 
-                                    <div><label className={labelStyle}>Lente Chegou</label><input type="datetime-local" name="dt_lente_chegou" value={dtChegou} onChange={e => setDtChegou(e.target.value)} className={inputStyle} /></div>
-                                    <div><label className={labelStyle}>Montado Em</label><input type="datetime-local" name="dt_montado_em" value={dtMontado} onChange={e => setDtMontado(e.target.value)} className={inputStyle} /></div>
+                                    {!externalAssembly && <div><label className={labelStyle}>Lente Chegou</label><input type="datetime-local" name="dt_lente_chegou" value={dtChegou} onChange={e => setDtChegou(e.target.value)} className={inputStyle} /></div>}
+                                    <div><label className={labelStyle}>{externalAssembly ? 'Chegou' : 'Montado Em'}</label><input type="datetime-local" name="dt_montado_em" value={dtMontado} onChange={e => setDtMontado(e.target.value)} className={inputStyle} /></div>
                                     <div><label className={labelStyle}>Entregue</label><input type="datetime-local" name="dt_entregue_em" value={dtEntregue} onChange={e => setDtEntregue(e.target.value)} className={inputStyle} /></div>
                                 </div>
                             </div>

@@ -936,9 +936,11 @@ async function reserveLensWithAdminContext(params: {
             return { success: false, message: 'Estoque insuficiente para reservar esta lente.' }
         }
 
-        await (supabaseAdmin.from('product_variants') as any)
+        const { data: updated } = await (supabaseAdmin.from('product_variants') as any)
             .update({ estoque_atual: variant.estoque_atual - 1 })
             .eq('id', variantId)
+            .eq('estoque_atual', variant.estoque_atual).select('id').single()
+        if (!updated) return { success: false, message: 'Saldo alterado. Confira o estoque e tente novamente.' }
 
         await (supabaseAdmin as any).rpc('increment_stock', {
             p_product_id: productId,
@@ -950,9 +952,11 @@ async function reserveLensWithAdminContext(params: {
             return { success: false, message: 'Estoque insuficiente para reservar este produto.' }
         }
 
-        await (supabaseAdmin.from('products') as any)
+        const { data: updated } = await (supabaseAdmin.from('products') as any)
             .update({ estoque_atual: product.estoque_atual - 1 })
             .eq('id', productId)
+            .eq('estoque_atual', product.estoque_atual).select('id').single()
+        if (!updated) return { success: false, message: 'Saldo alterado. Confira o estoque e tente novamente.' }
     }
 
     const { error: insertError } = await (supabaseAdmin.from('stock_movements') as any).insert({

@@ -16,11 +16,11 @@ function harness(){
     employees:[{id:5,store_id:2,tenant_id:tenant,is_active:true},{id:6,store_id:1,tenant_id:tenant,is_active:true}],
     vendas:[{id:10,store_id:2,tenant_id:tenant,status:'Em Aberto'}],
     products:[{id:7,store_id:2,tenant_id:tenant},{id:8,store_id:1,tenant_id:tenant}],
-    optical_evaluations:[],venda_itens:[],tenant_commercial_offers:[]}
+    service_orders:[],pre_sales:[],optical_evaluations:[],venda_itens:[],tenant_commercial_offers:[]}
   const client={auth:{getUser:async()=>({data:{user:logged?{id:'user'}:null}})},from(table){
     assert.ok(table in tables,`Unexpected table ${table}`)
     const predicates=[];let op='read',value,single=false
-    const q={select(){return q},eq(k,v){predicates.push(x=>x[k]===v);return q},is(k,v){predicates.push(x=>(x[k]??null)===v);return q},
+    const q={select(){return q},not(k,op,v){assert.equal(op,"is");predicates.push(x=>(x[k]??null)!==v);return q},eq(k,v){predicates.push(x=>x[k]===v);return q},is(k,v){predicates.push(x=>(x[k]??null)===v);return q},
       gte(k,v){predicates.push(x=>x[k]>=v);return q},or(){return q},order(){return q},limit(){return q},
       insert(v){op='insert';value=v;return q},update(v){op='update';value=v;return q},
       single(){single=true;return q},maybeSingle(){single=true;return q},then(resolve,reject){
@@ -29,7 +29,7 @@ function harness(){
         if(op==='update'){for(const row of rows)Object.assign(row,value);writes.push({table,value});return Promise.resolve({data:null,error:null}).then(resolve,reject)}
         reads.push(table);return Promise.resolve({data:single?(rows[0]??null):rows,error:null}).then(resolve,reject)
       }};return q
-    },rpc:async(name,p)=>{rpcs.push({name,p});return {error:null}}}
+    },rpc:async(name,p)=>{rpcs.push({name,p});return {error:null,data:name==='write_pre_sale'?{id:321}:null}}}
   const mocks={
     '@/lib/supabase/server':{createClient:()=>client},
     '@/lib/supabase/admin':{createAdminClient:()=>client,getProfileByAdmin:async()=>profile},
@@ -38,6 +38,13 @@ function harness(){
     'next/cache':{revalidatePath:path=>invalidations.push(path)},
   }
   const module={exports:{}},native=createRequire(import.meta.url)
+  for(const name of ['operational-store','catalog-sale-unit','pre-sales']){
+    const src=readFileSync(new URL('../src/lib/server/'+name+'.ts',import.meta.url),'utf8')
+    const js=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+    const exports={}
+    runInNewContext(js,{exports,crypto,console,require:id=>mocks[id]||{}})
+    mocks['@/lib/server/'+name]=exports
+  }
   runInNewContext(compiled,{module,exports:module.exports,FormData,console,require:id=>mocks[id]||(['zod','node:crypto'].includes(id)?native(id):{})})
   const item=async(overrides={})=>{
     const fd=new FormData()
@@ -48,6 +55,28 @@ function harness(){
   return {actions:module.exports,item,tables,writes,billing,invalidations,reads,rpcs,
     profile:p=>profile=p,logged:v=>logged=v,blocked:v=>blocked=v}
 }
+test('fechar uma promoção com saldo parcial não baixa armação ou lentes novamente',async()=>{
+  const h=harness()
+  for(const item_tipo of ['Armacao','Solar','Lente']){
+    h.tables.venda_itens.push({id:h.tables.venda_itens.length+1,venda_id:10,product_id:7,item_tipo,
+      quantidade:1,unidade:item_tipo==='Lente'?'Par':'Unidade',detalhes_avulsos:{pre_sale_key:'1',pre_sale_missing:1}})
+  }
+  await h.actions.registrarSaidaVenda(10,2,'user',tenant)
+  assert.deepEqual(h.reads,['venda_itens','service_orders'])
+  assert.equal(h.writes.length,0)
+  assert.equal(h.rpcs.length,0)
+})
+test('loja habilitada inicia pré-atendimento com o vendedor e o cliente sem criar venda',async()=>{
+  const h=harness()
+  h.tables.stores[1].settings.pre_attendance_enabled=true
+  const r=await h.actions.createNewVenda(20,5,2)
+  assert.equal(r.success,true,r.message)
+  assert.equal(r.data.id,321)
+  assert.equal(h.writes.length,0)
+  assert.equal(h.rpcs[0].name,'write_pre_sale')
+  assert.equal(h.rpcs[0].p.p_actor,5)
+  assert.equal(h.rpcs[0].p.p_data.customer_id,20)
+})
 test('admin de loja 1 cria venda na loja 2 e avalia cobrança e avaliação nessa loja',async()=>{
   const h=harness(),r=await h.actions.createNewVenda(20,5,2)
   assert.equal(r.success,true,r.message);assert.equal(r.data.store_id,2);assert.equal(r.data.tenant_id,tenant)
@@ -102,7 +131,7 @@ test('lente por unidade conserva conversão de par usando a loja da venda',async
   assert.equal(r.data.valor_total_item,100);assert.equal(r.data.store_id,2)
 })
 test('oferta de tabela ativa pode ser incluída sem produto local, no contexto da venda',async()=>{
-  const h=harness();h.tables.tenant_commercial_offers.push({id:1,store_id:2,global_offer_id:'offer',is_active:true})
+  const h=harness();h.tables.tenant_commercial_offers.push({id:1,store_id:2,global_offer_id:'offer',is_active:true,offer:{sale_unit:'standard'}})
   const r=await h.item({item_tipo:'Lente',catalog_offer_snapshot:JSON.stringify({globalOfferId:'offer',displayName:'Lente tabela',originalPrice:100})})
   assert.equal(r.success,true,r.message);assert.equal(r.data.product_id,null);assert.equal(r.data.store_id,2)
 })

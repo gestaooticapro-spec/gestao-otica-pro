@@ -1,5 +1,6 @@
 'use client';
 
+import MyCommission from './MyCommission'
 import { useEffect, useState, useRef, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import {
     DollarSign, HeartHandshake, Megaphone, Archive, Search, Globe, Printer,
@@ -93,6 +94,7 @@ interface OperatorMenuLojaVaziaProps {
 }
 
 interface RadarData {
+    preAttendance?: boolean;
     vendasEmAberto: number;
     aniversariantes: Aniversariante[];
     entregas: AlertaEntrega[];
@@ -214,12 +216,16 @@ export default function OperatorMenuLojaVazia({
     }, [storeId]);
 
     useEffect(() => {
+        let active = true
+        setLoading(true)
         async function fetchData() {
             try {
                 const response = await fetch(`/api/alertas-operacionais?storeId=${storeId}`);
                 if (response.ok) {
                     const data = await response.json();
+                    if (!active) return
                     setRadar({
+                        preAttendance: data.preAttendance === true,
                         vendasEmAberto: data.vendasEmAberto || 0,
                         aniversariantes: data.aniversariantes || [],
                         entregas: data.entregas || [],
@@ -237,12 +243,15 @@ export default function OperatorMenuLojaVazia({
             } catch (error) {
                 console.error('Erro ao buscar alertas:', error);
             } finally {
-                setLoading(false);
+                if (active) setLoading(false);
             }
         }
         fetchData();
         window.addEventListener('installment-payment-recorded', fetchData);
-        return () => window.removeEventListener('installment-payment-recorded', fetchData);
+        return () => {
+            active = false
+            window.removeEventListener('installment-payment-recorded', fetchData)
+        }
     }, [storeId]);
 
     useEffect(() => {
@@ -598,6 +607,7 @@ export default function OperatorMenuLojaVazia({
                                                 <span className="text-slate-500 text-[10px] uppercase font-bold group-hover:text-amber-200/70 transition-colors">Inadimplência</span>
                                             </div>
                                         </button>}
+                                        <MyCommission key={storeId} storeId={storeId} />
                                         {/* Nota Fiscal */}
                                         {modules.fiscal && <button onClick={() => onNavigate(`/dashboard/loja/${storeId}/fiscal`)} onMouseEnter={(e) => handleHover(e, "Consulte e gerencie as notas fiscais emitidas pela loja, incluindo NF-e e NFC-e. Visualize autorizadas, canceladas e erros, e exporte o pacote mensal para o contador.")} onMouseMove={handleMove} onMouseLeave={handleLeave} className="group bg-gradient-to-br from-amber-600/12 via-orange-900/25 to-slate-900/60 hover:from-amber-500/22 hover:via-orange-800/35 hover:to-slate-900/70 rounded-xl flex items-center gap-4 px-4 py-4 border border-white/10 hover:border-amber-400/35 transition-all duration-300 cursor-pointer backdrop-blur-md hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(245,158,11,0.18)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40">
                                             <div className="p-2.5 rounded-lg bg-amber-500/20 text-amber-300 group-hover:bg-amber-500 group-hover:text-white transition-colors shadow-[0_0_15px_rgba(245,158,11,0.2)]">
@@ -619,12 +629,12 @@ export default function OperatorMenuLojaVazia({
                                     </h2>
                                     <div className="flex flex-col gap-3">
                                         {/* Vendas Paradas */}
-                                        <button onClick={() => onNavigate(`/dashboard/loja/${storeId}/vendas?mode=pendencias`)} onMouseEnter={(e) => handleHover(e, "Listagem rápida das vendas que aguardam entrega ou retorno há mais de 21 dias. Útil para limpar o funil e identificar clientes que abandonaram óculos prontos na loja.")} onMouseMove={handleMove} onMouseLeave={handleLeave} className="group bg-gradient-to-br from-orange-600/12 via-orange-900/25 to-slate-900/60 hover:from-orange-500/22 hover:via-orange-800/35 hover:to-slate-900/70 rounded-xl flex items-center gap-4 px-4 py-4 border border-white/10 hover:border-orange-400/35 transition-all duration-300 cursor-pointer backdrop-blur-md hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(249,115,22,0.18)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/40">
+                                        <button onClick={() => onNavigate(`/dashboard/loja/${storeId}/vendas?mode=${radar.preAttendance ? "pre-atendimentos" : "pendencias"}`)} disabled={loading} onMouseEnter={(e) => handleHover(e, radar.preAttendance ? "Pré-atendimentos em negociação há mais de 21 dias." : "Listagem rápida das vendas que aguardam entrega ou retorno há mais de 21 dias. Útil para limpar o funil e identificar clientes que abandonaram óculos prontos na loja.")} onMouseMove={handleMove} onMouseLeave={handleLeave} className="group bg-gradient-to-br from-orange-600/12 via-orange-900/25 to-slate-900/60 hover:from-orange-500/22 hover:via-orange-800/35 hover:to-slate-900/70 rounded-xl flex items-center gap-4 px-4 py-4 border border-white/10 hover:border-orange-400/35 transition-all duration-300 cursor-pointer backdrop-blur-md hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(249,115,22,0.18)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/40">
                                             <div className="p-2.5 rounded-lg bg-orange-500/20 text-orange-300 group-hover:bg-orange-500 group-hover:text-white transition-colors shadow-[0_0_15px_rgba(249,115,22,0.2)]">
                                                 <AlertCircle className="w-6 h-6" strokeWidth={1.5} />
                                             </div>
                                             <div className="text-left flex-1">
-                                                <span className="text-slate-200 text-base font-bold block group-hover:text-white transition-colors">Vendas Paradas</span>
+                                                <span className="text-slate-200 text-base font-bold block group-hover:text-white transition-colors">{radar.preAttendance ? 'Pré-atendimentos parados' : 'Vendas Paradas'}</span>
                                                 <span className="text-slate-500 text-[10px] uppercase font-bold group-hover:text-orange-200/70 transition-colors">Há +21 Dias</span>
                                             </div>
                                             {radar.vendasEmAberto > 0 && (

@@ -61,3 +61,48 @@ test('action exige acesso e confirma a linha salva, sem limpeza posterior separa
   exists=false;assert.equal((await module.exports.updateLabTracking(10,1,fd)).success,false)
   failed=true;assert.equal((await module.exports.updateLabTracking(10,1,fd)).success,false)
 })
+
+test('loja sem laboratório impede atalhos, preserva o histórico e libera a entrega no recebimento',async()=>{
+  const current={id:10,os_enviada_ao_lab:true,dt_pedido_em:null,dt_montado_em:null,
+    dt_lente_chegou:null,dt_montado_no_lab:null,dt_recebido_na_loja:null}
+  const admin={from(table){
+    let patch
+    const q={select(){return q},eq(){return q},is(){return q},update(data){patch=data;return q},
+      async maybeSingle(){
+        if(table==='stores')return {data:{id:1,settings:{has_own_lab:false}}}
+        if(patch)Object.assign(current,patch)
+        return {data:{...current}}
+      }}
+    return q
+  }}
+  const mocks={'@/lib/supabase/admin':{createAdminClient:()=>admin,getProfileByAdmin:async()=>({tenant_id:'tenant',role:'admin'})},
+    '@/lib/supabase/server':{createClient:()=>({auth:{getUser:async()=>({data:{user:{id:'user'}}})}})},'next/cache':{revalidatePath(){}}}
+  function load(file){
+    const exports={}
+    runInNewContext(ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,
+      {exports,FormData,console,require:id=>mocks[id]||{}})
+    return exports
+  }
+  mocks['@/lib/lab-stages']=load('src/lib/lab-stages.ts')
+  const {advanceLabStage,regressLabStage,updateLabTracking}=load('src/lib/actions/lab.actions.ts')
+  const move=async field=>(await advanceLabStage(10,1,field)).success
+  assert.equal(await move('dt_recebido_na_loja'),false)
+  assert.equal(await move('dt_pedido_em'),true)
+  assert.equal(await move('dt_lente_chegou'),false)
+  assert.equal(await move('dt_recebido_na_loja'),true)
+  assert.ok(current.dt_montado_em)
+  assert.equal(current.dt_montado_em,current.dt_recebido_na_loja)
+  assert.equal((await regressLabStage(10,1,'dt_recebido_na_loja')).success,true)
+  assert.equal(current.dt_montado_em,null)
+  current.dt_lente_chegou='2026-01-02'
+  assert.equal((await regressLabStage(10,1,'dt_pedido_em')).success,false)
+  const form=new FormData()
+  form.set('dt_pedido_em','2026-01-01')
+  form.set('dt_entregue_em','2026-01-04')
+  assert.equal((await updateLabTracking(10,1,form)).success,false)
+  form.set('dt_montado_em','2026-01-03')
+  assert.equal((await updateLabTracking(10,1,form)).success,true)
+  assert.equal(current.dt_lente_chegou,'2026-01-02')
+  assert.equal(current.dt_montado_no_lab,null)
+  assert.equal(current.dt_recebido_na_loja,current.dt_montado_em)
+})
