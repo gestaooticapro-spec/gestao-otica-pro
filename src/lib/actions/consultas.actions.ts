@@ -1,6 +1,7 @@
 // Caminho: src/lib/actions/consultas.actions.ts
 'use server'
 
+import { customerSearchName } from '@/lib/customer-search-name'
 import { operationalAccess } from '@/lib/server/operational-store'
 import { stalledPreSales } from '@/lib/server/pre-sales'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -143,6 +144,7 @@ export async function realizarBuscaUniversal(termo: string, storeId: number): Pr
     try {
         const { tenantId } = await operationalAccess({storeId})
         const isNumeric = /^\d+$/.test(cleanTerm)
+        const normalizedName = customerSearchName(cleanTerm) || cleanTerm
 
         // --- PASSO ZERO: DETECTA DEPENDENTES ---
         let dependenteIds: number[] = []
@@ -179,7 +181,7 @@ export async function realizarBuscaUniversal(termo: string, storeId: number): Pr
         if (isNumeric) {
             queryA = queryA.or(`cpf.ilike.%${cleanTerm}%,cnpj.ilike.%${cleanTerm}%,fone_movel.ilike.%${cleanTerm}%`)
         } else {
-            queryA = queryA.or(`full_name.ilike.%${cleanTerm}%,razao_social.ilike.%${cleanTerm}%,nome_fantasia.ilike.%${cleanTerm}%`)
+            queryA = queryA.or(`receivable_search_name.ilike.%${normalizedName}%,full_name.ilike.%${cleanTerm}%,razao_social.ilike.%${cleanTerm}%,nome_fantasia.ilike.%${cleanTerm}%`)
         }
         promisesClientes.push(queryA)
 
@@ -223,7 +225,7 @@ export async function realizarBuscaUniversal(termo: string, storeId: number): Pr
         if (isNumeric) {
             queryVendasA = queryVendasA.or(`id.eq.${cleanTerm},and(import_source_system.eq.ssotica,import_source_record_key.eq.${cleanTerm})`)
         } else {
-            queryVendasA = queryVendasA.ilike('customers.full_name', `%${cleanTerm}%`)
+            queryVendasA = queryVendasA.ilike('customers.receivable_search_name', `%${normalizedName}%`)
         }
         promisesVendas.push(queryVendasA)
 
@@ -257,7 +259,7 @@ export async function realizarBuscaUniversal(termo: string, storeId: number): Pr
         const drafts = (supabaseAdmin as any).from('pre_sales')
             .select('id,created_at,discount,customers!inner(full_name),pre_sale_items(quantity,unit_price)')
             .eq('tenant_id',tenantId).eq('store_id',storeId).eq('status','open').order('created_at',{ascending:false}).limit(10)
-        const {data:openDrafts} = await (isNumeric ? drafts.eq('id',cleanTerm) : drafts.ilike('customers.full_name','%'+cleanTerm+'%'))
+        const {data:openDrafts} = await (isNumeric ? drafts.eq('id',cleanTerm) : drafts.ilike('customers.receivable_search_name','%'+normalizedName+'%'))
         for (const draft of openDrafts || []) {
             const cents = draft.pre_sale_items.reduce((sum:number,i:{quantity:number,unit_price:number})=>sum+Math.round(i.quantity*i.unit_price*100),0)
             mapVendasUnicas.set(draft.id,{id:draft.id,data:draft.created_at,valor:cents/100-draft.discount,status:'Pré-atendimento',
@@ -287,7 +289,7 @@ export async function realizarBuscaUniversal(termo: string, storeId: number): Pr
                 (supabaseAdmin.from('service_orders') as any)
                     .select('id, created_at, protocolo_fisico, venda_id, customers!inner(full_name)')
                     .eq('store_id', storeId)
-                    .ilike('customers.full_name', `%${cleanTerm}%`)
+                    .ilike('customers.receivable_search_name', `%${normalizedName}%`)
                     .limit(5)
             )
             if (dependenteIds.length > 0) {

@@ -1,5 +1,6 @@
 
 'use server'
+import { customerSearchName } from '@/lib/customer-search-name'
 import { externalTrackingPatch, type StageDates } from '@/lib/lab-stages'
 import { startPreSale } from '@/lib/server/pre-sales'
 import type { ImportedReceipt } from '@/lib/imported-receipt'
@@ -1157,7 +1158,9 @@ export async function searchCustomersByName(
   const documentTerm = documentDigits(termo)
   // Aspas protegem os separadores do filtro PostgREST em nomes digitados.
   const pattern = (value: string) => `"%${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}%"`
+  const normalizedName = customerSearchName(termo)
   const searchTerms = [
+    ...(normalizedName ? [`receivable_search_name.ilike.${pattern(normalizedName)}`] : []),
     `full_name.ilike.${pattern(termo)}`,
     `razao_social.ilike.${pattern(termo)}`,
     `nome_fantasia.ilike.${pattern(termo)}`,
@@ -3181,7 +3184,7 @@ export async function getSalesList(storeId: number, options?: SalesFilterOptions
         .from('customers')
         .select('id')
         .eq('store_id', storeId)
-        .ilike('full_name', `%${search}%`)
+        .ilike('receivable_search_name', `%${customerSearchName(search) || search}%`)
       
       const customerIds = customersData?.map((c: any) => c.id) || []
 
@@ -3626,6 +3629,7 @@ export async function receberParcela(prevState: any, formData: FormData) {
 
   revalidatePath(`/dashboard/loja/${data.store_id}/vendas/${data.venda_id}`)
   revalidatePath(`/dashboard/loja/${data.store_id}/vendas/${data.venda_id}/experimental`)
+  revalidatePath(`/dashboard/loja/${data.store_id}/cobranca`)
   revalidatePath(`/dashboard/loja/${data.store_id}/financeiro/parcelas`)
   revalidatePath(`/dashboard/loja/${data.store_id}/reports/parcelamento`)
   revalidatePath(`/dashboard/loja/${data.store_id}`)
@@ -3925,6 +3929,7 @@ async function receberParcelaLegacy(prevState: any, formData: FormData) {
 
     revalidatePath(`/dashboard/loja/${store_id}/vendas/${venda_id}`)
     revalidatePath(`/dashboard/loja/${store_id}/vendas/${venda_id}/experimental`)
+    revalidatePath(`/dashboard/loja/${store_id}/cobranca`)
     revalidatePath(`/dashboard/loja/${store_id}/financeiro/parcelas`)
     revalidatePath(`/dashboard/loja/${store_id}/reports/parcelamento`)
     revalidatePath(`/dashboard/loja/${store_id}`)
@@ -4007,6 +4012,7 @@ export async function renegociarFinanciamentoLoja(input: unknown) {
 
   revalidatePath(`/dashboard/loja/${data.store_id}/vendas/${data.venda_id}`)
   revalidatePath(`/dashboard/loja/${data.store_id}/vendas/${data.venda_id}/experimental`)
+  revalidatePath(`/dashboard/loja/${data.store_id}/cobranca`)
   revalidatePath(`/dashboard/loja/${data.store_id}/financeiro/parcelas`)
   revalidatePath(`/dashboard/loja/${data.store_id}/reports/parcelamento`)
   revalidatePath(`/dashboard/loja/${data.store_id}`)

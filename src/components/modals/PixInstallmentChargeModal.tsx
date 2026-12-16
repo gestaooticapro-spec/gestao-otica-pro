@@ -1,5 +1,6 @@
 'use client'
 
+import { notifyInstallmentChange } from '@/lib/installment-events'
 import { InstallmentLateCharges } from '@/components/financeiro/InstallmentLateCharges'
 import { getLocalDateKey } from '@/lib/financing-dates'
 import { printReceiptInPlace } from '@/lib/print-receipt-in-place'
@@ -128,6 +129,7 @@ export default function PixInstallmentChargeModal({
   }, [])
 
   const finishSettledCharge = useCallback(async (nextCharge: PixInstallmentCharge, messagePrefix = 'Pagamento confirmado') => {
+    notifyInstallmentChange(storeId)
     updateCharge(nextCharge)
     const receiptOpened = await openReceipt(nextCharge.settlementPaymentIds || [])
     await onSettled?.()
@@ -135,7 +137,7 @@ export default function PixInstallmentChargeModal({
     toast.success(receiptOpened
       ? `${messagePrefix}, baixa concluida e recibo aberto.`
       : `${messagePrefix} e baixa concluida. Use Recibos para imprimir.`)
-  }, [onClose, onSettled, openReceipt, updateCharge])
+  }, [onClose, onSettled, openReceipt, updateCharge, storeId])
 
   useEffect(() => {
     if (!isOpen || !charge) return

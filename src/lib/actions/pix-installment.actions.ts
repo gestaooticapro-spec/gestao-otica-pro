@@ -215,6 +215,7 @@ async function getInstallmentContext(admin: any, storeId: number, installmentId:
 
 function revalidateInstallmentPaths(storeId: number) {
   revalidatePath(`/dashboard/loja/${storeId}`)
+  revalidatePath(`/dashboard/loja/${storeId}/cobranca`)
   revalidatePath(`/dashboard/loja/${storeId}/financeiro/parcelas`)
   revalidatePath(`/dashboard/loja/${storeId}/reports/parcelamento`)
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import CustomerWallet from '@/components/CustomerWallet'
 import { useState, useMemo, useEffect } from 'react'
 import { CustomerXRayData } from '@/lib/actions/history.actions'
 import {
@@ -361,6 +362,7 @@ export default function CustomerHistoryPage({ data, storeId }: CustomerHistoryPa
 
 
             {/* ROW 2: MAIN — History List | Sale Details */}
+            <CustomerWallet storeId={storeId} customerId={customer.id} />
             <SsoticaHistory storeId={storeId} customerId={customer.id} />
             <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-4">
 

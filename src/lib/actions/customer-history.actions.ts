@@ -1,5 +1,6 @@
 // Caminho: src/lib/actions/customer-history.actions.ts
 'use server'
+import { customerSearchName } from '@/lib/customer-search-name'
 import { importedPrescription, linkedOrder, mergeOrderNotes, orderHistoryDate } from '@/lib/imported-prescription'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -103,7 +104,7 @@ export async function searchCustomersQuick(
         .from('customers') as any)
         .select('id, full_name, razao_social, nome_fantasia, person_type, cpf, cnpj, fone_movel')
         .eq('store_id', storeId)
-        .or(`full_name.ilike.%${termoLimpo}%,razao_social.ilike.%${termoLimpo}%,nome_fantasia.ilike.%${termoLimpo}%,cpf.ilike.%${documentoLimpo || termoLimpo}%,cnpj.ilike.%${documentoLimpo || termoLimpo}%,fone_movel.ilike.%${documentoLimpo || termoLimpo}%`)
+        .or(`receivable_search_name.ilike.%${customerSearchName(termoLimpo) || termoLimpo}%,full_name.ilike.%${termoLimpo}%,razao_social.ilike.%${termoLimpo}%,nome_fantasia.ilike.%${termoLimpo}%,cpf.ilike.%${documentoLimpo || termoLimpo}%,cnpj.ilike.%${documentoLimpo || termoLimpo}%,fone_movel.ilike.%${documentoLimpo || termoLimpo}%`)
         .order('full_name')
         .limit(10)
 

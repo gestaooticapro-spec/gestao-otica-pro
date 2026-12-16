@@ -4,6 +4,7 @@
 
 'use client'
 
+import { notifyInstallmentChange } from '@/lib/installment-events'
 import { printReceiptInPlace } from '@/lib/print-receipt-in-place'
 
 import { useState, useEffect, useRef } from 'react'
@@ -397,9 +398,9 @@ export default function FinanciamentoBox({
     }, [financiamento, isDeletedLocally])
 
     useEffect(() => {
-        if (recebimentoState.success) { setSelectedParcela(null); onFinanceAdded(); }
+        if (recebimentoState.success) { notifyInstallmentChange(storeId); setSelectedParcela(null); onFinanceAdded(); }
         else if (recebimentoState.message) { alert(recebimentoState.message); }
-    }, [recebimentoState, onFinanceAdded])
+    }, [recebimentoState, onFinanceAdded, storeId])
 
     const handleCalcular = () => {
         const valorTotal = parseLocaleFloat(valorFinanciadoStr);
@@ -466,6 +467,7 @@ export default function FinanciamentoBox({
         // Chamada direta para evitar complexidade
         receberParcela(null, formData).then(res => {
             if (res.success) {
+                notifyInstallmentChange(storeId)
                 setSelectedParcela(null)
                 onFinanceAdded()
 

@@ -1,5 +1,6 @@
 'use server'
 
+import { customerSearchName } from '@/lib/customer-search-name'
 import { createClient } from '@/lib/supabase/server'
 import { Database } from '@/lib/database.types'
 import { revalidatePath } from 'next/cache'
@@ -590,7 +591,7 @@ export async function getCustomerProfile(storeId: number, query: string) {
   if (/^\d+$/.test(query)) {
     clienteQuery = clienteQuery.or(`cpf.ilike.%${query}%,cnpj.ilike.%${query}%`)
   } else {
-    clienteQuery = clienteQuery.ilike('full_name', `%${query}%`)
+    clienteQuery = clienteQuery.ilike('receivable_search_name', `%${customerSearchName(query) || query}%`)
   }
 
   const { data: clientes } = await clienteQuery.limit(3) // Traz até 3 para desambiguação

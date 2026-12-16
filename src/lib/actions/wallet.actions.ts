@@ -7,8 +7,8 @@ import { Database } from '@/lib/database.types'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
-type Wallet = Database['public']['Tables']['customer_wallets']['Row']
-type WalletTransaction = Database['public']['Tables']['wallet_transactions']['Row']
+import { operationalAccess } from '@/lib/server/operational-store'
+type WalletTransaction = Pick<Database['public']['Tables']['wallet_transactions']['Row'], 'id' | 'created_at' | 'description' | 'amount' | 'operation_type'>
 
 // --- TIPOS DE RETORNO ---
 export type GetWalletResult = {
@@ -29,47 +29,23 @@ export type WalletActionResult = {
 // 1. BUSCAR CARTEIRA (SALDO + EXTRATO)
 // ==============================================================================
 export async function getWallet(storeId: number, customerId: number): Promise<GetWalletResult> {
-    const supabaseAdmin = createAdminClient()
-
     try {
-        // 1. Busca Saldo Atual
-        // CORREÇÃO: Cast 'as any' para select em customer_wallets
-        const { data: wallet } = await (supabaseAdmin
-            .from('customer_wallets') as any)
-            .select('id, balance')
-            .eq('store_id', storeId)
-            .eq('customer_id', customerId)
-            .maybeSingle()
+        const { tenantId } = await operationalAccess({ storeId })
+        const db = createAdminClient({ noStore: true })
+        const { data: wallet, error } = await (db.from('customer_wallets') as any)
+            .select('id,balance').eq('tenant_id', tenantId)
+            .eq('store_id', storeId).eq('customer_id', customerId).maybeSingle()
+        if (error) throw error
+        if (!wallet) return { success: true, data: { balance: 0, transactions: [] } }
 
-        // Se não tem carteira, saldo é 0
-        const currentBalance = wallet?.balance || 0
-        const walletId = wallet?.id
-
-        let transactions: WalletTransaction[] = []
-
-        // 2. Busca Extrato (apenas se existir carteira)
-        if (walletId) {
-            // CORREÇÃO: Cast 'as any' para select em wallet_transactions
-            const { data: trans } = await (supabaseAdmin
-                .from('wallet_transactions') as any)
-                .select('*')
-                .eq('wallet_id', walletId)
-                .order('created_at', { ascending: false }) // Mais recente primeiro
-            
-            if (trans) transactions = trans
-        }
-
-        return {
-            success: true,
-            data: {
-                balance: currentBalance,
-                transactions
-            }
-        }
-
-    } catch (error: any) {
-        console.error("Erro ao buscar carteira:", error)
-        return { success: false, message: "Erro interno ao carregar carteira." }
+        const { data, error: historyError } = await (db.from('wallet_transactions') as any)
+            .select('id,created_at,description,amount,operation_type')
+            .eq('tenant_id', tenantId).eq('store_id', storeId).eq('wallet_id', wallet.id)
+            .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(50)
+        if (historyError) throw historyError
+        return { success: true, data: { balance: Number(wallet.balance), transactions: data } }
+    } catch {
+        return { success: false, message: 'Não foi possível consultar o crédito em loja.' }
     }
 }
 
