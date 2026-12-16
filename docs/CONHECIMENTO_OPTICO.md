@@ -1,10 +1,10 @@
 # Conhecimento Óptico · MB Optical e Neosmart
 
-**Retomada em 16/12/2026 · Passo 4, famílias e desenhos · Segunda calibração em simulação**
+**Retomada em 16/12/2026 · Passo 4, famílias e desenhos · Terceira calibração em simulação**
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — validar os [casos de continuidade e adaptação](#calibracao2) com o vendedor. As decisões da primeira rodada complementam a [seleção e apresentação](#selecao). Implementação e validação na Torre seguem pendentes.
+**Próxima ação** — validar os [critérios de evolução, índice e tratamento](#calibracao3) com o vendedor. As decisões das rodadas anteriores complementam a [seleção e apresentação](#selecao). Implementação e validação na Torre seguem pendentes.
 
 [Matriz](#matriz) · [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya e medidas](#pendencias) · [Cobertura](#cobertura) · [Cenários](#cenarios) · [Sequência](#sequencia)
 
@@ -1151,7 +1151,78 @@ Experimento aritmético separado, sem alterar a Torre. Uma opção responde à q
 | “Já troquei duas vezes e ainda não me adaptei.” | Aproveitar o detalhe opcional de adaptação. Sem causa informada, sinalizar investigação ao vendedor | Separar balanço, periferia, foco e postura. Se houver suspeita de montagem, orientar conferência sem prometer solução |
 | “Uso XR Design e quero um segundo par para mesa e monitor a 1,8 m.” | Preservar preferências pertinentes de tratamento. Reiniciar a seleção pelo alcance de escritório | Verificar versão e distância, por exemplo WorkStyle Screen 2 m quando elegível |
 
-**Validação com o vendedor.** Resolver a prioridade entre experiência satisfatória e geração recente de mesmo preço, a exceção comercial quando o próprio alvo já falhou e a conduta após tentativas frustradas sem causa confirmada. Manter a entrevista detalhada no PC. Não criar perguntas obrigatórias no tablet.
+**Decisões 1A, 2A e 3A.** Cliente satisfeito com Comfort tradicional, sem pedido de repetição e mesmo preço e composição da Comfort Max. Priorizar Max e manter a tradicional como continuidade. Se a Top já falhou e a Smart anterior funcionava, com montagem conferida, transferir o alvo à Smart inclusive na convencional. Após várias tentativas frustradas sem causa identificada, preservar as indicações convencionais e sugerir discretamente a Avançada ao vendedor. Entrevista detalhada no PC. Nenhuma pergunta obrigatória nova no tablet.
+
+<a id="calibracao3"></a>
+## Terceira calibração de 16/12/2026 · evolução, índice, material, armação e tratamento
+
+**Escopo.** 912 execuções de `startRecommendationConversation` e 21 inspeções adicionais de candidatos com `recommendLensConfigurations` antes da diversidade. Mesmos hashes e método da primeira rodada. Hoya Novembro sem PRO LIFE, Essilor Setembro e Haytek Novembro MKP 6. Recortes gerais sem Track e XR Pro. Configurações hipotéticas, sem IA, mapa, medidas, encomenda ou cliente real. Pontos da versão local da Neosmart. As comparações de política são propostas para discussão. Não representam execução da Avançada.
+
+| Lote | Execuções | Controle |
+|---|---:|---|
+| Evolução | 84 | Hoya, Hoya com Essilor e as três juntas. Sem orçamento ou R$ 1.000, 1.500, 2.000, 2.500, 3.000 e 4.500. Com e sem Argos HD anterior, equilíbrio e economia |
+| Armação | 140 | Sete receitas, cinco armações, quatro condições de investimento ou estética |
+| Tratamentos | 144 | Cada tabela e conjunto, 18 perfis, sem valor ou R$ 800, visão simples −2,00 |
+| Histórico | 126 | Três graus, três armações, sete perfis de histórico e resistência, sem valor ou R$ 1.000 |
+| Rigidez e requisitos | 99 | 72 com visão simples −3,00 em metal grande, 3 No-Risk isolada e 24 de exigências diretas |
+| Fronteiras | 124 | 12 de Optifog e No-Risk, 72 multifocais a R$ 625, 626 e 800, 40 de índice entre −4,25 e −5,50 |
+| Composição | 102 | 72 de VS Essilor Surfaçada incolor Easy Pro e 30 cruzamentos de tipo e tamanho |
+| Composição e foto | 93 | 72 de VS Essilor Surfaçada Blue UV Easy Pro, cinco de telas e 16 de multifocal foto |
+
+### 1. O bônus favorece o salto de categoria
+
+O ajuste usa três faixas comerciais genéricas. Entrada, intermediária e premium não reproduzem a sequência de gerações de cada fabricante. Apenas uma referência de entrada pode gerar +24. Um candidato sem classificação específica pode cair na faixa intermediária. Na Hoya isolada, as sete inspeções com Argos não acharam candidato com +24. Em economia, a identificação da Argos manteve as mesmas saídas nas 21 comparações.
+
+Argos HD atual, −2,00 nos dois olhos, ADD +2,00, R$ 1.000, três tabelas, equilíbrio. Comparação das mais pontuadas de cada faixa acima da atual antes de diversificar.
+
+| Configuração 1,50 incolor | Par | Pontos antes do ajuste de evolução | Ajuste | Depois |
+|---|---:|---:|---:|---:|
+| Kodak Precise Next, Crizal Easy Pro | R$ 939 | 29,00 | +12 | 41,00 |
+| Kodak Network UHD, Trio Easy Clean | R$ 1.019 | 23,06 | +24 | 47,06 |
+
+A composição mais cara recebe o tratamento de nível 2 na escala interna contra 3 da Easy Pro. A Network abriu a lista e a Next saiu dela. A ordem inicial já incluía outros fatores comerciais e financeiros. Não interpretar a primeira posição como alvo da loja.
+
+Nas 14 inspeções multimarcas, a melhor premium superou a melhor intermediária em seis antes desse ajuste e em 14 depois. Somar somente um ponto de vantagem relativa já a levaria a 12 vitórias. A amostra repete sete orçamentos em dois catálogos parcialmente sobrepostos. Em nove das 14 apresentações com referência e sem economia, todas as vagas receberam +24. O salto também pode reduzir o preço. A R$ 2.500, Unique Infinite de R$ 1.519 superou Comfort Max de R$ 2.189 após o ajuste.
+
+**Proposta.** Retirar a recompensa pela quantidade de faixas puladas. No convencional, procurar evolução comercial dentro da linha comparável, exigindo ganho pertinente para justificar investimento adicional. Admitir salto quando houver motivo demonstrável, preservando tratamento relevante, orçamento e continuidade. Entre linhas diferentes, comparar tarefa e composição. Na Avançada, nenhuma recompensa por faixa comercial.
+
+### 2. Armação e material
+
+Visão simples em ambos os olhos, sem idade, orçamento ou estética informados. Índices na ordem em que as opções saíram. Cilindro zero salvo indicação. O ensaio de cilindro é de disponibilidade e classificação, sem simular espessura física ou montagem.
+
+| Esférico e cilindro | Acetato grosso pequeno | Metal grande |
+|---|---|---|
+| −1,50 | 1,50 / 1,50 / 1,50 | 1,60 / 1,59 / 1,60 |
+| −3,00 | 1,53 / 1,50 / 1,50 | 1,67 / 1,67 / 1,67 |
+| −4,50 | 1,60 / 1,60 / 1,59 | 1,67 / 1,67 / 1,67 |
+| −6,00 | 1,60 / 1,60 / 1,60 | 1,74 / 1,74 / 1,74 |
+| +3,00 | 1,53 / 1,50 / 1,50 | 1,60 / 1,59 / 1,60 |
+| +5,00 com −3,00 | 1,60 / 1,60 / 1,59 | 1,67 / 1,67 / 1,67 |
+| −2,00 com −3,00 | 1,60 / 1,60 / 1,59 | 1,67 / 1,67 / 1,67 |
+
+Em +5,00 com −3,00, o cálculo conserva os dois meridianos +5 e +2. A espessura não foi medida. Em −3,00, metal pequeno trouxe 1,60 / 1,60 / 1,59 e acetato fino grande também. O tamanho tem efeito próprio. Em −4,25 no acetato grosso pequeno saíram 1,50 / 1,53 / 1,53. Em −4,50 a regra exclui até 1,56. Em metal grande o trio mudou de 1,67 em −5,25 para 1,74 em −5,50. Tratar os cortes como parâmetros do motor, sem prometer espessura.
+
+**Material.** Metal, nylon e parafusada grandes produziram as mesmas saídas em 28 grupos, cruzando as sete receitas com base, economia, estética alta e R$ 1.000. A função de índice usa o mesmo fator de borda para as três. Em −3,00 com parafusada grande, pedir resistência trocou três opções 1,67 por três 1,59. Acrescentar estética alta voltou a três 1,67. Separar material e índice. Para uma exigência de montagem, verificar restrições da oferta e do fabricante, sem garantir compatibilidade pelo número. Se faltar informação, deixar a conferência com o profissional.
+
+**Orçamento.** Em −3,00, metal grande, R$ 1.000, havia Haytek acabada 1,67 AR Verde de R$ 690 e Airwear 1,59 Easy Pro de R$ 849. Oferecer também a opção de índice maior dentro do valor quando adequada. Em −6,00, metal grande, mesmo valor, saíram R$ 690, 1.269 e 4.000. O segundo foi marcado como índice distante e o terceiro ultrapassou até a faixa excepcional. Conferir a lista inteira após a seleção.
+
+### 3. Histórico de peso e espessura
+
+Em −1,50, −3,00 e −5,00, com acetato grosso pequeno, metal grande e parafusada grande, sem orçamento, satisfação com 1,67 levou a três opções 1,67 em nove de nove casos. O mesmo ocorreu com 1,74 nas outras nove listas. Mesmo em −1,50 no acetato grosso pequeno, as três 1,74 custaram R$ 4.000, R$ 4.527 e R$ 3.209. Sem histórico saíram três 1,50, de R$ 1.250, R$ 1.464 e R$ 699. As famílias e os tratamentos também mudaram.
+
+Controle de mesma família, VS Essilor Surfaçada Blue UV Crizal Easy Pro, −3,00 em acetato grosso pequeno, sem orçamento. Com 1,67 anterior e satisfação, vieram Stylis 1,67 R$ 1.799, Airwear 1,59 R$ 939 e Orma 1,50 R$ 729. Mudando só para incômodo, o motor retirou a Stylis e abriu com Orma, seguida de Airwear. O código desconsidera a referência anterior quando há incômodo. O acréscimo estético não compensou o efeito da armação e o limite normal caiu para 1,61. Sem a armação anterior, sem distinguir peso e espessura e sem cálculo, não há evidência de melhora.
+
+**Proposta.** Satisfação confirma uma experiência que vale preservar como referência. Evitar impor o índice antigo às três vagas. Incômodo exige manter a referência para comparação, sem prometer que um índice maior reduz o peso. Se necessário, oferecer detalhe opcional de peso, espessura ou ambos. Não exigir medidas antigas.
+
+### 4. Tratamentos e recusas
+
+- **AR.** Em 29 controles de recusa, todas as 83 composições retornadas foram classificadas sem AR. Na multifocal de R$ 625 com preferência por AR houve duas opções com AR e uma sem, marcada como parcial. Preservar a distinção entre desejo e obrigação e aplicar 1A da primeira rodada na margem de R$ 626.
+- **Foto.** Em visão simples −2,00, sensibilidade isolada trouxe 12 fotos em 24 posições. Com recusa explícita, zero em 24. Com preferência por foto, 24 em 24. Na multifocal com R$ 800, a busca conjunta trouxe somente R$ 7.169, 7.031 e 3.779,88. A R$ 1.000 apareceram também Amplus Sensity 2 R$ 1.399 e Go! fotossensível R$ 1.439,88. Ambas seguem além de 130% dos dois orçamentos. Na Haytek isolada a R$ 800 a preferência admitiu Go! incolor AR Azul R$ 779,88. Ao exigir foto essa composição saiu. Se for indispensável, orientar o profissional sobre a inviabilidade e buscar o menor total adequado antes do corte. Se for preferência, permitir alternativa incolor identificada.
+- **Filtro azul.** Em oito pares de testes, computador por 3 ou 10 horas deu resultados e pontos iguais. Na mesma Orma 1,50 Blue UV Easy Pro, sem tela foram 15 pontos, com computador 3 ou 10 horas foram 20, celular 2 horas 16,5 e ambos 21,5. A parcela específica do filtro soma 1,5 por dispositivo. Testar um único sinal de telas para esse benefício, mantendo intermediário e perto separados na avaliação do desenho.
+- **No-Risk.** Isolando ofertas terminadas em No-Risk, mesmo com recusa de azul as três opções foram nomeadas BlueControl. Exigir filtro azul retornou zero nesse recorte. O erro observado está na identificação exibida do tratamento. Não concluir que um filtro recusado foi efetivamente incluído.
+- **Antiembaçante.** Em metal grande, −3,00 e R$ 1.000, com Hoya rígida, o alvo de R$ 409 Hi-Vision Aqua recebeu pedido parcial. Optifog de R$ 1.109 e R$ 1.149 receberam pedido atendido. No controle apenas com Optifog, preferir antiembaçante trouxe três opções e recusar trouxe zero. Passar a exigência diretamente em `requiredFeatures` também trouxe zero. Esse último é teste interno fora das três exigências tratadas pelo intérprete atual. O filtro obrigatório consulta sinalizadores e não reconhece todos os benefícios usados na classificação.
+
+**A validar.** Bônus por salto, peso do histórico, indicação de conferência de montagem, contagem de telas e alvo comercial quando o tratamento desejado só existe em outro laboratório. Sem mudança no aplicativo ou no banco.
 
 <a id="sequencia"></a>
 ## Como validar e continuar
@@ -1171,7 +1242,7 @@ Na Neosmart, começar por `src/lib/server/lens-recommendation.ts`, `src/lib/serv
 
 ### Sequência de trabalho
 
-1. **A seguir** — validar as exceções da segunda calibração com o vendedor. Tratar os pontos desconhecidos como tais. Vision permanece em espera até nova orientação.
+1. **A seguir** — validar os casos da terceira calibração com o vendedor. Tratar os pontos desconhecidos como tais. Vision permanece em espera até nova orientação.
 2. Definir a pontuação em simulações comparáveis, a forma de compartilhar dados e o acesso offline. Revisar cadastros e regras de pedido pendentes antes da entrega.
 3. Implementar e validar a indicação convencional da Torre primeiro. Depois desenvolver a Avançada com coleta no PC e indicação na Torre. Acompanhamento posterior apenas no PC.
 4. A posição da entrega do catálogo inteligente do MB Optical nesse cronograma continua aberta. A primeira experiência proposta é enriquecer os detalhes de uma oferta sem aumentar a carga inicial.
