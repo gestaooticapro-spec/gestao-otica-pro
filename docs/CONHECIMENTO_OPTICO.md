@@ -1,10 +1,10 @@
 # Conhecimento Óptico · MB Optical e Neosmart
 
-**Retomada em 16/12/2026 · Passo 4, famílias e desenhos · Calibração conceitual concluída**
+**Retomada em 16/12/2026 · Calibração conceitual concluída · [Plano de implementação proposto](#plano)**
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — preparar o plano de implementação usando os [46 atendimentos de referência](#balcao) e os [cenários técnicos](#cenarios). As decisões das cinco rodadas complementam a [seleção e apresentação](#selecao). O motor atual ainda apresenta divergências. Implementação e validação na Torre seguem pendentes.
+**Próxima ação, quando autorizada** — preparar a referência reproduzível e validar o contrato com uma amostra de Hoya, Essilor e Haytek. As decisões das cinco rodadas complementam a [seleção e apresentação](#selecao). O motor atual ainda apresenta divergências. Implementação e validação na Torre seguem pendentes.
 
 [Matriz](#matriz) · [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya e medidas](#pendencias) · [Cobertura](#cobertura) · [Cenários](#cenarios) · [Sequência](#sequencia)
 
@@ -596,7 +596,7 @@ Uma descrição reutilizável por fabricante, família, geração e variante, li
 
 - Para cada atributo, guardar fonte, país, edição, página, data de revisão e grau de evidência. Distinguir característica desconhecida, convencional, favorecida e especializada. Separar dado do fabricante de interpretação comercial. Não somar várias tecnologias pelo mesmo benefício.
 - Cobrir longe, intermediário, perto, estabilidade periférica, movimento, transição, visão binocular, postura, contraste e personalização. Tratar finalidade e necessidade separadamente.
-- Na Torre, normalizar internamente o vocabulário e preservar o contrato atual. Planejar uma cópia local versionada para uso offline. Ainda não foi escolhida a forma de distribuição entre os projetos. Manter o motor local antigo do MB Optical fora desta etapa.
+- Na Torre, normalizar internamente o vocabulário e preservar o contrato atual. A distribuição estava em aberto na calibração. A [proposta de 16/12](#plano) detalha a cópia local versionada. Manter o motor local antigo do MB Optical fora desta etapa.
 - No MB Optical, usar referências compactas nos filtros. Buscar os textos sob demanda, reaproveitar por família e carregar comparações só ao abrir. Medir tempo e volume da abertura antes e depois.
 - Em cada tabela nova, reconciliar produtos, versões e ofertas. Revisar preços, grades, materiais, tratamentos, novidades e descontinuações. Reusar conhecimento confirmado quando o desenho permanecer o mesmo. Mudança de preço isolada não exige reclassificação.
 
@@ -1383,6 +1383,72 @@ Repetir a bateria após implementação. Nos 13 controles extras, cada caso usou
 
 Antes da entrega, verificar grade dos dois olhos, preço integral, variantes e requisitos de pedido, recusa e objetivo, orçamento preservado e motivo de exceção. Com três opções a principal fica no meio. Com duas, primeira. Com uma, a única é principal. Com zero, limpar a apresentação anterior e orientar o vendedor. Comparar o mesmo caso na Avançada variando apenas orçamento, pesos e rigidez. A ordem técnica deve permanecer estável. Testar a conferência no tablet e o monitor do cliente separadamente. A validação física e a implementação continuam pendentes.
 
+<a id="plano"></a>
+## Plano de implementação · 16/12/2026
+
+**Estado** — proposta técnica para revisão. As decisões de produto registradas acima orientam o plano. Nenhuma etapa de implementação ou homologação foi executada nesta rodada.
+
+### 1. Compartilhamento do conhecimento óptico
+
+O MB Optical mantém uma base editorial estruturada e publica revisões imutáveis. A tabela de preços consulta essa base ao abrir os detalhes. A Torre recebe um recorte para os catálogos instalados, guarda uma cópia local e aplica suas próprias regras. Este documento continua sendo a memória das decisões. A aplicação não precisará interpretar Markdown.
+
+| Responsabilidade proposta | Quem mantém | Identidade e limites |
+|---|---|---|
+| Desenho e variante | Administração global do MB Optical | Identificador estável por fabricante, linha, geração e variante. Apelidos ajudam a localizar registros para revisão. Nomes parecidos não autorizam vínculo automático |
+| Característica e evidência | MB Optical | Atributo, valor, condição, fonte, mercado, edição, página ou referência, data e confiança. Separar declaração do fabricante, experiência identificada e interpretação. D1 a D8 qualitativas, D9 informativa e personalização condicionada aos parâmetros entregues |
+| Relações entre produtos | MB Optical | Indicar origem, destino, finalidade, alcance e evidência. Uma equivalência de reajuste não transfere propriedades ópticas. Evitar deduções em cadeia |
+| Vínculo com o catálogo | MB Optical, por edição | Identificadores de edição, família, oferta e tratamento aplicável. Resolver variante, material, tecnologia incorporada, adicionais, exceções de grade e requisitos de pedido. Preços e compatibilidades comerciais continuam no catálogo operacional |
+| Capacidades e preferências | Configuração da loja e da Torre | Distinguir equipamento e autorização para pedir de laboratório rígido, estrelas e política comercial. Nenhuma preferência altera um fato óptico |
+| Indicação individual | Neosmart | Resolver elegibilidade, adequação, continuidade, seleção e explicação localmente. Receita, entrevista, mapa, medidas e resultado ficam fora do pacote compartilhado |
+
+**Exemplo de ponta a ponta.** As 78 ofertas LifeStyle 4i da referência podem apontar para a mesma descrição. Só uma composição que identifique Indoor recebe a explicação específica dessa variante. A tabela mostra o diferencial e suas condições. A Torre verifica se a variante pode ser pedida e se a rotina ativa esse diferencial. PRO LIFE VI não herda Indoor por usar uma referência de preço da Hoya.
+
+### 2. Pontos de integração verificados
+
+| Caminho atual | Mudança proposta e limite |
+|---|---|
+| MB Optical · `src/app/api/tower/device/configuration/route.ts` e `src/lib/tower/configuration-snapshot.ts` | Preservar o formato v1 e a descoberta de tabelas. A revisão atual abrange também clientes e armações. Identificar a parte óptica independentemente |
+| MB Optical · `loadRecommendationCatalogMulti` em `src/lib/server/lens-recommendation.ts` | Usar os IDs efetivamente exportados. A consulta de grades seleciona limites de esfera, cilindro e adição. Conferir onde chegam soma, exceções e alternativas antes de concluir que toda a grade está disponível. Complementar apenas lacunas confirmadas e resolver cada restrição uma vez |
+| MB Optical · `src/lib/actions/price-table.actions.ts` e `PriceTableInterface.tsx` | Manter o índice inicial leve. Em `getFamilyDetails`, respeitar ativação da loja, ofertas ativas e preço local. Buscar explicações sob demanda, com cache por revisão e vínculo. Preços da loja ficam fora do cache global |
+| Torre · `electron/main.cjs`, `tower-local-database.cjs` e `recommendation-catalog.cjs` | Integrar a sincronização ao Electron, usar o armazenamento local protegido e aplicar o mesmo recorte das versões instaladas. Preservar as configurações comerciais locais |
+| Torre · `src/lib/tower/recommendation-operations.ts` e `src/app/api/tower-local/recommendations/route.ts` | Manter a geração local iniciada pelo tablet. Resolver a revisão autorizada no processo local por atendimento, sem enviar a base editorial inteira a cada clique. Validar essa passagem entre Electron e servidor local antes de trocar o motor |
+| Torre · `src/lib/server/lens-recommendation.ts` e `shared-lens-semantics.ts` | Isolar o motor atual para comparação. Migrar os fatos confirmados e auditar divergências. Impedir que regras antigas por nome sobrescrevam uma variante identificada |
+
+### 3. Publicação, sincronização e recuperação
+
+1. **Editar e revisar no MB Optical.** Reconciliar cada edição por identificadores. Classificar vínculos confirmados, ambíguos, ausentes e descontinuados. Mudança isolada de preço reaproveita a descrição. Nova geração exige revisão. Uma correção de conhecimento pode ser publicada sem recriar preços. Guardar autoria, motivo e diferenças da revisão.
+2. **Gerar um contrato de dados portátil.** Manter o esquema JSON, exemplos válidos e inválidos e regras de normalização no MB Optical. Publicar um artefato versionado para validar nos dois repositórios, sem dependência de caminhos locais entre projetos. Separar versão do formato, revisão dos fatos, revisão de vínculos por edição e versão do motor. A Torre só aceita formatos suportados.
+3. **Conferir a correspondência.** Um manifesto lista edições, revisões, tamanho e resumo criptográfico dos arquivos. Calcular também uma assinatura de conteúdo dos campos técnicos exportados, ordenados por ID, incluindo grades, tratamentos, compatibilidades e geometria relevante. Assim, corrigir a grade mantendo o ID invalida o vínculo antigo. Registrar o preço e a configuração efetivos separadamente para reproduzir o cálculo. Testar que mudar a ordem dos registros ou atualizar um cliente não invalida os fatos.
+4. **Distribuir em separado.** Propor uma rota autenticada de leitura complementar à configuração v1. Derivar loja e dispositivo da sessão e revalidar as edições permitidas como na configuração. A descoberta não instala conteúdo. Baixar apenas revisões ausentes, deduplicando descrições comuns às edições selecionadas. Excluir dados pessoais, segredos e notas internas. Torres antigas continuam usando v1.
+5. **Ativar localmente.** Preparar catálogo e conhecimento em área temporária, conferir integridade, escopo, referências e compatibilidade e ativar o conjunto em uma transação local. Isolar essa operação da atualização de clientes. Fixar a revisão durante o atendimento. Revalidar se mudar a receita, a armação, a seleção de tabelas ou a autorização. Nunca reaproveitar dados de outra loja ou reativar tabela removida.
+6. **Operar sem internet.** Dentro da autorização local vigente, usar o último conjunto íntegro compatível. Se faltar uma edição ou o download falhar, evitar misturar motores ou revisões na mesma indicação. Durante o piloto, manter a indicação atual para o conjunto inteiro quando ainda autorizado e registrar o motivo. Se faltar um requisito obrigatório de segurança técnica, impedir a indicação afetada e orientar o vendedor. Ausência de descrição opcional permanece neutra. Sem catálogo autorizado, limpar resultados e orientar sincronização.
+
+**Ensaio mínimo do contrato.** Hoya testa LifeStyle por variante e WorkSmart 200/400 com adição +1,00. Essilor testa XR Design com as quatro ofertas Lite e tratamento incorporado. Haytek testa Easy 1,61 com −8,00 e −0,25, AR Azul sem filtro presumido e adicional cobrado uma vez. Para cada composição, confrontar dados de origem, detalhe no MB Optical e leitura offline na Torre. A amostra valida o formato. A liberação exige reconciliar todas as ofertas do escopo.
+
+### 4. Construção do motor na Neosmart
+
+| Ordem | Entrega isolada | Como verificar |
+|---|---|---|
+| A | Normalizar entrada e construir as composições reais por oferta, material e tratamento | Receita sozinha funciona. Idade ausente permanece ausente. Vincular tecnologia incorporada e adicional sem duplicar benefício ou preço. Não inventar opção sem tratamento |
+| B | Avaliar finalidade, grade dos dois olhos, soma, alternativas, recusas e condições de pedido | Registrar o motivo de cada exclusão. Testar limites e um passo fora em cada olho. Preservar faixas conservadoras aprovadas. Distinguir conferência de montagem de impedimento confirmado |
+| C | Ativar dimensões pela rotina, histórico, índice, material, tratamento, armação e mapa disponíveis | Primeira multifocal não implica dificuldade. Uma informação ausente não gera vantagem. Repetir com e sem medidas. Testar continuidade, falha anterior e melhora específica sem prêmio cumulativo por saltar níveis |
+| D | Produzir classificação técnica e registrar justificativas por benefício | Comparar pares de candidatas variando um fator por vez. Calibrar valores numéricos contra as decisões registradas, sem transformar hipóteses das simulações em pesos definitivos. Desempatar de forma reproduzível |
+| E | Aplicar a política convencional ao conjunto tecnicamente adequado | Testar orçamento, economia, dois rígidos, estrelas, marca desejada, diversidade e exceções. Preservar opção viável dentro do orçamento quando existir. Registrar o motivo de ultrapassagem ou saída do rígido |
+| F | Separar escolha, posição e texto da apresentação | Com três, principal no centro independentemente do preço. Com duas, principal primeiro. Com uma, apresentar a única. Com zero, limpar a anterior. Sem selo ou destaque. Conferência no tablet e apresentação manual. Explicação específica disponível offline, sem depender de IA |
+| G | Acrescentar a Avançada após validar a convencional | Entrevista no PC, novo atendimento, download no tablet, resumo importado, medidas ou mapa opcionais e indicação na Torre. Reutilizar A a D. Variar orçamento, estrelas e rigidez sem mudar a ordem técnica. Conservar requisitos reais de pedido |
+
+### 5. Ordem de entrega e critérios de avanço
+
+1. **Referência antes das mudanças.** Transformar os [46 atendimentos](#balcao), 13 controles adicionais e [16 cenários técnicos](#cenarios) em casos reproduzíveis. Registrar entradas sintéticas, edições, configuração, resultado observado, resultado desejado e motivo. Marcar entradas incompletas e reconstruções. Conservar as divergências do motor atual como diagnóstico. Medir abertura da tabela, bytes transferidos, tempo de sincronização, armazenamento e tempo de indicação no equipamento de referência.
+2. **Contrato e amostra.** Validar os três fabricantes nos dois repositórios. Rejeitar vínculo órfão, edição trocada, conflito técnico obrigatório, arquivo corrompido e formato incompatível. Comparar versão anterior e nova do aplicativo com servidor anterior e novo. Conferir que a Torre antiga recebe o mesmo contrato.
+3. **Publicação e cópia local.** Completar a conciliação por edição, com relatório de pendências por atributo. Simular primeira instalação, duas edições, troca de loja, remoção de tabela, queda de rede, reinício, atualização interrompida e reversão. A indicação precisa funcionar offline após reinício com o conjunto autorizado. Vision permanece em espera.
+4. **Convencional em comparação interna.** Executar A a F em paralelo ao resultado atual, sem alterar a tela do cliente. Repetir a bateria nas quatro ordenações registradas. Investigar toda divergência de elegibilidade, preço, composição ou posição. Exigir aprovação dos critérios aplicáveis e ausência de violações obrigatórias. Registrar apenas IDs técnicos, versões, motivos e tempos nos diagnósticos, sem texto livre ou dados pessoais.
+5. **Piloto controlado.** Habilitar por loja e dispositivo após validação física do PC, tablet e monitor. Testar troca de atendimento, recálculo e indisponibilidade de rede. Verificar que o monitor não expõe orçamento, regras da loja ou alertas internos. Medir novamente o desempenho. Ensaiar a desativação do novo motor sem apagar atendimentos nem recuperar catálogos revogados. Expandir somente após revisão dos resultados.
+6. **Reuso na tabela do MB Optical.** Prototipar a leitura de uma oferta já na validação do contrato. Proponho liberar os detalhes enriquecidos após estabilizar a convencional, antes da Avançada. Conferir mesma explicação para a mesma variante, preço de cada loja preservado e nenhum carregamento editorial na abertura. Filtros e comparação sob demanda ficam para uma entrega separada.
+7. **Avançada.** Validar G em atendimento completo, inclusive retomada sem duplicação, mudança de armação, dados parciais e explicação de empate. Homologar a independência comercial antes da liberação. O acompanhamento posterior permanece no PC.
+
+**Primeiro marco verificável** — conseguir explicar a mesma oferta no MB Optical e na Torre offline, identificar a fonte, reproduzir o vínculo e rejeitar uma revisão incompatível, mantendo a indicação visível atual. Nenhuma alteração no motor local do MB Optical faz parte deste plano.
+
 <a id="sequencia"></a>
 ## Como validar e continuar
 
@@ -1401,9 +1467,6 @@ Na Neosmart, começar por `src/lib/server/lens-recommendation.ts`, `src/lib/serv
 
 ### Sequência de trabalho
 
-1. **A seguir** — elaborar o plano de implementação convencional com os casos de referência e critérios de aceitação. Tratar os pontos desconhecidos como tais. Vision permanece em espera até nova orientação.
-2. Definir a pontuação em simulações comparáveis, a forma de compartilhar dados e o acesso offline. Revisar cadastros e regras de pedido pendentes antes da entrega.
-3. Implementar e validar a indicação convencional da Torre primeiro. Depois desenvolver a Avançada com coleta no PC e indicação na Torre. Acompanhamento posterior apenas no PC.
-4. A posição da entrega do catálogo inteligente do MB Optical nesse cronograma continua aberta. A primeira experiência proposta é enriquecer os detalhes de uma oferta sem aumentar a carga inicial.
+Seguir os marcos do [plano proposto](#plano). A próxima etapa depende de autorização para iniciar a implementação. Registrar aqui o resultado de cada marco, alterações de direção e pendências reais.
 
 **Frase para retomar em outra conversa** — “Retome o Conhecimento Óptico pelo documento central e continue da próxima ação registrada. Preserve as decisões aprovadas e diferencie as propostas ainda abertas.”
