@@ -1,10 +1,10 @@
 # Conhecimento Óptico · MB Optical e Neosmart
 
-**Retomada em 15/12/2026 · Passo 4, famílias e desenhos · Equilíbrio aprovado e apresentação em validação**
+**Retomada em 15/12/2026 · Passo 4, famílias e desenhos · Diretrizes das cinco etapas registradas**
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — validar a [seleção e justificativa das indicações](#selecao). Depois calibrar com casos de referência e comparar o motor atual com a proposta em memória antes de alterar o atendimento. As [decisões das marcas próprias](#decisoes-proprias) prevalecem sobre o levantamento inicial. As cinco etapas são especificações de produto. Implementação e entrega seguem pendentes.
+**Próxima ação** — preparar a calibração com casos de referência antes de alterar o atendimento. A [seleção e apresentação](#selecao) consolida as decisões mais recentes e prevalece sobre propostas anteriores. Implementação e validação na Torre seguem pendentes.
 
 [Matriz](#matriz) · [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya e medidas](#pendencias) · [Cobertura](#cobertura) · [Cenários](#cenarios) · [Sequência](#sequencia)
 
@@ -20,7 +20,7 @@ Em 15/12/2026 foram aprovadas as escolhas 1B, 2B, 3A, 4B, 5A, 6B, 7C e 8A sobre 
 | Entrada | Atendimento curto, perguntas opcionais | Entrevista exclusiva no painel web da Neosmart no PC. Retomada manual no tablet e indicação na Torre |
 | Universo | Tabelas instaladas e ativas da loja | Mesma restrição, inclusive para alternativas |
 | Classificação | Perfil da loja, preferências comerciais e orçamento participam | Ignorar pesos comerciais, preferência de marca ou laboratório, incentivo de margem e evolução automática |
-| Orçamento | Seguir a política de flexibilidade da Torre | Mostrar primeiro a solução técnica e, separadamente, uma alternativa dentro do orçamento quando existir |
+| Orçamento | Flexibilidade aprovada ou teto declarado. Informação reservada ao vendedor | Não interfere na seleção nem na ordem técnica. Alertas financeiros só no tablet |
 | Resultado | Opções com explicação objetiva | Justificativa técnica, limitações, conferências e possibilidade de adiar a venda |
 | Acompanhamento | Etapa futura | Preparar a estrutura agora. Registrar resultados posteriores apenas na interface do PC |
 
@@ -50,7 +50,7 @@ Nos dois modos, respeitar receita, compatibilidade, disponibilidade, finalidade 
 | 2. Verificar pedido | Conferir receita dos dois olhos, grade e exceções da oferta, finalidade, recusas, credenciamento e processo obrigatório. Excluir adicionais avulsos. Calcular preço completo | Ausência de medida opcional fica neutra | Pode indicar preliminarmente. Afirmar compatibilidade com a armação só após conferir medidas pertinentes |
 | 3. Entender a necessidade | Separar objetivo do par, queixa, rotina e experiência. Preservar as distâncias indispensáveis. Explicar a limitação da solução | Receita basta para começar. Sem nova pergunta obrigatória | Explorar a queixa, distâncias, postura e montagem quando úteis |
 | 4. Comparar desenho | Procurar evidência específica para a necessidade. Separar desenho, material, tratamento e personalização efetiva. O mesmo benefício conta uma vez | Aplicar continuidade e evolução por marca, perfil da loja e orçamento flexível | Classificar por adequação técnica. Comparar montagens se disponíveis. Sem bônus por evolução ou interesse comercial |
-| 5. Apresentar | Informar ao vendedor o ganho esperado, o que se preserva, a limitação, a conferência pendente e o preço por par. Preservar a oferta original | Preferência da loja entre soluções adequadas semelhantes. Avisar sobre redução de categoria | Melhor solução técnica primeiro. Alternativa no orçamento em separado. Admitir falta de solução segura |
+| 5. Apresentar | Informar ao vendedor o ganho esperado, o que se preserva, a limitação, a conferência pendente e o preço por par. Preservar a oferta original | Preferência da loja entre soluções adequadas semelhantes. Avisar sobre redução de categoria | Ordem exclusivamente técnica. Manter opções elegíveis com avisos de conferência quando necessários |
 
 **Regra para dados incompletos** — atributo desconhecido fica neutro. Processo obrigatório sem acesso confirmado impede a indicação principal. Processo disponível com medição pendente gera orientação de pedido. Grade ausente só admite a exceção conservadora aprovada para multifocais, com aviso. Se faltar um valor obrigatório para compor o preço, suspender a cotação definitiva. Se faltar a identidade do desenho, preservar os fatos da oferta e evitar promessas de equivalência.
 
@@ -384,9 +384,9 @@ Exemplo de teste futuro. “Com a anterior eu lia bem. Na atual gosto do computa
 
 **Decisões 8C, 9A, 10B e 11A.** Combinar laboratório e família com influência total limitada, a calibrar. Zero estrela é última preferência. Se o laboratório rígido atender adequadamente e couber nas condições do cliente, conservar seu alvo e garantir lugar à vantagem técnica externa decisiva. Se o orçamento tornar o alvo inviável e outro laboratório tiver solução adequada no valor, permitir que o outro assuma o alvo. Estas regras prevalecem sobre a ordem de desempate sugerida no levantamento original.
 
-**Decisões 12A e 13A.** Margem financeira fora da classificação nesta fase. Na Avançada, mostrar ao profissional a melhor solução técnica e a alternativa no orçamento. Respeitar o teto absoluto na apresentação ao cliente. Implementação pendente.
+**Histórico das decisões 12A e 13A.** Margem financeira permanece fora da classificação. A reserva de uma alternativa financeira e a retirada de resultados técnicos acima do teto da apresentação avançada foram substituídas pela decisão da etapa 5. Distinguir a avaliação técnica de uma proposta de venda.
 
-**Decisão central.** Primeiro identificar soluções que atendam à finalidade e à necessidade do cliente. Na convencional, a loja pode escolher sua prioridade entre alternativas adequadas de benefício comparável. Preservar a solução que melhor atende à queixa e a alternativa viável no orçamento durante a seleção. Na Avançada, ignorar interesses da loja e apresentar a solução técnica e a alternativa financeira separadamente.
+**Decisão central.** Na convencional, identificar soluções adequadas à finalidade e às necessidades antes de aplicar os interesses da loja. Preservar a solução que melhor atende à queixa e a alternativa viável no orçamento. Na Avançada a ordem independe de qualquer interesse comercial e do valor disponível.
 
 ### 1. Como funciona hoje na Neosmart
 
@@ -440,7 +440,7 @@ Os percentuais abaixo são parâmetros propostos para teste. O campo atual repre
 - **Equilíbrio** — exigir motivo para cada acréscimo. O ponto médio da tabela não demonstra melhor relação entre benefício e preço.
 - **Investir por benefícios** — procurar ganho demonstrável. Com valor informado manter as mesmas faixas. Sem valor, não dar pontos só por ser mais caro.
 - **Sem preferência pessoal** — usar o perfil econômico da loja para orientar o ponto de partida entre opções comparáveis quando faltar valor. Com valor, desativar a influência econômica da loja. Preferências de tecnologia e estética só entram em empate quando faltarem sinais pessoais correspondentes.
-- **Avançada** — manter ordem técnica independente de preço, margem, pesos, laboratórios rígidos e evolução comercial. Mostrar separadamente alternativa no orçamento. Se existir teto, manter solução técnica acima dele somente como referência interna ao profissional. Não construir uma oferta de venda que viole o limite.
+- **Avançada** — preservar as melhores soluções técnicas na ordem de mérito, mesmo quando todas excederem o orçamento. Mostrar o alerta somente ao profissional. Um limite declarado continua valendo para uma eventual proposta de venda.
 
 ### 5. Preferências da loja e exceções
 
@@ -462,7 +462,11 @@ Os percentuais abaixo são parâmetros propostos para teste. O campo atual repre
 - Verificar que retirar uma oferta cara sem relação com a tarefa não muda a avaliação de benefício das restantes. Separar preço relativo de evidência óptica. Ensaiar com e sem mapa antes de liberar.
 
 <a id="selecao"></a>
-## Etapa 5 · seleção e justificativa das indicações · proposta de 15/12/2026
+## Etapa 5 · seleção e justificativa das indicações · decisões de 15/12/2026
+
+**Finalidades distintas.** A convencional apoia a venda de soluções adequadas e permite ao lojista considerar prazo, confiabilidade da fabricação, suporte e condições negociadas com o laboratório. O vendedor conduz a conversa. A Avançada investiga a necessidade técnica e preserva o resultado desse exame. Ambas passam pela conferência do vendedor antes de aparecer na tela do cliente.
+
+**Histórico.** A rodada final substitui o destaque público da segunda opção, a comparação automática de preços, a apresentação automática e a reserva de uma posição financeira na Avançada. Permanecem os critérios de elegibilidade e a proteção do orçamento na convencional. A análise do comportamento anterior está nas seções 1 e 2.
 
 ### 1. Percurso atual entre o motor e as telas
 
@@ -497,49 +501,55 @@ Exemplo Essilor com R$ 1.000, sem rigidez. Precise R$ 939, Network UHD R$ 1.019 
 
 **Nove controles multimarcas.** Essilor e Haytek juntas, queixa de perto e valores de R$ 1.000, R$ 1.500 e R$ 2.200, em cada caso sem rigidez, com Haytek rígida e com Essilor rígida. Para R$ 2.200, Haytek rígida apresentou Comfort R$ 2.009, Top R$ 1.859,88 e Precise R$ 939. Com Essilor rígida apareceram Precise Next R$ 1.099, Precise R$ 939 e Precise Next R$ 939. Os preços sozinhos não estabelecem vantagem em perto.
 
-### 3. Seleção proposta para a convencional
+### 3. Seleção aprovada para a convencional
 
 **Escolher antes de ordenar.** Registrar para cada opção identidade completa, finalidade, benefício sustentado, preservação, concessão, preço integral do par e situação de pedido. Definir uma única recomendação principal por identidade da composição, independente da posição. Antes de reduzir a lista, validar a grade, recusas, processo, alvo financeiro e necessidades do cliente conforme as etapas anteriores. Manter os avisos de grade conservadora já aprovados.
 
 | Função | Pergunta que a opção responde | Quando merece uma posição |
 |---|---|---|
-| Principal | Qual solução o vendedor deve explicar primeiro e por quê? | Atende ao essencial, resolve a prioridade e respeita as condições comerciais aprovadas |
-| Alternativa de maior benefício | O que o cliente ganha com a mudança? | Existe uma melhoria específica, uma concessão diferente ou uma vantagem externa decisiva. Pode ter preço igual ou menor |
-| Alternativa de economia ou continuidade | O que se preserva e o que muda ao gastar menos ou manter o que já funciona? | Oferece economia real, continuidade valorizada ou solução dentro do valor. A opção mais barata sem adequação não serve |
+| Principal | Qual solução a loja deseja oferecer e por quê? | Atende ao essencial, resolve a prioridade e respeita as condições comerciais aprovadas |
+| Referência de maior investimento | O que justifica investir mais? | Preferir uma opção mais cara com diferencial real, dentro das condições financeiras aprovadas. Se faltar, aceitar outra diferença útil |
+| Alternativa consultiva | Há outro caminho que o cliente talvez desconheça? | Pode orientar economia, continuidade, marca, tratamento, tecnologia, índice ou segundo par com finalidade complementar |
 
 1. Selecionar o alvo adequado do laboratório rígido quando aplicável. Se o recorte falhar na finalidade, requisito ou orçamento, buscar fora dele conforme 11A. Uma opção identificada como inviável não é alvo.
 2. Reservar a alternativa adequada dentro do valor se o alvo o ultrapassar. Reservar a vantagem técnica decisiva externa ao rígido conforme 10B. Se a mesma composição atender a duas funções, apresentá-la uma vez. Se houver teto, a vantagem externa acima dele permanece apenas como informação interna. Com orçamento flexível, aplicar também os limites aprovados.
 3. Usar posições livres para diferenças que mudam a decisão, incluindo economia, continuidade, mudança de desenho ou tratamento desejado. Rever a prioridade se uma alternativa resolver um requisito que o alvo não atende. Uma solução incompatível não se torna adequada por ocupar o terceiro lugar.
-4. Agrupar ofertas que só mudam de tabela ou nome comercial sem diferença pertinente demonstrada. Preservar a origem e as condições de pedido no detalhe do vendedor. Não juntar gerações distintas só por perfil compartilhado. Repetir uma família se a diferença de material, tratamento ou variante for importante e explicável. Proposta de até duas configurações da mesma família na primeira apresentação, salvo comparação específica pedida pelo cliente.
+4. Agrupar ofertas que só mudam de tabela ou nome comercial sem diferença pertinente demonstrada. Preservar a origem e as condições de pedido no detalhe do vendedor. Não juntar gerações distintas só por perfil compartilhado. Repetir uma família se a diferença de material, tratamento ou variante for importante e explicável. Até duas configurações da mesma família na primeira apresentação, salvo comparação específica pedida pelo cliente.
 5. Comparar cada opção com a principal. Se uma solução custa mais, não preserva nenhum benefício adicional conhecido e não atende a pedido específico, não usá-la como referência de preço. Informação insuficiente não autoriza dizer que produtos são iguais. O vendedor pode consultar outras composições fora da apresentação inicial.
 6. Rever toda a seleção depois da ordenação. Proteger teto, solução dentro do valor, vantagem externa decisiva permitida, tratamento exigido, identidade e preço. Nunca retirar uma alternativa adequada só porque falta outra mais cara.
 
+**Limite da alternativa consultiva.** Uma preferência admite contraproposta com benefício explicável. Uma recusa explícita continua valendo. Diante de sensibilidade à luz e recusa de foto, por exemplo, sugerir ao vendedor investigar uma experiência anterior. Só liberar foto se o cliente reconsiderar a recusa. Um segundo par de escritório deve ser identificado como complementar e nunca substituir silenciosamente o par de uso geral. Não sacrificar a alternativa dentro do orçamento ou a vantagem externa já garantida para incluir uma sugestão extra.
+
 ### 4. Ordem e informação por público
 
-| Quantidade | Apresentação proposta |
+| Quantidade | Apresentação convencional |
 |---|---|
-| Três | Alternativa com diferencial mais relevante, principal destacada ao centro, alternativa de economia ou continuidade. Se os papéis se sobrepuserem, ordenar as alternativas restantes pela diferença que vale discutir. O preço não determina o mérito |
-| Duas | Principal primeiro e uma comparação direta. Explicar a escolha entre elas |
+| Três | Primeira como referência de maior investimento quando pertinente, segunda como alvo comercial interno e terceira como alternativa consultiva. Mesma importância visual para as três |
+| Duas | Principal primeiro, depois a outra solução. Diferença de preço disponível sob demanda |
 | Uma | Principal única com justificativa e eventuais conferências. Nenhuma necessidade de opção mais cara |
 | Zero | Distinguir ausência de fabricação, conflito com condições obrigatórias, pendência de confirmação e ausência de oferta dentro do teto. Orientação interna antes de nova busca. Limpar as ofertas anteriores da sessão |
 
-**Tablet do vendedor.** Destacar a principal e o motivo de preferência. Mostrar necessidade, o que preservar, comparação com a lente anterior, preço do par, diferença para o alvo e para o orçamento, concessões, confirmação de grade, equipamento ou variante, pedido de tratamento e avisos. Identificar internamente prioridade comercial e eventual saída do rígido. Oferecer uma frase curta utilizável na venda, separada das informações internas.
+**Tablet do vendedor.** Nos dois modos o resultado abre primeiro no tablet. O funcionário confere e toca em “Apresentar ao cliente”. Na convencional, identificar o alvo internamente, com motivo curto e alertas pertinentes. Reservar o orçamento e os desvios ao funcionário. Manter argumentos, origem, detalhes e consulta a outras opções elegíveis em segundo plano, sem exigir navegação para apresentar.
 
-**Tela do cliente.** Mostrar nome e variante compreensíveis, índice, tratamento correto, valor total, diferença em reais em relação à principal, ganho ou concessão concreta. Evitar rótulos de inferioridade. Usar “Recomendada para você” apenas quando a justificativa se sustentar nas necessidades do cliente. Confirmar no resumo quantas opções estão dentro do orçamento. Distinguir referência flexível de limite absoluto. Não exibir pesos, regras comerciais, margem, notas privadas ou hipóteses clínicas.
+**Aprendizado e autonomia.** O fluxo inicial deve ser executável por hábito em segundos. Para a estreia, a proposta é manter a consulta já aprovada e adiar a troca manual de opções, inclusive do alvo. Reavaliar com experiência de uso nas lojas. Não há prazo de liberação automática ou permissão definitiva aprovada.
 
-**Avançada.** No tablet, apresentar primeiro a melhor solução técnica, independente dos interesses da loja. Acrescentar a alternativa adequada dentro do valor quando for distinta. Usar terceira posição apenas para outra abordagem tecnicamente relevante. Em empate técnico, mostrar diferenças documentadas sem declarar um vencedor por conveniência comercial. Enviar ao cliente somente propostas comercialmente autorizadas e separar qualquer referência interna acima do teto. Permitir encerrar sem venda. A entrevista permanece no PC.
+**Tela do cliente.** Exibir produto, variante, índice, tratamento, preço total do par e argumento pertinente. Na convencional, mesma importância visual, tamanho, tipografia e tratamento de cor. Sem selo, título de recomendação, pré-seleção ou destaque do alvo. Omitir orçamento, enquadramento nas faixas, estimativas, alertas financeiros, preferências comerciais e notas internas.
+
+**Comparação por iniciativa do vendedor.** Não calcular diferenças visíveis automaticamente na apresentação inicial. Ao comparar duas opções escolhidas na conversa, mostrar a diferença entre os dois totais, sem tomar o alvo comercial como referência fixa ou revelar o orçamento. Proposta de interação a validar na interface.
+
+**Avançada.** As melhores lentes elegíveis permanecem em ordem exclusivamente técnica, com a primeira colocada na primeira posição mesmo que seja a mais barata. Sem reserva financeira, âncora, alvo comercial ou reordenação por preço. Mesmo se todas superarem o orçamento, manter o resultado técnico e alertar somente o vendedor. Não converter automaticamente a avaliação em uma proposta de venda acima do limite declarado. A entrevista permanece no PC. Havendo opções elegíveis, apresentá-las mesmo quando a montagem merecer investigação, com orientação adicional de conferência. Sem elegibilidade, explicar o impedimento.
 
 ### 5. Justificativas que podem ser conferidas
 
 - Gerar antes da IA um resumo a partir dos fatos validados da composição. Usar a necessidade relatada, o benefício documentado, o que permanece, o que muda e a conferência pendente. Sem diferencial provado, apresentar a diferença objetiva de material, tratamento ou preço sem prometer melhora. Não transformar uma rotina presumida em declaração do cliente.
-- Calcular diferenças em centavos sobre o preço completo, uma vez por par. Excedente sobre orçamento e diferença para a principal são comparações distintas. Ler o valor da rodada diretamente, sem depender de bônus ou textos de motivo. Uma opção acima não invalida as outras. Não anunciar qualquer opção dentro do valor se o total estiver incompleto.
-- Exemplo com principal de R$ 1.019, orçamento aproximado de R$ 1.000 e alternativa de R$ 939. A principal fica R$ 19 acima do planejado. A alternativa economiza R$ 80 em relação à principal. Só recomendar o acréscimo se houver ganho pertinente. Com teto absoluto de R$ 1.000, retirar a opção de R$ 1.019 da proposta ao cliente.
+- Calcular valores em centavos sobre o preço completo por par. O excedente sobre o orçamento fica no tablet. A comparação solicitada entre duas opções usa os preços das duas composições. Se o preço estiver incompleto, indicar pendência ao vendedor.
+- Exemplo convencional com principal de R$ 1.019, orçamento aproximado de R$ 1.000 e alternativa de R$ 939. A principal fica R$ 19 acima do planejado. A alternativa economiza R$ 80 em relação à principal. Só recomendar o acréscimo se houver ganho pertinente. Com teto absoluto de R$ 1.000, retirar a opção de R$ 1.019 da proposta ao cliente.
 - Exemplo de mudança de tratamento na mesma família. Haytek Light 1,56 com AR Verde a R$ 959,88 e com AR Azul a R$ 1.019,88 diferem R$ 60. A cor residual por si só não comprova filtragem. A configuração com filtro azul e AR Verde a R$ 1.259,88 tem outra composição. Explicar o componente que muda e respeitar a recusa.
-- A IA pode redigir textos curtos a partir dos fatos aprovados. Não pode escolher o alvo, criar variantes, atribuir vantagens sem fonte ou alterar valores. Separar o texto público do argumento e das notas internas. Vincular cada resposta à composição e à revisão da sessão. Descartar narrativa antiga ou conflitante. Se a IA falhar ou demorar, manter o resumo local utilizável e a seleção inalterada.
+- A IA pode redigir textos curtos a partir dos fatos aprovados. Não pode escolher o alvo, criar variantes, atribuir vantagens sem fonte ou alterar valores. Separar o texto público do argumento e das notas internas. Vincular cada resposta à composição e à revisão da sessão. Descartar narrativa antiga ou conflitante. Se a IA falhar ou demorar, manter o resumo local utilizável e a seleção inalterada. A redação deve ligar um relato específico a uma característica documentada e explicar a diferença útil. Sem conteúdo suficiente, mostrar fatos em lugar de frases genéricas. Preparar o texto em paralelo à conferência no tablet. Não substituir a narrativa diante do cliente durante a apresentação.
 
 ### 6. Aceitação antes de implementar
 
-Testar zero, uma, duas e três alternativas. Incluir teto, orçamento flexível, economia, preço igual, dois benefícios na mesma composição, solicitação explícita, ausência de opção mais cara e duas preferências comerciais coincidentes. Verificar o cenário simultâneo de alvo rígido, vantagem externa e alternativa no valor. Repetir com e sem mapa e com IA indisponível. Conferir os dois públicos, troca de revisão e retomada. Usar o mesmo identificador da principal no cálculo, na gravação, no tablet e na tela do cliente.
+Testar zero, uma, duas e três alternativas. Incluir teto, orçamento flexível, economia, preço igual, dois benefícios na mesma composição, solicitação explícita, ausência de opção mais cara e duas preferências comerciais coincidentes. Verificar o cenário simultâneo de alvo rígido, vantagem externa e alternativa no valor. Repetir com e sem mapa e com IA indisponível. Conferir os dois públicos, troca de revisão e retomada. Usar o mesmo identificador da principal no cálculo, na gravação, no tablet e na tela do cliente. Conferir também a abertura exclusiva no tablet, a ausência de destaque e do orçamento no cliente, a comparação iniciada pelo vendedor e a ordem técnica avançada com todos os itens acima do limite. A referência interna da convencional não pode vazar para a tela pública.
 
 Em memória, 12 controles lógicos com perfis fictícios verificaram reserva de posições, teto, economia, ausência de candidata, duplicatas, excesso de preço, opção inválida e separação da referência avançada. Esses controles não substituem a implementação nem validam a interface.
 
@@ -992,7 +1002,7 @@ Manter os ensaios anteriores como linha de base. Casos abaixo descrevem o compor
 | 05 | Sem equipamento → equipamento confirmado sem credenciamento → ambos disponíveis | Bloquear o pedido restrito até cumprir os dois requisitos. Depois informar medições restantes |
 | 06 | Altura desconhecida → 19 e 17 mm para mínimo 18 → trocar armação | Não bloquear por ausência na convencional. Sinalizar o segundo olho, verificar Short. Recalcular sem reutilizar a montagem descartada |
 | 07 | PRO LIFE VI satisfatória → OMEGALUX 4K ou LifeStyle 4 | Com a 4K de desenho equivalente, tratar como continuidade e explicar ganhos adicionais. Com LifeStyle 4, exigir evidência técnica independente da relação comercial |
-| 08 | Alternar preferência entre laboratórios de mérito semelhante | Convencional pode mudar a ordem. Avançada preserva classificação técnica, mesmo que a alternativa no orçamento mude |
+| 08 | Alternar preferência entre laboratórios, preço e orçamento sem mudar os produtos elegíveis | Convencional pode mudar a ordem. Na Avançada, manter composição e classificação técnica, alterando somente os avisos financeiros do vendedor |
 | 09 | Alternar pedido e recusa de filtro em AR Blue | Só aceitar a configuração correspondente confirmada. UV Premium atende AR premium com UV. Blue Control da PRO LIFE atende LongLife BlueControl |
 | 10 | FOTO genérico → pedido expresso de marca ou geração | As 56 ofertas atendem FOTO genérico. Não garantir marca ou geração pelo marcador antigo ou pela referência de reajuste |
 | 11 | Exigir pronta entrega | Nenhuma das 119 marcas próprias elegível. Conferir grades das prontas reais |
@@ -1022,7 +1032,7 @@ Na Neosmart, começar por `src/lib/server/lens-recommendation.ts`, `src/lib/serv
 
 ### Sequência de trabalho
 
-1. **A seguir** — validar a etapa 5, a matriz e os cenários. Tratar os pontos desconhecidos como tais. Vision permanece em espera até nova orientação.
+1. **A seguir** — preparar casos de calibração com base nas cinco etapas e validar as diferenças com o vendedor. Tratar os pontos desconhecidos como tais. Vision permanece em espera até nova orientação.
 2. Definir a pontuação em simulações comparáveis, a forma de compartilhar dados e o acesso offline. Revisar cadastros e regras de pedido pendentes antes da entrega.
 3. Implementar e validar a indicação convencional da Torre primeiro. Depois desenvolver a Avançada com coleta no PC e indicação na Torre. Acompanhamento posterior apenas no PC.
 4. A posição da entrega do catálogo inteligente do MB Optical nesse cronograma continua aberta. A primeira experiência proposta é enriquecer os detalhes de uma oferta sem aumentar a carga inicial.
