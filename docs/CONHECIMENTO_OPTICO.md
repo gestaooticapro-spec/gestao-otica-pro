@@ -1,10 +1,10 @@
 # Conhecimento Óptico · MB Optical e Neosmart
 
-**Retomada em 15/12/2026 · Passo 4, famílias e desenhos · Ativação aprovada e continuidade em validação**
+**Retomada em 15/12/2026 · Passo 4, famílias e desenhos · Continuidade aprovada e equilíbrio técnico e comercial em validação**
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — validar a [continuidade e evolução](#continuidade) e seguir para o equilíbrio técnico e comercial. A [matriz consolidada](#matriz) e os [cenários de decisão](#cenarios) orientam a futura calibração. As [decisões das marcas próprias](#decisoes-proprias) prevalecem sobre o levantamento inicial. Nenhuma correção de cadastro ou de motor é considerada entregue por constar aqui.
+**Próxima ação** — validar o [equilíbrio técnico e comercial](#equilibrio) e definir a seleção e justificativa das indicações na etapa 5. A [matriz consolidada](#matriz) e os [cenários de decisão](#cenarios) orientam a futura calibração. As [decisões das marcas próprias](#decisoes-proprias) prevalecem sobre o levantamento inicial. Nenhuma correção de cadastro ou de motor é considerada entregue por constar aqui.
 
 [Matriz](#matriz) · [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya e medidas](#pendencias) · [Cobertura](#cobertura) · [Cenários](#cenarios) · [Sequência](#sequencia)
 
@@ -289,7 +289,9 @@ O total de 12 em 18 nos dois cenários usa a categoria cadastrada. Inclui Drive,
 **Critérios para reteste.** A queixa intermediária deve favorecer D2 nas progressivas de uso geral, com ou sem primeira multifocal. Preservar longe quando necessário. Com escritório exclusivo, conferir distância e excluir Drive e RoadPilot. Ao substituir a duração sugerida por horas reais, preservar a origem e não duplicar o benefício. Ao trocar apenas a preferência comercial, a necessidade funcional permanece a mesma. Com relato de adaptação desconhecida, não criar queixa. Com ganho postural inequívoco, preservar o acesso intermediário e investigar D7. Esses resultados são metas para implementação posterior.
 
 <a id="continuidade"></a>
-## Etapa 3 · continuidade e evolução da lente anterior · proposta de 15/12/2026
+## Etapa 3 · continuidade e evolução da lente anterior · diretrizes aprovadas em 15/12/2026
+
+**Decisões 1A a 12A.** Ampliar a interpretação por IA com classificação no motor e resumo discreto ao vendedor. Intervir em conflitos ou ambiguidades relevantes. Satisfação opcional em quatro estados mesmo sem identificação do modelo. Com satisfação positiva, buscar ganho justificável e preservar continuidade, especialmente no topo. Com satisfação parcial, resolver a queixa preservando benefícios. Com insatisfação, admitir outra marca, desenho ou redução de categoria. Manter alternativas viáveis dentro do orçamento com aviso de concessões. Reiniciar a comparação de nível quando a finalidade mudar. Construir histórico de descontinuadas, distinguir preferência de troca e recusa de marca e admitir na Avançada o último par satisfatório e o atual problemático. Implementação pendente.
 
 **Objetivo** — comparar o que o cliente usa na tarefa em questão com cada solução elegível. Registrar separadamente mudança de desenho, de composição e de condição comercial. O atendimento pode prosseguir sem identificar o produto e sem procurar uma compra antiga.
 
@@ -374,6 +376,84 @@ Hoje a resposta estruturada contempla categoria, laboratório, perfil de orçame
 **Proposta** — extrair afirmações explícitas com o trecho que as sustenta, identificando par atual, antigo e desejado, tarefa, polaridade, satisfação, benefício preservado, dificuldade e pedido. Respeitar a informação estruturada e a negação. Não converter um nome incerto em código de produto. Reduzir o contexto enviado ao provedor ao necessário para a interpretação. Manter a decisão de elegibilidade, o preço e a classificação no código. Em falha, permitir revisar e registrar manualmente o conteúdo relevante antes de seguir, sem ignorar uma possível recusa.
 
 Exemplo de teste futuro. “Com a anterior eu lia bem. Na atual gosto do computador, mas perdi a leitura. Não quero trocar de marca.” Registrar a anterior como referência positiva de perto, preservar D2 da atual, melhorar D3 e manter a marca se identificada. Não concluir que o cliente gostava de tudo na anterior. Se ele também marcou trocar marca na tela, esclarecer o conflito. Nenhuma observação real foi enviada a uma IA nesta pesquisa.
+
+<a id="equilibrio"></a>
+## Etapa 4 · equilíbrio técnico e comercial · proposta de 15/12/2026
+
+**Decisão central.** Primeiro identificar soluções que atendam à finalidade e à necessidade do cliente. Na convencional, a loja pode escolher sua prioridade entre alternativas adequadas de benefício comparável. Preservar a solução que melhor atende à queixa e a alternativa viável no orçamento durante a seleção. Na Avançada, ignorar interesses da loja e apresentar a solução técnica e a alternativa financeira separadamente.
+
+### 1. Como funciona hoje na Neosmart
+
+Leitura de `src/lib/server/lens-recommendation.ts`, `src/lib/ai-suggestion-config.ts`, `src/lib/tower/recommendation-operations.ts`, `TowerCommercialConfiguration.tsx) e `AiSuggestionConfigPanel.tsx`. A configuração local e os laboratórios rígidos chegam à rota de recomendações. A análise abaixo refere-se à rodada inicial, sem mapa.
+
+| Fator | Regra observada | Consequência |
+|---|---|---|
+| Preferências de laboratório e de família por categoria | Cada uma soma (estrelas − 3) × 5. De zero a cinco estrelas, os ajustes são −15, −10, −5, 0, +5 e +10. Sem correspondência, zero ponto | Duas preferências máximas somam 20 pontos. Uma opção com dois zeros explícitos perde 30. A diferença possível é 50 pontos. Zero não é proibição |
+| Identidade comercial | Laboratório por versão, depois nome. O editor local cadastra nomes de famílias como marcas. A correspondência procura termos no nome e rótulo da oferta e escolhe o maior peso encontrado | Comfort pode atingir Comfort Max. Precise pode atingir Precise Next. Uma preferência específica menor pode ser encoberta |
+| Perfil de investimento da loja | Componente de perfil com influência integral sem pistas, 60% com referência de lente ou índice anterior, 20% com valor informado e zero com preferência de investimento individual explícita ou modo fora do intermediário | A redução se aplica ao perfil. Laboratório e família continuam pontuando independentemente |
+| Tecnologia e estética da loja | Até 1,5 ponto em cada eixo antes do fator de perfil. Tecnologia considera marcadores e termos no nome. Estética depende também do índice, grau e informação pessoal | Evitar atribuir benefício óptico ao nome 4K, Digital ou ID. A preferência estética do cliente deve prevalecer |
+| Faixa relativa de preço | Percentis 33 e 66 por grupo comparável. O motor toma a menor composição por família, material, índice e grupo de recursos. Economizar e premium podem variar de −5 a +5 pela posição do preço. Equilíbrio favorece o centro | Uma oferta pode mudar de faixa ao trocar o catálogo. “Investir por benefícios” pode favorecer preço alto por si só |
+| Valor informado | O alvo usa o preço final do par. Até o alvo +6, acima e até 115% +4, até 130% −2, até 150% −8, acima de 150% −16 | Penalidade finita. A diferença de 22 pontos entre as extremidades pode ser absorvida por outras bonificações |
+| Laboratórios rígidos | Até dois. A melhor opção desse recorte vira alvo se houver. A rodada ampla busca outra opção mais cara e uma alternativa. Se nenhuma mais cara for encontrada, a função pode apresentar apenas o alvo | Há risco de ocultar opções mais acessíveis. Sem opção elegível no recorte, há retorno ao catálogo permitido |
+| Ordem de apresentação | Mesmo sem laboratório rígido, uma preferência forte superior à da segunda opção pode inverter as duas primeiras | Registrar a posição original, a posição mostrada e o motivo. A primeira exibida pode ter menor pontuação |
+| Margem e comissão | Não foi identificado uso direto de custo, lucro ou comissão na soma de pontos inspecionada | Pesos configurados pela loja não demonstram rentabilidade. Ausência de custo não significa custo zero |
+
+### 2. Evidências em simulação
+
+Consulta somente leitura das publicações já inventariadas. Simulações locais com `startRecommendationConversation`, política 2, −2,00 esférico em ambos, ADD +2,00, sem referência anterior, rotina, mapa, solicitação de laboratório ou observação. Preços por par. Configurações hipotéticas em memória. Não representam a política da loja 1 ou vendas. As pendências de equipamento e cadastro continuam presentes. Tratar resultados como diagnóstico do comportamento atual.
+
+- **72 execuções** — seis publicações separadas, três perfis econômicos da loja, quatro situações do cliente (sem informação, R$ 1.500, economizar, investir por benefícios). Tecnologia e estética médias. Com investimento individual explícito, os extremos de perfil econômico produziram os mesmos nomes, preços e pontos nos seis catálogos em cada preferência. Com R$ 1.500 sem escolha de investimento, mudar de loja econômica para premium ainda mudou a primeira família em quatro das seis publicações.
+- **40 execuções exploratórias** — Essilor e Haytek juntas, dez configurações de pesos ou laboratórios rígidos para quatro situações (sem valor, R$ 1.000, mesmo valor com economia e mesmo valor com investimento por benefícios). Incluíram termos amplos simulados como Varilux. Para reproduzir o editor local, usar os controles por família a seguir.
+- **40 execuções por família** — mesmos catálogos e situações, dez configurações incluindo famílias completas, pesos zero e cinco e acúmulo com laboratório. Para R$ 1.000 e “Investir por benefícios”, sem preferência vieram Precise R$ 939 (20,03), Network UHD R$ 1.019 (15,12) e Light R$ 959,88 (14,90). Com cinco estrelas para XR Pro, a XR Pro R$ 11.689 chegou a 25 pontos, primeira no cálculo e segunda na tela. Com cinco estrelas também para Essilor chegou a 35. O valor informado permaneceu R$ 1.000. Conferir o processo obrigatório de pedido antes mesmo da comparação de preços.
+- **16 execuções isoladas** — quatro recortes e quatro condições por recorte. Com Go!, Light e Top, R$ 1.000 e investimento por benefícios, Light R$ 959,88 tinha 16,11 pontos e Top R$ 2.219,88 tinha 7. Cinco estrelas para Top elevaram sua nota a 17. Adicionando Haytek rígida, as três posições ficaram com Top a R$ 2.279,88, R$ 2.219,88 e R$ 2.519,88. Nenhuma Light ou Go! apareceu. Em controles de correspondência, cinco estrelas de Comfort e Precise também foram atribuídas a Comfort Max e Precise Next, respectivamente. Zero em Comfort levou sua nota de 23 para 8.
+
+**Distribuição de preços observada.** Recorte de 48 rodadas com valor informado, formado pelas 18 de perfil com R$ 1.500 e 30 por família com R$ 1.000. Das 144 posições, 108 ficaram até o orçamento, 22 acima e até +15%, três acima de +15% até +30% e 11 acima de +30%. Todas as 48 tinham ao menos uma opção no valor. Em oito houve pelo menos uma opção acima de +30%. O teste rígido que perdeu a alternativa acessível pertence ao outro recorte. A amostra é dirigida e não estima a frequência nas lojas.
+
+### 3. Ordem de decisão proposta
+
+1. **Elegibilidade.** Partir das ofertas instaladas e ativas. Validar receita, finalidade, condições de fabricação e pedido, recusas e composição integral do preço. Nenhum peso comercial compensa uma condição obrigatória. Preservar confirmações e limitações conhecidas.
+2. **Comparação por tarefa.** Separar soluções que resolvem a prioridade preservando os requisitos, soluções com concessão identificada e hipóteses pendentes. Um ganho é decisivo quando atende melhor a uma necessidade relatada, com evidência aplicável e sem perda de requisito indispensável. Um selo ou preço maior não basta.
+3. **Orçamento.** Identificar a melhor composição adequada dentro do valor e mantê-la disponível antes de aplicar evolução, preferências e regras de apresentação. Se não existir, dizer isso ao vendedor e mostrar a diferença da alternativa adequada mais próxima quando o valor for flexível. Não remover tratamentos obrigatórios para caber.
+4. **Continuidade.** Respeitar o pedido de repetição, a satisfação e a mudança de finalidade. Se o orçamento exigir redução de nível, explicar a concessão. Preço do par anterior e perfil da loja não determinam capacidade de pagamento individual.
+5. **Desempate comercial.** Comparar opções de mesma finalidade, de atendimento semelhante à necessidade principal, com benefícios indispensáveis preservados, sem concessão relevante adicional e dentro da mesma condição de orçamento. Respeitar antes a preferência expressa do cliente. Aplicar prioridade comercial sem alterar a avaliação técnica. Se faltar evidência, explicitar a incerteza. Não anunciar equivalência óptica por empate.
+6. **Conferência final.** Após ordenar e selecionar, confirmar que continuou visível uma solução dentro do orçamento quando existia e que a melhor opção para a queixa não desapareceu por preferência da loja. Evitar três variações de uma família quando escondem uma alternativa pertinente. Não exigir uma alternativa mais cara para mostrar as mais baratas. A composição das posições será detalhada na etapa 5.
+
+### 4. Valor informado e intenção de investimento
+
+Os percentuais abaixo são parâmetros propostos para teste. O campo atual representa uma referência flexível. Permitir indicar limite absoluto quando declarado, sem pergunta obrigatória adicional. “Tenho cerca de mil” indica referência. “Não posso passar de mil” indica teto. Resolver contradição antes de ampliar gastos. Trabalhar em centavos com o preço efetivo do par, incluindo tratamentos e serviços obrigatórios. Se o valor misturar armação e lentes, não atribuir o total às lentes sem esclarecer.
+
+| Situação convencional | Para R$ 1.000 | Regra proposta |
+|---|---|---|
+| Até o valor | Até R$ 1.000 | Proteger a alternativa adequada que caiba, inclusive de categoria inferior |
+| Flexibilidade usual | R$ 1.000,01 a R$ 1.150 | Pode virar recomendação principal por ganho específico e pertinente. Explicar acréscimo e manter opção no valor quando houver |
+| Extensão excepcional | R$ 1.150,01 a R$ 1.300 | Alternativa adicional por ganho relevante demonstrado e abertura do cliente. Não substituir a melhor opção no valor |
+| Distante do orçamento | Acima de R$ 1.300 | Fora da seleção automática convencional. Se nenhuma solução adequada couber, informar ao vendedor a mais próxima, sem apresentá-la como aceita. Nova faixa somente com anuência do cliente |
+| Teto declarado | R$ 1.000 inclusive | Excluir ofertas acima do teto da proposta de venda. Se nenhuma couber, explicar a limitação e manter requisitos obrigatórios |
+
+- **Economizar** — procurar menor preço entre configurações que preservam o necessário. Sem ultrapassagem automática quando há valor informado. Uma perda relevante merece aviso.
+- **Equilíbrio** — exigir motivo para cada acréscimo. O ponto médio da tabela não demonstra melhor relação entre benefício e preço.
+- **Investir por benefícios** — procurar ganho demonstrável. Com valor informado manter as mesmas faixas. Sem valor, não dar pontos só por ser mais caro.
+- **Sem preferência pessoal** — usar o perfil econômico da loja para orientar o ponto de partida entre opções comparáveis quando faltar valor. Com valor, desativar a influência econômica da loja. Preferências de tecnologia e estética só entram em empate quando faltarem sinais pessoais correspondentes.
+- **Avançada** — manter ordem técnica independente de preço, margem, pesos, laboratórios rígidos e evolução comercial. Mostrar separadamente alternativa no orçamento. Se existir teto, manter solução técnica acima dele somente como referência interna ao profissional. Não construir uma oferta de venda que viole o limite.
+
+### 5. Preferências da loja e exceções
+
+| Regra | Proposta para o convencional |
+|---|---|
+| Estrelas | Manter 0 a 5 com 3 neutro e zero como última preferência, sem exclusão. Explicar o significado de zerar e distinguir de remover a configuração |
+| Laboratório e família | Identificar a família exata por edição e geração. Usar primeiro a preferência de laboratório entre comparáveis e depois a de família como desempate. Evitar somar as duas ao mérito do produto. Revisar correspondências quando uma publicação substituir outra |
+| Laboratórios rígidos | Preservar a prioridade de alvo entre opções adequadas dentro das condições do cliente. Se o recorte perder benefício decisivo, contrariar pedido ou esconder solução dentro do valor, ampliar a busca nas tabelas ativas e informar ao vendedor o motivo |
+| Pedido de laboratório ou marca | Um pedido obrigatório restringe as alternativas. Uma preferência permite alternativa identificada. Recusa explícita impede substituição silenciosa. Se o pedido obrigatório conflitar com teto ou fabricação, sinalizar e aguardar revisão |
+| Margem financeira | Manter fora da classificação nesta fase. Há custos desconhecidos e nenhuma regra aprovada para usar margem. Não deduzir lucro pelo preço. Eventual revisão futura exige custo completo, escopo e tratamento de desconhecidos |
+| Transparência | Guardar classificação técnica, motivo comercial, valor de referência, diferença em reais, concessão e ordem mostrada. Ao cliente explicar benefícios, limites e preço. Ao vendedor mostrar também os motivos internos de ordenação |
+
+### 6. Controles para reteste
+
+- Testar o orçamento de R$ 1.000 nos limites exatos e um centavo acima de R$ 1.000, R$ 1.150 e R$ 1.300. Repetir com teto e com economia. Testar preço incompleto, zero, valor ausente e orçamento incluindo armação.
+- Alterar somente as estrelas de Top, XR Pro, Comfort e Precise. Verificar a família exata, o preço integral, a proteção do orçamento, a ausência de ganho técnico inventado e a manutenção da alternativa pertinente após a apresentação.
+- Inverter os laboratórios rígidos e retirar equipamentos obrigatórios. Confirmar que nenhuma candidata inviável reaparece. Com laboratório solicitado pelo cliente, não substituir silenciosamente. Sem opção mais cara, manter alternativas úteis de menor preço.
+- Repetir o caso XR Design anterior e Comfort Max com R$ 2.200. Preservar a alternativa acessível quando compatível. Na Avançada variar perfil econômico, estrelas, custos e rigidez sem mudar a classificação técnica.
+- Verificar que retirar uma oferta cara sem relação com a tarefa não muda a avaliação de benefício das restantes. Separar preço relativo de evidência óptica. Ensaiar com e sem mapa antes de liberar.
 
 <a id="entrevista"></a>
 ## Entrevista avançada proposta
