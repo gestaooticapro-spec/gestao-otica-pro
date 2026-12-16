@@ -1,5 +1,6 @@
 'use client';
 
+import CustomerWallet from '@/components/CustomerWallet'
 import { useState, useEffect, useTransition } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -700,6 +701,7 @@ export default function StoreClientPage() {
                                 </div>
                             ) : (
                                 <>
+                                    {activeTab === 'principal' && currentCustomer?.id && <CustomerWallet storeId={storeId} customerId={currentCustomer.id} />}
                                     {activeTab === 'principal' && currentCustomer?.id && <SsoticaHistory storeId={storeId} customerId={currentCustomer.id} />}
                                     {activeTab === 'principal' && (
                                         <div className={cardStyle}>

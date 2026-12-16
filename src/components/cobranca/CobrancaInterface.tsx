@@ -1,5 +1,7 @@
 'use client'
 
+import { watchInstallmentChanges } from '@/lib/installment-events'
+import { customerSearchName } from '@/lib/customer-search-name'
 import { useState, useTransition, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -57,15 +59,41 @@ export default function CobrancaInterface({
         setSearchTerm(searchParams.get('search') || '')
     }, [searchParams])
 
-    // Se o initialData atualizar (ex: revalidatePath) e o cliente não estiver mais na lista (ex: foi agendado pro futuro), fecha o painel.
+    // A baixa pode vir de outra aba ou outro terminal da mesma loja.
     useEffect(() => {
-        if (selectedCustomer) {
-            const aindaExiste = initialData.some(c => c.customer_id === selectedCustomer.customer_id)
-            if (!aindaExiste) {
-                setSelectedCustomer(null)
-            }
+        let pending: number | undefined
+        const refresh = () => {
+            if (document.visibilityState !== 'visible') return
+            window.clearTimeout(pending)
+            pending = window.setTimeout(() => router.refresh(), 150)
         }
-    }, [initialData])
+        window.addEventListener('focus', refresh)
+        window.addEventListener('pageshow', refresh)
+        document.addEventListener('visibilitychange', refresh)
+        const stopWatching = watchInstallmentChanges(storeId, refresh)
+        const timer = window.setInterval(refresh, 60000)
+        return () => {
+            window.clearTimeout(pending)
+            stopWatching()
+            window.clearInterval(timer)
+            window.removeEventListener('focus', refresh)
+            window.removeEventListener('pageshow', refresh)
+            document.removeEventListener('visibilitychange', refresh)
+        }
+    }, [router, storeId])
+
+    useEffect(() => {
+        if (!selectedCustomer) return
+        const current = initialData.find(c => c.customer_id === selectedCustomer.customer_id)
+        if (!current || current.total_atrasado !== selectedCustomer.total_atrasado ||
+            current.quantidade_parcelas_atrasadas !== selectedCustomer.quantidade_parcelas_atrasadas ||
+            current.vendas_afetadas.join(',') !== selectedCustomer.vendas_afetadas.join(',')) {
+            setSelectedCustomer(null)
+            setSelectedVendaId('')
+            setResumo('')
+            setProximaAcao('')
+        }
+    }, [initialData, selectedCustomer])
 
     // DADOS CARREGADOS SOB DEMANDA
     const [historico, setHistorico] = useState<CobrancaHistoricoItem[]>([])
@@ -100,7 +128,7 @@ export default function CobrancaInterface({
     // A lista 'initialData' já vem filtrada do servidor pelo critério da ABA (Cobrar vs Já Cobrados)
     // Então aqui filtramos apenas por busca textual e SPC
     const filteredCustomers = initialData.filter(c => {
-        const matchesSearch = c.full_name.toLowerCase().includes(searchTerm.toLowerCase())
+        const matchesSearch = customerSearchName(c.full_name).includes(customerSearchName(searchTerm))
 
         if (!matchesSearch) return false
 

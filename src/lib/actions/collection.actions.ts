@@ -40,7 +40,7 @@ export type RetornoCobranca = {
 export async function getInadimplentes(storeId: number, filtro: 'cobrar' | 'ja_cobrados' = 'cobrar') {
     if (!(await isStoreModuleEnabledForStore(storeId, 'installments'))) return []
 
-    const supabaseAdmin = createAdminClient()
+    const supabaseAdmin = createAdminClient({ noStore: true })
     const hoje = new Intl.DateTimeFormat('fr-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 
     try {
@@ -327,7 +327,7 @@ export async function getHistoricoCobranca(customerId: number) {
 export async function getDetalhesDivida(customerId: number, storeId: number) {
     if (!(await isStoreModuleEnabledForStore(storeId, 'installments'))) return []
 
-    const supabaseAdmin = createAdminClient()
+    const supabaseAdmin = createAdminClient({ noStore: true })
 
     try {
         // CORREÇÃO: Cast as any para permitir os joins complexos que podem não estar nos tipos locais

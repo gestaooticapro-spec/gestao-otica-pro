@@ -1,5 +1,6 @@
 'use client'
 
+import { notifyInstallmentChange } from '@/lib/installment-events'
 import { useState, useTransition, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
@@ -432,6 +433,7 @@ export default function ParcelaSearchModal({
                 console.log("[DEBUG] 4. Resposta do Server Action:", res)
 
                 if (res.success) {
+                    notifyInstallmentChange(storeId)
                     console.log("[DEBUG] Sucesso! Mudando step para 'success'")
                     const parcelaId = selectedParcela.id
                     const receiptInstallmentIds = Array.isArray((res as any).receipt_installment_ids)
@@ -449,7 +451,7 @@ export default function ParcelaSearchModal({
                     // o dashboard por Server Components e o menu do operador
                     // que carrega os alertas pela API no cliente.
                     router.refresh()
-                    window.dispatchEvent(new Event('installment-payment-recorded'))
+
                     setIsPrinting(true)
                     void printParcela(parcelaId, paymentIds)
                         .catch((error) => {
@@ -852,7 +854,7 @@ export default function ParcelaSearchModal({
                         await refreshSelectedClientData()
                         await onPaymentRecorded?.()
                         router.refresh()
-                        window.dispatchEvent(new Event('installment-payment-recorded'))
+
                     }}
                 />
             )}

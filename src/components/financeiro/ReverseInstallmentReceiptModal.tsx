@@ -1,5 +1,6 @@
 'use client'
 
+import { notifyInstallmentChange } from '@/lib/installment-events'
 import { useState } from 'react'
 import { AlertTriangle, Loader2, RotateCcw, ShieldCheck, X } from 'lucide-react'
 import { toast } from 'sonner'
@@ -80,6 +81,7 @@ export default function ReverseInstallmentReceiptModal({
         return
       }
       toast.success(result.message)
+      notifyInstallmentChange(storeId)
       await onReversed()
       onClose()
     } catch (error) {

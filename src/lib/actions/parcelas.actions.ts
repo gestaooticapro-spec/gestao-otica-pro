@@ -178,6 +178,7 @@ export async function reverseInstallmentReceipt(input: ReverseInstallmentReceipt
             revalidatePath(`/dashboard/loja/${storeId}/vendas/${vendaId}`)
             revalidatePath(`/dashboard/loja/${storeId}/vendas/${vendaId}/experimental`)
         }
+        revalidatePath(`/dashboard/loja/${storeId}/cobranca`)
         revalidatePath(`/dashboard/loja/${storeId}/financeiro/parcelas`)
         revalidatePath(`/dashboard/loja/${storeId}/reports/parcelamento`)
         revalidatePath(`/dashboard/loja/${storeId}`)
@@ -209,6 +210,7 @@ export async function reverseInstallmentReceipt(input: ReverseInstallmentReceipt
 
     revalidatePath(`/dashboard/loja/${storeId}/vendas/${operation.venda_id}`)
     revalidatePath(`/dashboard/loja/${storeId}/vendas/${operation.venda_id}/experimental`)
+    revalidatePath(`/dashboard/loja/${storeId}/cobranca`)
     revalidatePath(`/dashboard/loja/${storeId}/financeiro/parcelas`)
     revalidatePath(`/dashboard/loja/${storeId}/reports/parcelamento`)
     revalidatePath(`/dashboard/loja/${storeId}`)

@@ -4,6 +4,7 @@
 
 'use client'
 
+import CustomerWallet from '@/components/CustomerWallet'
 import { useState, useEffect, useRef } from 'react'
 import { useFormState, useFormStatus } from 'react-dom'
 import {
@@ -185,6 +186,7 @@ export default function AddPagamentoForm({
         </div>
       )}
 
+      <CustomerWallet storeId={storeId} customerId={customerId} revision={[saveState.timestamp, valorRestante].join('/')} />
       {authedEmployee && (
         <div className="mb-2">
           <div className="text-[10px] font-bold p-1.5 bg-white/90 rounded-md text-emerald-800 flex justify-between items-center animate-in fade-in slide-in-from-top-1 shadow-sm">
