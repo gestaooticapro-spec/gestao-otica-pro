@@ -1,10 +1,10 @@
 # Conhecimento Óptico · MB Optical e Neosmart
 
-**Retomada em 16/12/2026 · Passo 4, famílias e desenhos · Terceira calibração em simulação**
+**Retomada em 16/12/2026 · Passo 4, famílias e desenhos · Quarta calibração em simulação**
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — validar os [critérios de evolução, índice e tratamento](#calibracao3) com o vendedor. As decisões das rodadas anteriores complementam a [seleção e apresentação](#selecao). Implementação e validação na Torre seguem pendentes.
+**Próxima ação** — validar os [casos de composição comercial](#calibracao4) com o vendedor. As decisões das rodadas anteriores complementam a [seleção e apresentação](#selecao). Implementação e validação na Torre seguem pendentes.
 
 [Matriz](#matriz) · [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya e medidas](#pendencias) · [Cobertura](#cobertura) · [Cenários](#cenarios) · [Sequência](#sequencia)
 
@@ -1222,7 +1222,74 @@ Controle de mesma família, VS Essilor Surfaçada Blue UV Crizal Easy Pro, −3,
 - **No-Risk.** Isolando ofertas terminadas em No-Risk, mesmo com recusa de azul as três opções foram nomeadas BlueControl. Exigir filtro azul retornou zero nesse recorte. O erro observado está na identificação exibida do tratamento. Não concluir que um filtro recusado foi efetivamente incluído.
 - **Antiembaçante.** Em metal grande, −3,00 e R$ 1.000, com Hoya rígida, o alvo de R$ 409 Hi-Vision Aqua recebeu pedido parcial. Optifog de R$ 1.109 e R$ 1.149 receberam pedido atendido. No controle apenas com Optifog, preferir antiembaçante trouxe três opções e recusar trouxe zero. Passar a exigência diretamente em `requiredFeatures` também trouxe zero. Esse último é teste interno fora das três exigências tratadas pelo intérprete atual. O filtro obrigatório consulta sinalizadores e não reconhece todos os benefícios usados na classificação.
 
-**A validar.** Bônus por salto, peso do histórico, indicação de conferência de montagem, contagem de telas e alvo comercial quando o tratamento desejado só existe em outro laboratório. Sem mudança no aplicativo ou no banco.
+**Decisões da terceira rodada.** 1A elimina o bônus proporcional ao salto e permite evolução por ganho pertinente. 2A usa o índice satisfatório como referência, com alternativas inferiores justificadas. 3A permite detalhar peso, espessura ou ambos somente diante de incômodo. 4A distingue metal, nylon e parafusada conforme resistência e restrições confirmadas. 5A admite índices vizinhos adequados nas transições. 6A conta telas uma vez para filtro azul. 7C conserva o alvo rígido diante de tratamento desejado. Se o tratamento for obrigatório e o grupo não puder fornecê-lo, buscar fora e explicar a exceção ao profissional. 8A permite incolores adequadas quando foto for preferência fora do orçamento, informando ao vendedor o menor valor adequado com foto. Preservar obrigações e recusas. Sem mudança no aplicativo ou no banco.
+
+<a id="calibracao4"></a>
+## Quarta calibração de 16/12/2026 · composição comercial
+
+### 1. O compromisso com a loja
+
+**Diretriz aprovada em 7C.** Dar previsibilidade ao lojista sobre a origem do alvo comercial. A preferência do cliente por um tratamento que só outro laboratório oferece deve motivar a comparação. Por si só, não transfere o alvo. Pedido obrigatório, recusa explícita, fabricação, finalidade, viabilidade financeira e falha anterior confirmada continuam sujeitos às decisões anteriores. Quando houver dois rígidos, verificar ambos antes de procurar a exceção fora do grupo.
+
+**Texto sugerido para a configuração do PC.** “A Torre prioriza os laboratórios rígidos para a opção principal. As demais opções podem vir de outros laboratórios. Em situações excepcionais, como uma exigência do cliente ou um limite de orçamento que o grupo não consegue atender, a Torre pode escolher outra origem e informar o motivo ao vendedor.”
+
+**Texto sugerido no tablet, somente quando houver exceção.** “Filtro azul obrigatório. Nenhuma opção Haytek disponível atende ao pedido. A Hoya tem uma opção por R$ 899.” Distinguir falta de oferta compatível de informação insuficiente. Manter a explicação interna, sem confirmação adicional de rotina, selo ou destaque na tela do cliente. Se ninguém atender, explicar a condição impeditiva sem escolher uma oferta incompatível.
+
+### 2. Ensaio do motor atual
+
+675 chamadas de `startRecommendationConversation` e 18 inspeções extras antes da seleção por diversidade. Neosmart local, mesmos dados de referência da terceira rodada. Multifocal −2,00 em ambos, ADD +2,00, política 2, loja equilibrada, tecnologia e estética médias, três estrelas neutras, salvo variação indicada. Hoya Novembro, Essilor Setembro sem famílias Track e XR Pro, Haytek Novembro MKP 6, e OMEGALUX Setembro nos controles próprios. Formulários sintéticos, sem mapa ou IA. O alvo observado é o papel interno `target` retornado pelo motor. As saídas não representam a configuração de uma loja real, testes de interface ou execução da Avançada.
+
+| Lote | Chamadas | Variações |
+|---|---:|---|
+| Composição principal | 180 | Sem rotina, incômodo de perto ou computador 8 h e celular 3 h. Sem orçamento ou R$ 800, 1.000, 1.500, 2.200 e 3.500. Sem rígido, três individuais e três duplas nas duas ordens |
+| Estrelas | 123 | 108 combinações de pesos de Haytek e Top, orçamento e rigidez. 15 controles de geração em 1,50 incolor Crizal Easy Pro |
+| Exceções | 144 | Antiembaçante, foto, azul, recusa de foto com sensibilidade, AR e escritório. Três valores, quatro configurações de rigidez, dois controles por cenário. Antiembaçante em visão simples −3,00, metal grande |
+| Oferta limitada | 58 | 40 controles Haytek Freeform 1,56 e 18 OMEGALUX 1,56 Easy Clean com uma a três famílias, variando rigidez e orçamento |
+| Recortes e pedidos | 72 | 36 recortes de oferta e 36 exigências de laboratório com R$ 1.500 |
+| Limites comerciais | 98 | 50 testes de estrelas em duas ordens da dupla Hoya e Haytek, 24 de filtro azul e 24 com peso de laboratório e família variando juntos de zero a cinco |
+
+### 3. Rigidez, orçamento e diversidade
+
+Retiradas as 54 repetições por inversão da ordem das duplas, restam 108 listas rígidas e 18 livres no lote principal. Inverter a ordem não modificou nenhuma lista nesses 54 pares nem nos 25 pares adicionais com estrelas variadas. Hoje a dupla funciona como grupo. Com pesos neutros, Hoya e Essilor deram 17 alvos Essilor em 18 casos. Hoya e Haytek deram 17 Hoya. Essilor e Haytek deram 18 Essilor. A ordem de cadastro não equivale a preferência ou rodízio.
+
+| Configuração | Listas | Três famílias distintas | Um único laboratório | Sem opção no valor informado |
+|---|---:|---:|---:|---:|
+| Livre | 18 | 18 | 6 | 0 |
+| Hoya rígida | 18 | 11 | 0 | 1 |
+| Essilor rígida | 18 | 5 | 17 | 1 |
+| Haytek rígida | 18 | 10 | 0 | 0 |
+| Duplas sem repetir a ordem | 54 | 21 | 34 | 3 |
+
+O alvo pertenceu ao grupo em 108 de 108 listas. Em 51, todas as vagas vieram de um laboratório. Nas 51 havia candidato de outro laboratório antes do corte, dentro do preço quando informado. Isso demonstra possibilidade de comparação, sem provar equivalência ou impor diversidade. Seis listas repetiram a mesma família três vezes. Em 44 a terceira custava menos que o alvo, em 34 custava o mesmo e em 30 custava mais. Uma opção consultiva precisa diferir em algo que mude a decisão. Origem do catálogo, marca e desenho são informações distintas.
+
+**R$ 800, rotina digital e Hoya rígida.** XR Design R$ 6.219, Amplus HD BlueControl R$ 899 e Precise Next Blue UV R$ 889. O alvo cabe na margem de 15%. A apresentação perdeu todas as opções até R$ 800. O conjunto anterior ao corte tinha Go! AR Verde R$ 719,88 e Precise Next incolor Trio Easy Clean R$ 729. Proposta de manter a Amplus se o adicional for pertinente, reservar pelo menos uma das duas acessíveis e dispensar a opção de maior investimento se faltar diferencial cabível. As cinco listas rígidas sem opção no valor ocorreram nesse mesmo perfil e também passaram de 130% em outra vaga. São cinco configurações do mesmo caso.
+
+**R$ 2.200, Haytek rígida e sem rotina.** Comfort Max Blue UV R$ 2.189, Top AR Verde R$ 1.859,88 e Comfort Max incolor R$ 2.009. Na inspeção havia Network UHD Easy Pro R$ 1.229 em outro recorte restrito e Unique Infinite R$ 1.519 na apresentação livre. Considerar economia ou outro desenho no terceiro lugar se a diferença entre as duas Comfort Max não tiver relevância. Não inventar necessidade de filtro para justificar a primeira.
+
+**Sem referência mais cara.** No recorte OMEGALUX com orçamento de R$ 4.000, 4K R$ 3.778, Digital R$ 2.160 e IN R$ 1.090 apareceram sem rigidez. Com rigidez sobrou apenas 4K. A rotina `applyRigidLaboratoryPresentation` encerra quando não acha oferta mais cara, antes de buscar uma alternativa de menor preço. No recorte Haytek sem orçamento, Top, Smart e Light com AR Verde deram lugar a três versões da Top com rigidez. Uma ação comercial pode tanto reduzir quanto multiplicar opções semelhantes.
+
+### 4. Estrelas e identidade do alvo
+
+O motor soma cinco pontos por estrela de distância de três, separadamente para laboratório e família. Com cinco em ambos são +20 e com zero em ambos são −30. A diferença possível de 50 pontos é da escala atual. Não misturar com a escala de prioridade proposta na primeira calibração.
+
+**Sem rigidez, R$ 1.500.** Com cinco estrelas para Haytek e Top, a Top de R$ 1.859,88 virou alvo, quase 24% acima. A Smart de R$ 1.319,88 e a Liberty 3.0 de R$ 1.399 estavam disponíveis. Pela diretriz aprovada, a faixa excepcional só pode ocupar uma alternativa com motivo e abertura do cliente. Estrelas não autorizam essa extensão.
+
+**Sem rigidez, R$ 2.200.** Com quatro estrelas para Haytek e Top, a Top de R$ 2.159,88 apareceu primeiro e a Comfort Max de R$ 2.189 recebeu o papel de alvo. Com cinco em ambos, as duas trocaram de posição. A inversão especial depende da preferência forte e da comparação com o segundo colocado. Sem ela, o motor atribui o papel por posição mesmo se a primeira tiver maior pontuação. Em oito controles livres com uma única opção, ela foi rotulada internamente como referência de preço. Definir a identidade do alvo antes da posição e preservá-la quando houver uma ou duas ofertas.
+
+**Gerações.** Com cinco para a tradicional e zero para a posterior, Precise Next, Comfort Max e Liberty 3.0 herdaram as cinco da tradicional. Todas chegaram a 33 pontos, empatadas com suas antecessoras. Resolver preferência pela família exata, geração e edição. Zero continua como última preferência. Testar estrelas como desempate entre adequações semelhantes, primeiro laboratório e depois família.
+
+### 5. Exceções controladas
+
+| Situação | Resultado atual | Conduta proposta segundo as decisões |
+|---|---|---|
+| Haytek rígida, R$ 1.000, Light 1,56 AR Verde, Amplus HD BlueControl e Precise Next incolor como bases disponíveis | Desejo de azul deixou só Light R$ 959,88. Exigência de azul transferiu para Amplus R$ 899 | Com desejo, manter Light e reservar Amplus, que atende ao desejo e custa menos. Com obrigação, transferir e explicar ao vendedor |
+| Hoya rígida, antiembaçante desejado, R$ 1.000 | HILUX Hi-Vision Aqua R$ 409 como alvo parcial, Optifog R$ 1.109 e R$ 1.149 | Preservar Hoya e pelo menos uma Optifog. Explicar o que a HILUX não inclui. Na exigência interna de antiembaçante, todas as 12 listas ficaram vazias pela divergência já identificada na terceira rodada. Não confundir a limitação do motor com indisponibilidade do produto |
+| Cliente exige um laboratório específico | As 36 listas respeitaram a origem. Nas 18 com rígido diferente houve indicação interna de ausência de elegível no grupo | Explicar que o pedido expresso restringiu a busca, sem atribuir a exceção à fabricação |
+| Escritório com Haytek rígida | Drive virou alvo nos seis testes, inclusive forçando categoria ocupacional | Excluir finalidade incompatível antes da seleção. Procurar Office elegível na própria Haytek antes de recorrer a outro laboratório |
+
+**Ordem proposta de montagem.** Validar finalidade, pedido, recusas, preço e disponibilidade. Escolher alvo dentro do grupo quando adequado. Preservar uma opção dentro do valor e a vantagem externa decisiva já aprovada. Uma única alternativa pode cumprir várias funções. Nas vagas livres, comparar evolução, atendimento do desejo, economia, continuidade ou outro desenho. Se o alvo for o mais caro, preservar opções úteis mais baratas. Se faltarem diferenças úteis, encerrar com uma ou duas. Revalidar todas as posições. Na Avançada manter ordenação técnica independente desses pesos.
+
+**A validar.** Critério entre dois rígidos, desempate por estrelas, diversidade quando o ganho é semelhante e apresentação de três opções quando o alvo já é o mais caro. Nenhuma alteração operacional.
 
 <a id="sequencia"></a>
 ## Como validar e continuar
@@ -1242,7 +1309,7 @@ Na Neosmart, começar por `src/lib/server/lens-recommendation.ts`, `src/lib/serv
 
 ### Sequência de trabalho
 
-1. **A seguir** — validar os casos da terceira calibração com o vendedor. Tratar os pontos desconhecidos como tais. Vision permanece em espera até nova orientação.
+1. **A seguir** — validar os casos da quarta calibração com o vendedor. Tratar os pontos desconhecidos como tais. Vision permanece em espera até nova orientação.
 2. Definir a pontuação em simulações comparáveis, a forma de compartilhar dados e o acesso offline. Revisar cadastros e regras de pedido pendentes antes da entrega.
 3. Implementar e validar a indicação convencional da Torre primeiro. Depois desenvolver a Avançada com coleta no PC e indicação na Torre. Acompanhamento posterior apenas no PC.
 4. A posição da entrega do catálogo inteligente do MB Optical nesse cronograma continua aberta. A primeira experiência proposta é enriquecer os detalhes de uma oferta sem aumentar a carga inicial.
