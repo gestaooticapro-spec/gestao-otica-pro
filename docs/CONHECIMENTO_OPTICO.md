@@ -1,10 +1,10 @@
 # Conhecimento Óptico · MB Optical e Neosmart
 
-**Retomada em 15/12/2026 · Passo 4, famílias e desenhos · Diretrizes das cinco etapas registradas**
+**Retomada em 16/12/2026 · Passo 4, famílias e desenhos · Primeira calibração em simulação**
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — preparar a calibração com casos de referência antes de alterar o atendimento. A [seleção e apresentação](#selecao) consolida as decisões mais recentes e prevalece sobre propostas anteriores. Implementação e validação na Torre seguem pendentes.
+**Próxima ação** — validar com o vendedor os [casos de calibração](#calibracao), sobretudo o lugar da opção sem AR no orçamento. A [seleção e apresentação](#selecao) prevalece sobre propostas anteriores. Pesos em estudo. Implementação e validação na Torre seguem pendentes.
 
 [Matriz](#matriz) · [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya e medidas](#pendencias) · [Cobertura](#cobertura) · [Cenários](#cenarios) · [Sequência](#sequencia)
 
@@ -1014,6 +1014,67 @@ Manter os ensaios anteriores como linha de base. Casos abaixo descrevem o compor
 
 **Validação proposta** — resolver primeiro violações de elegibilidade e preço. Depois conferir preservação de campos e finalidade, coerência da explicação e estabilidade entre modos. Só então calibrar pesos com comparações de pares. Nos empates técnicos da Avançada apresentar as diferenças comprovadas e os preços sem inventar superioridade. Manter a justificativa vinculada à fonte e à edição para reutilização no MB Optical.
 
+<a id="calibracao"></a>
+## Calibração de 16/12/2026 · simulações de balcão
+
+**Método.** 294 chamadas em memória de `startRecommendationConversation` da Neosmart, em quatro lotes de 82, 128, 56 e 28, incluindo repetições e controles. Formulário sintético pela função `buildRecommendationCaseInput`, política 2. Base de −2,00 em ambos os olhos, cilindro zero, adição +2,00, idade ausente, sem mapa, IA, histórico, configuração de estrelas ou orçamento salvo indicação específica. Saída de até três opções antes da interface. Sem clientes reais, gravações operacionais ou teste físico. Os resultados são exemplos dirigidos, sem estimativa de frequência na loja.
+
+Código local com modificações preexistentes sobre 4e05a92f. Prefixos SHA-256 de lens-recommendation.ts e evaluation-case-input.ts respectivamente D9F1E12A6961 e C7990B2E2260. Catálogos globais em leitura por edição, combinados somente nos cenários multimarcas. Hoya Novembro 833 ofertas ou edição com PRO LIFE 887, Essilor Setembro 1.418, Haytek Novembro MKP 6 247, OMEGALUX Setembro 65, Gamalab Março 535 e Optilab Abril 366, todos de 2026. Não combinar as duas Hoya. Vision fora. Os recortes simulam disponibilidades hipotéticas de loja.
+
+### 1. A finalidade vem antes dos pontos
+
+| Atendimento | Motor atual | Critério para a próxima rodada |
+|---|---|---|
+| Primeira multifocal, sem queixa | Nas cinco tabelas gerais as famílias e preços coincidiram com a receita isolada. Ambas já carregam adaptação rápida pela adição | Retirar a inferência. Preservar neutralidade inclusive nas justificativas |
+| Leitura 5 h ou direção 6 h na Hoya | Mesmo trio Argos HD, LifeStyle 4 e Amplus HD | Dentro da LifeStyle, avaliar Indoor para leitura e Outdoor para direção, se disponíveis. Urban sem rotina. Manter longe no par único |
+| Computador 8 h e celular 3 h | Hoya repetiu LifeStyle 4, Balansis Pro e 4i. MySelf e Profile isoladas empataram em 24,4 e na direção em 20,4 | Ativar D2 e D3 uma vez. Uma dificuldade ao alternar muda a prioridade para D6. Personalização depende do processo efetivo |
+| Só incômodo no intermediário | 12 de 15 posições ocupacionais. Hoya 2, Essilor 3, Haytek 2, Gamalab 2 e Optilab 3. Todas as cinco abriram com ocupacional | Com uso geral preservado e categoria multifocal forçada houve três opções por tabela. Exemplos para avaliar incluem LifeStyle 4, Precise Next e Gamavision 4K. Conferir evidência de D2 separadamente |
+| Segundo par de escritório | Haytek Drive apareceu antes da Office com ADD +2 e +1. Sem Drive e restringindo a ocupacional com +2, sobrou Office por R$ 1.619,88 | Aceitar uma única solução. Verificar alcance. A 1,8 m, WorkStyle Screen 2 m é candidata. Com ADD +1, WorkSmart 400 passa pela adição e 200 falha |
+| Essilor sem processo confirmado, sem rotina | XR Track Lite R$ 6.239. Retirando Track, Track Lite e XR Pro e fixando multifocal, XR Design R$ 5.559 | Só liberar processos obrigatórios confirmados. O controle retirou famílias inteiras na Essilor. A Optilab requer separar variantes dentro da família |
+| Visão simples −3,00 em ambos, sem ADD | Acetato grosso pequeno apresentou 1,50 e 1,53. Metal grande trouxe três 1,67 | Conservar sensibilidade à armação. Revalidar a pertinência do apoio antes de apresentar SYNC III ou Boost |
+| iTop 1,74 Digital Trio Easy Clean isolada | R$ 2.856 tanto em −14,00 quanto em −14,25, sem cilindro | Na edição estudada, somar R$ 720 no segundo caso, total R$ 3.576, salvo exceção confirmada. Bloquear preço incompleto antes de comparar orçamento |
+
+### 2. Orçamento e tratamento
+
+Hoya, Essilor e Haytek com rotina digital de 8 h e 3 h, sem famílias Essilor Track ou XR Pro. De R$ 500 a R$ 1.600 em passos de R$ 50, sem rigidez, Hoya rígida e Haytek rígida. Referência flexível. Os totais abaixo contam listas e posições separadamente.
+
+| Rigidez | Listas | Listas com alguma acima de 130% | Listas sem nenhuma no valor | Posições acima de 130% |
+|---|---:|---:|---:|---:|
+| Nenhuma | 23 | 6 | 3 | 9 |
+| Hoya | 23 | 7 | 5 | 14 |
+| Haytek | 23 | 6 | 5 | 13 |
+| Total | 69 | 19 | 13 | 36 |
+
+Das 207 posições, 98 dentro do valor, 67 até 15% acima, 6 na faixa excepcional e 36 além de 30%. As 13 listas sem opção no valor incluem casos sem solução demonstrada. Em R$ 800 e R$ 850 com Hoya rígida, a Go! de R$ 719,88 apareceu em outros recortes idênticos sem rigidez e sumiu da lista rígida. Em R$ 700 com Hoya rígida saíram R$ 6.219, R$ 899 e R$ 5.559. Cortar apenas no fim deixaria a lista vazia na margem usual, embora a Go! caiba nela. Reservar os candidatos antes de reduzir a lista e reaplicar limites após cada recomposição.
+
+**Teste de fronteira sem rigidez.** Em R$ 625, Precise Next Verniz HC R$ 519 e Amplus HD Hi-Vision Hard R$ 599 entraram sem AR. Em R$ 626 saíram ambas e restaram XR Design R$ 6.219, Go! AR Verde R$ 719,88 e Amplus HD R$ 899. A margem de 15% passa de R$ 718,75 para R$ 719,90. A Go! passa a caber, desativando a exceção de orçamento sem AR em `treatment.ar_selection`. O preço da XR Design está fora da regra aprovada nas duas rodadas.
+
+**Decisão de balcão pendente.** Se AR for desejável e dispensável, propor manter uma opção adequada sem AR dentro do valor e outra com AR na margem quando houver benefício pertinente. Informar claramente a diferença de tratamento. Se AR for obrigatório, preservar a exigência. Se houver teto absoluto, respeitá-lo. Com teto de R$ 626 e AR obrigatório, nenhuma das três ofertas acima serve. Com orçamento flexível e AR opcional, comparar por iniciativa do vendedor a Go! com a Precise Next de R$ 519. Os R$ 200,88 se referem ao par completo, com mudança de desenho, material e tratamento.
+
+**Estabilidade.** Em cinco pares de controles com catálogo completo das três marcas, inverter somente a ordem das ofertas trocou o alvo Kodak Precise Next por Precise no digital de R$ 700. Ambas 1,50 incolor Trio Easy Clean a R$ 729 e 24,5 pontos. Aplicar a continuidade e o ganho documentado da Next antes do desempate por identificador estável. Também manter pendente a associação incorreta de No-Risk simples a BlueControl, observada em Amplus e PRO LIFE. Repetir com a mesma fotografia do catálogo, variando a ordem de famílias, tratamentos e ofertas.
+
+### 3. Pontuação experimental e dois modos
+
+Exercício separado em memória. A Avançada ainda não existe no motor. Os números são prioridades de informação para testar em comparações, sem escala clínica ou pontuação de qualidade universal. Resolver primeiro finalidade, fabricação, recusas, condições obrigatórias, preservação do essencial e montagem. D9 informativa. Só considerar diferencial com evidência aplicável ao pedido. Desconhecido não demonstra inferioridade.
+
+- **5** para a prioridade explícita que diferencia as opções. Se houver conflito entre duas prioridades indispensáveis, verificar cobertura de ambas antes de desempatar.
+- **2** por dimensão distinta de rotina relevante e **1** por contexto secundário independente, com soma secundária limitada a **4**. Usar a maior intensidade por necessidade. Uma queixa não soma novamente as horas da mesma tarefa. Sinônimos, idade ausente e primeira multifocal não geram pontos.
+- **0** comercial na Avançada. Na convencional, testar laboratório e família como um único desempate entre opções semelhantes, após as regras de rigidez e orçamento. Manter o vencedor técnico externo quando cabível. Não aplicar a soma ao preço, ao nível da marca ou à quantidade de etiquetas.
+
+**Sensibilidade aritmética.** Doze confrontos em que uma opção tem vantagem na prioridade e a outra acumula 0, 3 ou 4 pontos secundários, respectivamente quatro, dois e seis confrontos. Com prioridade 3, houve quatro vitórias, dois empates e seis derrotas. Com 4, seis vitórias e seis empates. Com 5 ou 6, doze vitórias. Cinco é o menor inteiro que preserva a prioridade neste desenho. O teste confirma a propriedade matemática escolhida. A preferência do vendedor ainda precisa ser medida.
+
+**Comparação de balcão com preços reais.** Três consultas adicionais de candidatos antes do corte retornaram 252 composições multimarcas digitais, 24 Haytek e 14 de marcas próprias nos recortes estudados. Para isolar desenho, usar Haytek 1,56 sem filtro adicional, AR Verde, Light R$ 959,88, Smart R$ 1.319,88 e Top R$ 1.859,88. Mantida a elegibilidade e verificada a montagem, comparar os seguintes relatos.
+
+| Relato sintético | Primeira técnica entre as três | Convencional sob teto absoluto |
+|---|---|---|
+| Balanço ao andar ou dificuldade lateral, em casos separados | Smart por D4 ou D5 | R$ 1.400 permite Smart. Não deslocar para Top só pelo preço |
+| Demora para alternar papel e monitor ou demanda de contraste com iluminação variável, em casos separados | Top por D6 ou D8 | R$ 1.400 exclui Top. Verificar se Light ou Smart atende ao restante e explicar a limitação. R$ 2.000 permite Top |
+| Mesmas queixas, teto de R$ 1.000 | Manter a primeira técnica e avisar apenas o profissional | Só Light cabe entre as três. Se o diferencial for indispensável, procurar fora do recorte ou encerrar sem proposta |
+
+Quatro relatos × três tetos × três preferências de família = 36 comparações teóricas. Em 18 a líder técnica coube e em 18 ficou acima do teto. A ordem técnica independe da preferência por construção. A simulação não prova superioridade entre fabricantes nem garante que a alternativa mais barata resolva a queixa. Nenhuma posição precisa ser preenchida por obrigação.
+
+**Cobertura pendente.** Os 16 cenários anteriores continuam como critérios de aceitação. Ainda falta testar integralmente a liberação por equipamento e credenciamento, medidas por olho e troca de armação, histórico satisfatório, variantes Blue e FOTO, pronta entrega, grades conservadoras, sinônimos e recusa sem saída. Repetir com mapa e configuração efetiva da loja antes de liberar. As simulações acima não homologam os dois modos.
+
 <a id="sequencia"></a>
 ## Como validar e continuar
 
@@ -1032,7 +1093,7 @@ Na Neosmart, começar por `src/lib/server/lens-recommendation.ts`, `src/lib/serv
 
 ### Sequência de trabalho
 
-1. **A seguir** — preparar casos de calibração com base nas cinco etapas e validar as diferenças com o vendedor. Tratar os pontos desconhecidos como tais. Vision permanece em espera até nova orientação.
+1. **A seguir** — validar as comparações de balcão da primeira calibração e repetir com as decisões do vendedor. Tratar os pontos desconhecidos como tais. Vision permanece em espera até nova orientação.
 2. Definir a pontuação em simulações comparáveis, a forma de compartilhar dados e o acesso offline. Revisar cadastros e regras de pedido pendentes antes da entrega.
 3. Implementar e validar a indicação convencional da Torre primeiro. Depois desenvolver a Avançada com coleta no PC e indicação na Torre. Acompanhamento posterior apenas no PC.
 4. A posição da entrega do catálogo inteligente do MB Optical nesse cronograma continua aberta. A primeira experiência proposta é enriquecer os detalhes de uma oferta sem aumentar a carga inicial.
