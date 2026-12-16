@@ -1,10 +1,10 @@
 # Conhecimento Óptico · MB Optical e Neosmart
 
-**Retomada em 16/12/2026 · Passo 4, famílias e desenhos · Quarta calibração em simulação**
+**Retomada em 16/12/2026 · Passo 4, famílias e desenhos · Calibração conceitual concluída**
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — validar os [casos de composição comercial](#calibracao4) com o vendedor. As decisões das rodadas anteriores complementam a [seleção e apresentação](#selecao). Implementação e validação na Torre seguem pendentes.
+**Próxima ação** — preparar o plano de implementação usando os [46 atendimentos de referência](#balcao) e os [cenários técnicos](#cenarios). As decisões das cinco rodadas complementam a [seleção e apresentação](#selecao). O motor atual ainda apresenta divergências. Implementação e validação na Torre seguem pendentes.
 
 [Matriz](#matriz) · [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya e medidas](#pendencias) · [Cobertura](#cobertura) · [Cenários](#cenarios) · [Sequência](#sequencia)
 
@@ -524,7 +524,7 @@ Exemplo Essilor com R$ 1.000, sem rigidez. Precise R$ 939, Network UHD R$ 1.019 
 
 | Quantidade | Apresentação convencional |
 |---|---|
-| Três | Primeira como referência de maior investimento quando pertinente, segunda como alvo comercial interno e terceira como alternativa consultiva. Mesma importância visual para as três |
+| Três | Principal sempre no meio, inclusive se for a mais cara. Primeira como referência de maior investimento quando pertinente ou outra comparação útil. Terceira consultiva. Mesma importância visual para as três |
 | Duas | Principal primeiro, depois a outra solução. Diferença de preço disponível sob demanda |
 | Uma | Principal única com justificativa e eventuais conferências. Nenhuma necessidade de opção mais cara |
 | Zero | Distinguir ausência de fabricação, conflito com condições obrigatórias, pendência de confirmação e ausência de oferta dentro do teto. Orientação interna antes de nova busca. Limpar as ofertas anteriores da sessão |
@@ -1289,7 +1289,99 @@ O motor soma cinco pontos por estrela de distância de três, separadamente para
 
 **Ordem proposta de montagem.** Validar finalidade, pedido, recusas, preço e disponibilidade. Escolher alvo dentro do grupo quando adequado. Preservar uma opção dentro do valor e a vantagem externa decisiva já aprovada. Uma única alternativa pode cumprir várias funções. Nas vagas livres, comparar evolução, atendimento do desejo, economia, continuidade ou outro desenho. Se o alvo for o mais caro, preservar opções úteis mais baratas. Se faltarem diferenças úteis, encerrar com uma ou duas. Revalidar todas as posições. Na Avançada manter ordenação técnica independente desses pesos.
 
-**A validar.** Critério entre dois rígidos, desempate por estrelas, diversidade quando o ganho é semelhante e apresentação de três opções quando o alvo já é o mais caro. Nenhuma alteração operacional.
+**Decisões da quarta rodada.** 1A trata dois rígidos como grupo, sem precedência pela ordem. 2A usa estrelas entre opções comparáveis, laboratório antes de família. 3A busca dois laboratórios quando houver opções pertinentes. 4A valoriza separadamente marca e laboratório. 5B mantém a principal sempre no meio das três, mesmo sendo a mais cara, para o vendedor localizar por hábito. 6A limita a duas configurações por família salvo comparação específica solicitada. 7A reserva a terceira vaga para a marca desejada se competir com economia e não houver preocupação financeira. 8A explica a exceção no PC e avisa discretamente o vendedor no tablet quando ocorrer. As regras de uma ou duas opções permanecem. A posição central vale somente na convencional.
+
+<a id="balcao"></a>
+## Rodada final de 16/12/2026 · atendimentos completos de balcão
+
+**Escopo.** Simulação em memória com dados fictícios e preços globais. Mesmo motor local e edições da quarta rodada, também Gamalab Março, Optilab Abril e Hoya com PRO LIFE na comparação com OMEGALUX. Não combinar as duas Hoya. A saída atual inclui falhas conhecidas. Não é lista aprovada para venda. A indicação avançada, o relato completo, as sugestões ao vendedor e a apresentação ao cliente foram avaliados conceitualmente. Sem IA, mapa, equipamento físico, medidas, clientes reais ou alteração operacional.
+
+**Método.** 46 roteiros em três condições, original, ofertas em ordem inversa e controle sem rigidez com estrelas neutras. Manter os demais parâmetros, inclusive exigências. Foram 138 chamadas de atendimento, mais 104 controles em 13 roteiros e 46 consultas de candidatos anteriores à composição. Total desta rodada de 242 chamadas de atendimento, acumulado de 2.680 nas cinco rodadas. O controle neutro ainda passa pelas regras comerciais atuais. Não simula o ranking puro da Avançada.
+
+**Leitura.** Na saída original, 34 trios, duas duplas, oito opções únicas e duas listas vazias. Todos os trios tinham o papel interno de principal no meio. Nas duas duplas o papel ficou na segunda, e em três opções únicas faltou a identificação de principal. Em 22 dos 34 trios havia dois ou mais laboratórios. Cinco trios repetiram uma família nas três posições. Entre 42 listas não vazias com orçamento, nove continham preço acima de 130% e oito não tinham nenhuma opção no valor. Os grupos podem se sobrepor. A amostra busca situações difíceis e não estima a incidência nas lojas.
+
+### 1. Comparações para a futura homologação
+
+**02 · Primeira multifocal.** “Uso o computador o dia todo. Pensei em gastar uns R$ 800.” Hoya rígida. Alvo Amplus HD BlueControl de R$ 899. A XR Design de R$ 6.219 deve sair. Go! AR Verde de R$ 719,88 e Precise Next incolor Trio Easy Clean de R$ 729 estavam disponíveis antes da composição. Proposta com três opções se houver diferenças pertinentes, Precise Next, Amplus e Go!, sem selo. Manter a Amplus somente com justificativa da flexibilidade de R$ 99. Não pressupor dificuldade de adaptação ou desejo de filtro. Se o cliente declarar teto absoluto, retirar a Amplus e rever o alvo. Se restarem duas opções, a principal vem primeiro.
+
+**06 e 07 · Escritório ou queixa no monitor.** “Uso XR Design. Quero outro óculos só para o escritório.” Com R$ 1.500 e Haytek rígida, a ordem do catálogo alternou Drive e Office pelo mesmo total de R$ 1.619,88. Em quatro ordenações, duas de cada. Retirar a referência de nível do par de uso geral e excluir Drive e Roadpilot em conjunto deixou Office como alvo nas quatro. Não isola o efeito individual das duas mudanças. As três opções do controle continuavam acima do valor. Buscar uma que caiba antes de apresentar. Na Avançada confirmar alcance e variante. Já para “meu monitor está ruim e uso o mesmo par para sair”, o controle de uso geral devolveu Unique Infinite, Top e Network UHD. Manter longe. Oferecer um segundo par só como complemento.
+
+**08 e 09 · Mesmo formulário, histórias diferentes.** “Com a Top sinto balanço. Com a Smart estava bem.” Se a montagem foi conferida e a Smart continua adequada, a solução anterior ganha prioridade inclusive na convencional. No recorte sem rigidez apareceram Top, Smart e Light, com AR Verde e preços respectivos de R$ 1.859,88, R$ 1.319,88 e R$ 959,88. Não insistir na Top que falhou sem mudança justificável. Para “já troquei várias vezes e ainda não sei o que incomoda”, manter o atendimento convencional e sugerir investigação avançada ao profissional. Hoje as duas entradas produziram três Top. A experiência positiva anterior e a falha detalhada ainda não são entradas completas.
+
+**12 e 13 · Foto desejada ou indispensável.** Com R$ 800, o trio original começou em R$ 2.579,88 nos dois casos. Antes do corte havia Amplus Sensity 2 de R$ 1.399. Se o cliente aceitar incolor, uma Go! AR Azul de R$ 779,88 apareceu no controle econômico, sem filtro fotossensível. Se foto for obrigatória, nenhuma oferta encontrada cabe sequer nos 30%. Manter o total mais próximo como informação ao profissional e aguardar nova faixa antes de propor a venda. Não exibir a incolor como se atendesse.
+
+**16 e 17 · Exceção explicável.** “Gostaria de filtro azul” permite preservar Light AR Verde de R$ 959,88 e apresentar Amplus BlueControl de R$ 899. “Só compro com filtro azul” obriga sair da Haytek nesse recorte. O alvo passa à Amplus. Avisar apenas o vendedor. Exemplo de fala ao cliente, se desejar comparar, “Esta opção inclui o filtro que você pediu e custa R$ 60,88 a menos que a outra. Os desenhos também são diferentes.” Não apresentar oferta recusada para criar comparação.
+
+**18 e 19 · Armação.** Mesmo −3,00, telas e recusa de azul. Na Haytek o alvo em metal grande foi acabada 1,67 AR Verde de R$ 690. Em acetato grosso pequeno foi acabada 1,56 AR Verde de R$ 180. Preservar a diferença de contexto. Não prometer redução exata de espessura. Na parafusada do caso 20, verificar material e compatibilidade antes de atribuir resistência ao índice.
+
+**22 · A principal é a mais cara.** Com OMEGALUX rígida, Digital anterior, R$ 4.000 e Easy Clean 1,56, hoje sai só 4K. Se houver motivo para evoluir e as três forem pertinentes, apresentar Digital R$ 2.160, **4K R$ 3.778 no meio** e IN R$ 1.090. A posição do alvo deve continuar previsível, sem destaque público. A Digital é referência de continuidade. A IN permite discutir redução de investimento e concessões. Sem ganho justificável, rever o alvo antes de ordenar.
+
+**25 · Preço completo.** OD −14,25 e OE −14,00. A iTop 1,74 Digital Trio Easy Clean retornou R$ 2.856. Pelo rodapé estudado, considerar R$ 720 uma vez por par ao ultrapassar o limite em um olho, total R$ 3.576, salvo exceção confirmada. Confirmar aplicação ao par assimétrico com o laboratório antes de fechar o pedido. Com R$ 3.200 a diferença é R$ 376 e precisa ser tratada antes da seleção.
+
+**31, 33 e 35 · Conferência da variante.** O caso 31 recusou azul, mas No-Risk simples foi nomeado BlueControl. No 33 havia Haytek acabada 1,67 AR Verde de R$ 690 entre candidatos e a lista começou em R$ 1.799. Conferir a grade de ambos os olhos e o material antes de aprovar substituição. No 35 a ADD +1,00 permite WorkSmart Room 400 e exclui 200. Não deixar a decisão de variante para um rótulo genérico.
+
+**46 · Terceira vaga, comparação conceitual.** Com telas, queixa de perto e Haytek rígida, a Smart de R$ 1.619,88 ficou no meio. Se houver desejo espontâneo de Hoya, considerar Amplus PNX BlueControl R$ 1.293 como alternativa após validar o benefício. Se a pessoa pedir redução maior, comparar a Go! AR Verde de R$ 719,88 e explicitar a mudança de composição. Não afirmar que o motor atual recebeu esse desejo de marca. As alternativas apareceram na consulta de candidatos. Na Avançada não reservar vaga comercial nem ordenar por valor.
+
+### 2. Registro das saídas originais
+
+Valores em reais por par. (P) identifica o papel interno que o código atribuiu. Não é indicação para colocar um selo. O último campo compara rótulo da oferta, tratamento, preço e ordem ao inverter apenas as ofertas. Dez roteiros mudaram, incluindo variantes de mesmo preço. Ao neutralizar as preferências da loja e a rigidez, 34 mudaram. Usar desempate explícito por geração, benefício, continuidade e identidade estável. Nunca depender da ordem de leitura.
+
+Base de −2,00 em ambos, cil. zero, ADD +2,00 salvo indicação. VS sem adição. Assimétrica significa OD −2,25 cil. −0,75 eixo 90 e OE −1,75 cil. −0,50 eixo 80. Telas representam computador 8 h e celular 3 h. Leitura 5 h e direção 6 h. Perfil equilibrado e estrelas neutras salvo indicação. Os nomes de lojas fornecedoras ao fim do perfil indicam rigidez quando configurada. Os casos são recortes dirigidos. Os controles 08 e 09 usam Top, Smart e Light. Os casos 16 e 17 isolam Light 1,56, Amplus 1,50 BlueControl e Precise Next 1,50 incolor Easy Pro. No 42 a Amplus é No-Risk simples.
+
+| Caso | Perfil e condição de teste | Valor | Resultado observado na ordem original | Inversão |
+|---|---|---:|---|---|
+| 01 | Só receita, loja livre | — | Varilux XR Design 5559 / Hoyalux iD LifeStyle 4 5295 (P) / Hoyalux iD LifeStyle 4i 5782 | Igual |
+| 02 | Primeira, telas, Hoya | 800 | Varilux XR Design 6219 / Amplus HD 899 (P) / Kodak Precise Next 889 | Igual |
+| 03 | Argos HD, perto, Hoya e Haytek com Haytek 4 | 1000 | Kodak Network UHD 1019 / Haytek Light 959,88 (P) / Kodak Network UHD 1079 | Igual |
+| 04 | Comfort anterior, leitura, só Comfort e Max Easy Pro | 2200 | Varilux Comfort Max 2009 / Varilux Comfort 2009 (P) | Igual |
+| 05 | XR Design, perto, só XR Design e Comfort Max | 2200 | Varilux XR Design 5559 | Igual |
+| 06 | XR Design, telas, escritório, Haytek | 1500 | Haytek Drive 1619,88 (P) | Mudou |
+| 07 | Assimétrica, telas, intermediário, Haytek | 2200 | WorkSmart Room 2173 / Haytek Drive 1619,88 (P) / WorkSmart Room 1823 | Igual |
+| 08 | Top anterior, dificuldade de adaptação, Haytek | 1900 | Haytek Top 1919,88 / Haytek Top 1859,88 (P) / Haytek Top 2159,88 | Igual |
+| 09 | Adaptação e trocas declaradas, Haytek | 1900 | Haytek Top 1919,88 / Haytek Top 1859,88 (P) / Haytek Top 2159,88 | Igual |
+| 10 | Assimétrica, primeira, Haytek e Top 5 sem rigidez | 1500 | Haytek Smart 1319,88 / Haytek Top 1859,88 (P) / Varilux Liberty 3.0 1399 | Mudou |
+| 11 | Primeira, telas, loja livre | 626 | Varilux XR Design 6219 / Haytek Go! 719,88 (P) / Amplus HD 899 | Igual |
+| 12 | Primeira, foto desejada, Haytek | 800 | Varilux XR Design 7169 / Haytek Top 2579,88 (P) / Varilux XR Design 7239 | Igual |
+| 13 | Igual à 12 com foto obrigatória | 800 | Varilux XR Design 7169 / Haytek Top 2579,88 (P) / Varilux XR Design 7239 | Igual |
+| 14 | Direção, noite, sensibilidade e recusa de foto, Essilor | 1500 | Kodak Precise Next 1479 / Kodak Precise Next 1319 (P) / Kodak Precise 1319 | Mudou |
+| 15 | VS −3, metal grande, desejo de antiembaçante, Hoya | 1000 | VS Essilor Surfaçada 1109 / HILUX Prontas Esfericas 409 (P) / Kodak Single 1149 | Igual |
+| 16 | Azul desejado, Haytek, recorte Light, Amplus e Next | 1000 | Haytek Light 959,88 (P) | Igual |
+| 17 | Igual à 16 com azul obrigatório | 1000 | Amplus HD 899 (P) | Igual |
+| 18 | VS −3, metal grande, telas, recusa de azul, Haytek | 1000 | VS Essilor Surfaçada 849 / Haytek Visao Simples Acabadas 690 (P) / VS Essilor Surfaçada 639 | Igual |
+| 19 | Igual à 18 em acetato grosso pequeno | 1000 | Kodak Single 699 / Haytek Visao Simples Acabadas 180 (P) / VS Essilor Surfaçada 639 | Igual |
+| 20 | VS −3, parafusada grande, estética e resistência, Hoya | 1800 | NULUX Prontas Asfericas 1709 / NULUX Prontas Asfericas 1589 (P) / NULUX Prontas Asfericas 1589 | Igual |
+| 21 | VS −3, acetato grosso pequeno, 1,67 incomoda | — | HILUX Esfericas Surfacadas 1600 / VisuPro SYNC III 1650 (P) / NULUX TrueForm 1464 | Igual |
+| 22 | Digital anterior, OMEGALUX rígida, Easy Clean | 4000 | OMEGALUX 4K 3778 (P) | Igual |
+| 23 | PRO LIFE VI, leitura, só VI, 4K e LifeStyle 4 | 3800 | OMEGALUX 4K 3778 / PRO LIFE VI 3595 (P) / Hoyalux iD LifeStyle 4 5295 | Igual |
+| 24 | Gamavision 4K anterior, perto, Gamalab | 1500 | Gamavision 4K 3760 | Igual |
+| 25 | VS iTop, OD −14,25 e OE −14,00 | 3200 | iTop 2856 | Igual |
+| 26 | Telas, perto, Haytek, exige Essilor | 2200 | Kodak Unique Infinite 2179 / Varilux Liberty 2059 (P) / Kodak Precise 1599 | Igual |
+| 27 | Assimétrica, leitura, Haytek | 2200 | Varilux Comfort Max 2189 / Haytek Top 2159,88 (P) / Varilux Comfort Max 2009 | Mudou |
+| 28 | Telas e perto, dupla com Hoya 4 | 1500 | Kodak Network UHD 1389 / Amplus HD 1293 (P) / Kodak Precise Next 1099 | Igual |
+| 29 | Igual à 28 com Haytek 4 e Hoya 3 | 1500 | Kodak Network UHD 1389 / Amplus HD 1293 (P) / Kodak Precise Next 1099 | Igual |
+| 30 | Direção e leitura, Hoya e Essilor | 1500 | Kodak Precise Next 1479 / Varilux Liberty 3.0 1399 (P) / Varilux Liberty 1399 | Mudou |
+| 31 | 46 anos, assimétrica, ADD 1,50, primeira, telas, acetato pequeno, recusa azul e foto, dupla Hoya 4 e Haytek | 1600 | Kodak Unique Infinite 1519 / Amplus HD 1293 (P) / Varilux Liberty 3.0 1399 | Mudou |
+| 32 | 62 anos, +2,50 e +2, ADD 2,50, direção noturna, leitura, metal grande, quer AR, Haytek | 2500 | Varilux Liberty 2379 / Haytek Top 2219,88 (P) / Varilux Liberty 2099 | Igual |
+| 33 | VS OD −6,50 cil. −1, OE −5, acetato pequeno, estética, AR, recusa foto, Hoya | 1600 | Lentes Essilor Prontas 2399 / NULUX TrueForm 2322 (P) / VS Essilor Surfaçada 1799 | Mudou |
+| 34 | VS assimétrica, 11 anos, atividade e quebra, metal grande, recusa foto, Haytek | 1200 | VS Essilor Surfaçada 849 / Haytek Visao Simples Acabadas 130 (P) / VS Essilor Surfaçada 1109 | Igual |
+| 35 | 49 anos, ADD 1, escritório e telas, Hoya | 2300 | WorkSmart Room 2448 / WorkSmart Room 2173 (P) / WorkSmart Room 1823 | Igual |
+| 36 | 56 anos, LifeStyle 4, assimétrica, perto e telas, satisfeito com 1,53, recusa foto, Hoya e Essilor | 5000 | Varilux XR Design 6219 / Varilux XR Design 5559 (P) / Varilux Comfort 2669 | Igual |
+| 37 | VS −3, solar polarizado, sol 6 h, metal grande, Haytek | 1200 | VS Essilor Surfaçada 1359 / VS Essilor Surfaçada 1339 (P) / VS Essilor Surfaçada 1129 | Igual |
+| 38 | VS assimétrica, telas, acetato pequeno, economia, AR sem azul, Essilor | 1000 | Kodak Single 699 / VS Essilor Surfaçada 639 (P) / VS Essilor Surfaçada 429 | Igual |
+| 39 | Assimétrica, ADD 2,25, economia e AR, Essilor e Haytek | 1300 | Kodak Precise 789 / Kodak Precise 729 (P) / Varilux Liberty 3.0 1189 | Mudou |
+| 40 | Assimétrica, sol 4 h, sensibilidade e foto obrigatória, Haytek | 1700 | Amplus HD 1793 / Haytek Light 1679,88 (P) / Amplus HD 1399 | Mudou |
+| 41 | Assimétrica, primeira, telas, AR e pronta obrigatória, Essilor | 1800 | Sem opção | Igual |
+| 42 | Azul obrigatório sem opção no recorte, Haytek | 1000 | Sem opção | Igual |
+| 43 | Só Digital e IN, OMEGALUX rígida | 2300 | OMEGALUX DIGITAL 2160 / OMEGALUX IN 1090 (P) | Igual |
+| 44 | Só 4K, OMEGALUX rígida | 4000 | OMEGALUX 4K 3778 (P) | Igual |
+| 45 | VS assimétrica, metal grande, telas, antiembaçante e recusa azul, Hoya | 1300 | NULUX iDENTITY V+ 4189 / NULUX Prontas Asfericas 1269 (P) / VS Essilor Surfaçada 1109 | Mudou |
+| 46 | Assimétrica, ADD 1,75, telas e perto, Haytek 4 | 1800 | Kodak Precise Next 1759 / Haytek Smart 1619,88 (P) / Kodak Precise 1599 | Igual |
+
+### 3. Critérios para encerrar a validação futura
+
+Repetir a bateria após implementação. Nos 13 controles extras, cada caso usou ordem original, inversa e identificador crescente e decrescente, com e sem a alteração em memória. Economia nos casos 02, 11, 12 e 13. Sem referência nos casos 05 e 24. No 06 também retirar famílias de direção. Forçar multifocal no 07. Retirar rigidez no 08 e 22. Neutralizar estrelas no 10. Retirar Precise tradicional e Liberty tradicional nos 14 e 30. Confirmar resultados por composição e por papel, sem congelar os erros como comportamento esperado.
+
+Antes da entrega, verificar grade dos dois olhos, preço integral, variantes e requisitos de pedido, recusa e objetivo, orçamento preservado e motivo de exceção. Com três opções a principal fica no meio. Com duas, primeira. Com uma, a única é principal. Com zero, limpar a apresentação anterior e orientar o vendedor. Comparar o mesmo caso na Avançada variando apenas orçamento, pesos e rigidez. A ordem técnica deve permanecer estável. Testar a conferência no tablet e o monitor do cliente separadamente. A validação física e a implementação continuam pendentes.
 
 <a id="sequencia"></a>
 ## Como validar e continuar
@@ -1309,7 +1401,7 @@ Na Neosmart, começar por `src/lib/server/lens-recommendation.ts`, `src/lib/serv
 
 ### Sequência de trabalho
 
-1. **A seguir** — validar os casos da quarta calibração com o vendedor. Tratar os pontos desconhecidos como tais. Vision permanece em espera até nova orientação.
+1. **A seguir** — elaborar o plano de implementação convencional com os casos de referência e critérios de aceitação. Tratar os pontos desconhecidos como tais. Vision permanece em espera até nova orientação.
 2. Definir a pontuação em simulações comparáveis, a forma de compartilhar dados e o acesso offline. Revisar cadastros e regras de pedido pendentes antes da entrega.
 3. Implementar e validar a indicação convencional da Torre primeiro. Depois desenvolver a Avançada com coleta no PC e indicação na Torre. Acompanhamento posterior apenas no PC.
 4. A posição da entrega do catálogo inteligente do MB Optical nesse cronograma continua aberta. A primeira experiência proposta é enriquecer os detalhes de uma oferta sem aumentar a carga inicial.
