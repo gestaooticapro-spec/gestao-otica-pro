@@ -14,10 +14,9 @@ export default function MyCommission({ storeId }: { storeId: number }) {
     const [open, setOpen] = useState(false)
     return <>
         <button type="button" onClick={() => setOpen(true)}
-            className="flex items-center gap-4 rounded-xl border border-white/10 bg-amber-900/15 px-4 py-4 text-left text-slate-200 transition hover:border-amber-400/40 hover:bg-amber-900/30">
-            <span className="rounded-lg bg-amber-500/20 p-2.5 text-amber-300"><Coins strokeWidth={1.5} /></span>
-            <span className="flex-1 font-bold">Minha Comissão<span className="block text-[10px] uppercase tracking-wide text-slate-400">Consulta com PIN</span></span>
-            <LockKeyhole className="size-4 text-amber-300" />
+            className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-white/10 bg-gradient-to-br from-amber-600/12 via-orange-900/25 to-slate-900/60 px-4 py-2 text-left text-sm font-medium text-slate-300 backdrop-blur-md transition hover:border-amber-400/35 hover:from-amber-500/22 hover:via-orange-800/35 hover:to-slate-900/70 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40">
+            <LockKeyhole className="size-4 shrink-0 text-amber-300" aria-hidden="true" />
+            <span>Comissão</span>
         </button>
         {open && <Statement storeId={storeId} close={() => setOpen(false)} />}
     </>

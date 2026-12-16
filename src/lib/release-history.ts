@@ -11,7 +11,7 @@ export const PENDING_RELEASE_CHANGES: readonly string[] = [
   'Lojas sem laboratório próprio podem usar três etapas no Kanban e no NFC. Quando os óculos chegam montados, a OS fica disponível para entrega.',
   'Nas lojas que ativarem o pré-atendimento, a Venda Experimental permite reservar produtos, preparar a OS e promover a negociação para venda com o mesmo número e vendedor.',
   'A Busca e o histórico permitem retomar pré-atendimentos. Com o recurso ativo, Vendas Paradas mostra negociações com mais de 21 dias e as quantidades reservadas e a providenciar.',
-  'Na tela Loja Vazia, cada funcionário pode consultar suas comissões por mês com o próprio PIN.',
+  'Na tela Loja Vazia, a opção Comissão fica em uma linha compacta no fim do card Financeiro. Cada funcionário pode consultar suas comissões por mês com o próprio PIN.',
   'A ficha de OS da venda e a tela completa de OS preenchem o grau de perto com base no grau de longe e na adição, mantendo os ajustes manuais.',
   'Ao desbloquear um funcionário, a loja pode definir e salvar o novo PIN na mesma etapa.',
   'Em Contratos quitados, é possível buscar pelo número da duplicata em qualquer data.',
