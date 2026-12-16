@@ -1,10 +1,10 @@
 # Conhecimento Óptico · MB Optical e Neosmart
 
-**Retomada em 16/12/2026 · Passo 4, famílias e desenhos · Primeira calibração em simulação**
+**Retomada em 16/12/2026 · Passo 4, famílias e desenhos · Segunda calibração em simulação**
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação** — validar com o vendedor os [casos de calibração](#calibracao), sobretudo o lugar da opção sem AR no orçamento. A [seleção e apresentação](#selecao) prevalece sobre propostas anteriores. Pesos em estudo. Implementação e validação na Torre seguem pendentes.
+**Próxima ação** — validar os [casos de continuidade e adaptação](#calibracao2) com o vendedor. As decisões da primeira rodada complementam a [seleção e apresentação](#selecao). Implementação e validação na Torre seguem pendentes.
 
 [Matriz](#matriz) · [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya e medidas](#pendencias) · [Cobertura](#cobertura) · [Cenários](#cenarios) · [Sequência](#sequencia)
 
@@ -1049,7 +1049,7 @@ Das 207 posições, 98 dentro do valor, 67 até 15% acima, 6 na faixa excepciona
 
 **Teste de fronteira sem rigidez.** Em R$ 625, Precise Next Verniz HC R$ 519 e Amplus HD Hi-Vision Hard R$ 599 entraram sem AR. Em R$ 626 saíram ambas e restaram XR Design R$ 6.219, Go! AR Verde R$ 719,88 e Amplus HD R$ 899. A margem de 15% passa de R$ 718,75 para R$ 719,90. A Go! passa a caber, desativando a exceção de orçamento sem AR em `treatment.ar_selection`. O preço da XR Design está fora da regra aprovada nas duas rodadas.
 
-**Decisão de balcão pendente.** Se AR for desejável e dispensável, propor manter uma opção adequada sem AR dentro do valor e outra com AR na margem quando houver benefício pertinente. Informar claramente a diferença de tratamento. Se AR for obrigatório, preservar a exigência. Se houver teto absoluto, respeitá-lo. Com teto de R$ 626 e AR obrigatório, nenhuma das três ofertas acima serve. Com orçamento flexível e AR opcional, comparar por iniciativa do vendedor a Go! com a Precise Next de R$ 519. Os R$ 200,88 se referem ao par completo, com mudança de desenho, material e tratamento.
+**Decisão 1A aprovada.** Se AR for desejável e dispensável, manter uma opção adequada sem AR dentro do valor e outra com AR na margem quando houver benefício pertinente. Informar claramente a diferença de tratamento. Se AR for obrigatório, preservar a exigência. Se houver teto absoluto, respeitá-lo. Com teto de R$ 626 e AR obrigatório, nenhuma das três ofertas acima serve. Com orçamento flexível e AR opcional, comparar por iniciativa do vendedor a Go! com a Precise Next de R$ 519. Os R$ 200,88 se referem ao par completo, com mudança de desenho, material e tratamento.
 
 **Estabilidade.** Em cinco pares de controles com catálogo completo das três marcas, inverter somente a ordem das ofertas trocou o alvo Kodak Precise Next por Precise no digital de R$ 700. Ambas 1,50 incolor Trio Easy Clean a R$ 729 e 24,5 pontos. Aplicar a continuidade e o ganho documentado da Next antes do desempate por identificador estável. Também manter pendente a associação incorreta de No-Risk simples a BlueControl, observada em Amplus e PRO LIFE. Repetir com a mesma fotografia do catálogo, variando a ordem de famílias, tratamentos e ofertas.
 
@@ -1075,6 +1075,84 @@ Quatro relatos × três tetos × três preferências de família = 36 comparaç�
 
 **Cobertura pendente.** Os 16 cenários anteriores continuam como critérios de aceitação. Ainda falta testar integralmente a liberação por equipamento e credenciamento, medidas por olho e troca de armação, histórico satisfatório, variantes Blue e FOTO, pronta entrega, grades conservadoras, sinônimos e recusa sem saída. Repetir com mapa e configuração efetiva da loja antes de liberar. As simulações acima não homologam os dois modos.
 
+<a id="calibracao2"></a>
+## Segunda calibração de 16/12/2026 · lente anterior e adaptação
+
+### 1. Decisões recebidas da primeira rodada
+
+- **1A e 2A.** Proteger a alternativa no orçamento mesmo sem AR se dispensável. Com referência flexível de R$ 800, a Amplus HD de R$ 899 pode ser alvo da Hoya rígida por ganho justificável. Manter a Go! de R$ 719,88. Teto absoluto continua valendo.
+- **3A na Avançada e 3B na convencional.** No exemplo de balanço com ambas adequadas e viáveis, Smart é a primeira técnica. Na convencional, Top é o alvo comercial e Smart precisa aparecer como alternativa pertinente. Preservar a posição técnica da Smart na explicação interna. Não atribuir à Top uma vantagem em balanço só pela categoria. A escolha trata deste exemplo, sem promoção universal de Top. A tela do cliente permanece neutra.
+- **4A e 5A.** Em igualdade de condições, preferir geração moderna com ganho documentado. A prioridade declarada prevalece sobre o acúmulo secundário. Manter 5 contra no máximo 4 como referência de teste. Separar a avaliação de adequação da função comercial.
+
+### 2. O que foi medido
+
+Mesma função, edições, receita e política da [primeira rodada](#calibracao), com uso atual de multifocal declarado. Sem IA, mapa ou histórico real. Conferidos os mesmos hashes dos dois arquivos principais. Em memória, 557 execuções do motor atual em quatro lotes. A referência veio de família e versão do catálogo. Dados de satisfação geral, variante anterior, último par bem-sucedido e subtipos de queixa ainda não chegam como campos estruturados completos. Esses temas são simulados em separado na seção 5. Os valores são preços de pares da simulação, sem confirmação de disponibilidade na loja.
+
+| Lote | Execuções | Desenho do ensaio |
+|---|---:|---|
+| A | 192 | Seis recortes, cada qual sem referência ou com três modelos, em oito situações. Base, dificuldade importante, incômodo de adaptação, intermediário, perto, escritório, trocar marca e R$ 1.500 |
+| B | 144 | 63 testes Comfort Max e XR Design, 12 de escritório, dois de versão da referência, 32 Haytek, 15 Kodak e 20 de marcas próprias com LifeStyle |
+| C | 119 | 72 comparações de gerações com composição controlada, 20 Gamalab e 27 multimarcas com e sem rigidez |
+| D | 102 | 48 Haytek rígida, 18 Hoya com uso geral forçado para controle e 36 variando adição em Essilor, Haytek e Hoya |
+
+No lote A, referências por recorte. Hoya com Argos HD, LifeStyle 4 e MySelf Profile. Essilor com Precise, Comfort Max e XR Design, excluindo famílias Track e XR Pro. Haytek com Light, Smart e Top. OMEGALUX e Hoya com PRO LIFE juntas usando PRO LIFE VI, 4K e IN. Gamalab com Gama HD, Gamavision 4K e Quantum A.I. Optilab com Precise, Unique Infinite e XR Design. Saída bruta, inclusive variantes que exigem revisão de pedido.
+
+| Recorte | Mesmas famílias na mesma ordem e mesmos preços ao informar o modelo, em 24 comparações | Também mesmos pontos |
+|---|---:|---:|
+| Hoya | 23 | 16 |
+| Essilor | 2 | 0 |
+| Haytek | 24 | 24 |
+| OMEGALUX e Hoya com PRO LIFE | 24 | 24 |
+| Gamalab | 17 | 16 |
+| Optilab | 0 | 0 |
+| Total | 90 | 80 |
+
+Oito das 18 referências tinham nível reconhecido, incluindo a associação indevida da Gamavision. As dez restantes deram exatamente as mesmas famílias, preços e pontos nas 80 comparações. Em `resolveCurrentLensBenchmark` a família sem nível não gera parâmetro de evolução. Em `applyCurrentLensUpgradePreference`, com nível e sem economia, subir um nível soma 12, descer retira 40 e pode eliminar a opção se existir alguma no nível atual ou superior. Repetir família no mesmo nível retira 4 e outra família no mesmo nível ganha 2. A escolha por economia pula esse ajuste. Essa escala é a vigente no código e não deve ser somada diretamente aos pesos experimentais 5 e 4.
+
+### 3. Casos que mudam a escolha
+
+**Gerações emparelhadas.** Essilor, 1,50 incolor Crizal Easy Pro, somente as duas ofertas de cada confronto. Alternar sem histórico, geração tradicional e geração mais recente. Testar base, perto, dificuldade importante e economia. Repetir com ordem do catálogo invertida. Na base com geração recente identificada, o rastreamento mostrou ambas com 23 antes do ajuste e 25 contra 19 depois.
+
+| Usa hoje | Outra geração colocada primeiro na base | Mesmo preço por par |
+|---|---|---:|
+| Kodak Precise Next | Precise | R$ 939 |
+| Varilux Comfort Max | Comfort | R$ 2.009 |
+| Varilux Liberty 3.0 | Liberty | R$ 1.399 |
+
+Nos 18 controles com geração recente informada fora de economia, a tradicional apareceu primeiro em todos. São nove situações em duas ordens. Em 12 dos 36 pares do lote completo, inverter a entrada mudou a primeira opção. Não confundir posição com alvo. No recorte amplo só das duas famílias Precise, o motor chegou a devolver apenas a tradicional ao informar Next. Aplicar 4A e preservar repetição explícita. Trocar por um produto antigo requer motivo específico.
+
+**XR Design e orçamento.** Apenas XR Design e Comfort Max, R$ 2.200. Sem referência, Comfort Max incolor Easy Pro R$ 2.009 e XR Design Blue UV Easy Pro R$ 5.559. Com XR Design atual, só a XR Design. Com economia, reaparece Comfort Max Blue UV Trio Easy Clean R$ 1.979. A composição mudou. Uma versão de referência propositalmente incompatível reproduziu a base sem modelo. Preservar o histórico confiável e a alternativa compatível com o preço, explicando separadamente desenho, filtro e AR.
+
+**Outra finalidade.** Em escritório com XR Design atual, a Essilor retornou só Roadpilot por R$ 989. Em economia voltaram Softwear, Interview e Immersia Room. Com as três tabelas gerais juntas e XR Design atual, sem rigidez saiu só Roadpilot, Haytek rígida só Drive e Hoya rígida só WorkStyle 3. Recomeçar pela finalidade do novo par antes de comparar níveis. Remover também as famílias de direção da busca de escritório.
+
+**Gamalab.** Com R$ 1.500 e Gamavision 4K anterior, sobrou apenas a própria por R$ 3.760. O resolvedor retornou Vision e premium pela correspondência parcial com “vision 4k”. Alterar exclusivamente o nome da família para “Gama 4K” na cópia em memória eliminou a referência de nível e retornou Hoyalux Amplus R$ 1.368, Kodak Precise R$ 1.353 e Espace Plus R$ 1.392. O controle também afeta a semântica do candidato. Não atribuir toda a diferença a um único ajuste de pontos. Nenhuma tabela alterada.
+
+**Marcas próprias.** Nos 20 testes restritos a PRO LIFE VI, OMEGALUX 4K e LifeStyle 4, mudar somente o modelo anterior conservou ordem, preços e pontos em cada uma das cinco situações. Tratar PRO LIFE VI e 4K como continuidade do desenho, conferindo a composição. LifeStyle 4 continua referência comercial. Não prometer preservação de campos pela relação de preço.
+
+### 4. Adaptação e apresentação
+
+No lote A, marcar apenas Adaptação como incômodo principal repetiu famílias, preços e pontos nas 24 bases. Com adição, o benefício de adaptação rápida já vem ativado. Marcar dificuldade importante mudou famílias ou preços em sete das 24 comparações. Em ensaios específicos da Essilor, a dificuldade mudou o trio com ADD +2,00 e +2,25, mantendo o original com +1,75. No código o bônus condicional depende da adição e de etiquetas de família. Nas nove comparações das três tabelas, acrescentar mais de duas trocas à dificuldade repetiu a saída. A política de tela suprime essa informação com adição. Evitar inferir a causa pelo número de trocas.
+
+No lote D, apenas Light, Smart e Top, Haytek rígida, sem modelo ou com Smart ou Top. Em cada referência, quatro variantes de relato e quatro orçamentos. Em 24 das 48 execuções, sem preço ou com R$ 1.900, saíram três Top. AR Azul R$ 1.919,88, AR Verde R$ 1.859,88 e material com filtro azul e AR Verde R$ 2.159,88. AR Azul designa a cor residual. Com R$ 1.400 ou R$ 1.600 vieram duas Smart e uma Light. O ensaio não informa balanço ao motor atual. Para cumprir 3B em caso de balanço, reservar a Smart antes das variantes redundantes. Com R$ 1.400, Top R$ 1.859,88 excede inclusive os 30%. Com R$ 1.600 entra apenas na faixa excepcional, sujeita a ganho pertinente e abertura do cliente.
+
+### 5. Proposta de calibração em casos de balcão
+
+Experimento aritmético separado, sem alterar a Torre. Uma opção responde à queixa e recebe 5, a outra preserva o desenho conhecido. Variar o apoio secundário de cada opção de 0 a 4 em passos inteiros. Para cada bônus fixo de continuidade, 25 confrontos hipotéticos. Com bônus zero, a prioridade vence todos. Com +1 já ocorre um empate. Com +2 há dois empates e uma inversão. Com +3 há três empates e três inversões. Com +4 há quatro empates e seis inversões. O risco também existe se somar estrelas ao resultado técnico.
+
+**Proposta.** Manter a continuidade fora da soma. Proteger explicitamente o que funciona, comparar apenas o aspecto que o cliente quer mudar e desempatar pela experiência positiva entre opções adequadas. Identificar quando o problema já passou. Evitar premiar ou penalizar toda a família por uma queixa de tratamento. Sem satisfação informada, manter a busca de evolução comercial sem presumir rejeição ao desenho atual.
+
+| Relato simulado | Convencional proposta | Avançada proposta |
+|---|---|---|
+| “Uso Precise Next e estou satisfeito.” | Preservar Next como referência. Exigir benefício específico para descer à Precise ou subir de linha | Continuidade se adequada, sem vantagem por preço |
+| “Uso Precise tradicional, vejo bem e não pedi para repetir.” | Confrontar continuidade com ganho documentado da Next no mesmo preço. Validar qual prevalece | Manter a experiência positiva na comparação, sem pressupor que precisa mudar |
+| “Demorei um mês, mas agora adoro a Smart.” | Preservar Smart. Não classificar como falha ativa. Top apenas com benefício pertinente | Registrar adaptação passada e resultado atual separadamente |
+| “Vejo muito bem com a Top, mas os reflexos me incomodam.” | Comparar configurações de AR comprovadas antes de mudar desenho | Investigar reflexo e preservar os campos satisfatórios. Não presumir filtro azul |
+| “A Top atual balança. Antes eu estava bem com a Smart.” | Validar se a falha do próprio alvo deve transferir a prioridade comercial à Smart | Usar Smart anterior como referência positiva e investigar a montagem atual antes de concluir causa |
+| “Já troquei duas vezes e ainda não me adaptei.” | Aproveitar o detalhe opcional de adaptação. Sem causa informada, sinalizar investigação ao vendedor | Separar balanço, periferia, foco e postura. Se houver suspeita de montagem, orientar conferência sem prometer solução |
+| “Uso XR Design e quero um segundo par para mesa e monitor a 1,8 m.” | Preservar preferências pertinentes de tratamento. Reiniciar a seleção pelo alcance de escritório | Verificar versão e distância, por exemplo WorkStyle Screen 2 m quando elegível |
+
+**Validação com o vendedor.** Resolver a prioridade entre experiência satisfatória e geração recente de mesmo preço, a exceção comercial quando o próprio alvo já falhou e a conduta após tentativas frustradas sem causa confirmada. Manter a entrevista detalhada no PC. Não criar perguntas obrigatórias no tablet.
+
 <a id="sequencia"></a>
 ## Como validar e continuar
 
@@ -1093,7 +1171,7 @@ Na Neosmart, começar por `src/lib/server/lens-recommendation.ts`, `src/lib/serv
 
 ### Sequência de trabalho
 
-1. **A seguir** — validar as comparações de balcão da primeira calibração e repetir com as decisões do vendedor. Tratar os pontos desconhecidos como tais. Vision permanece em espera até nova orientação.
+1. **A seguir** — validar as exceções da segunda calibração com o vendedor. Tratar os pontos desconhecidos como tais. Vision permanece em espera até nova orientação.
 2. Definir a pontuação em simulações comparáveis, a forma de compartilhar dados e o acesso offline. Revisar cadastros e regras de pedido pendentes antes da entrega.
 3. Implementar e validar a indicação convencional da Torre primeiro. Depois desenvolver a Avançada com coleta no PC e indicação na Torre. Acompanhamento posterior apenas no PC.
 4. A posição da entrega do catálogo inteligente do MB Optical nesse cronograma continua aberta. A primeira experiência proposta é enriquecer os detalhes de uma oferta sem aumentar a carga inicial.
