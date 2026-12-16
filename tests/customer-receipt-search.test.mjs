@@ -35,6 +35,8 @@ beforeEach(async()=>{
       (21,'${tenant}',1,'Empresa Teste','Razão Social Teste',null,null,'12345678000199',null,'(11) 3333-1234',null),
       (22,'${other}',2,'Outra Loja',null,null,null,null,'11999991234',null,null),
       (23,'${other}',1,'Outro Tenant',null,null,null,null,'11999991234',null,null);
+    alter table customers add column receivable_search_name text;
+    update customers set receivable_search_name=lower(full_name);
     insert into vendas values(10,'${tenant}',1,20,'Fechada',false,0);
     insert into financiamento_loja values(7,10,'${tenant}',1,20);
     insert into financiamento_parcelas(id,tenant_id,store_id,financiamento_id,customer_id,numero_parcela,valor_parcela,valor_pago,status,obs)
@@ -107,7 +109,12 @@ function searchHarness(){
         return {data,error:null}
       }};return q
   }}
+  const normalization={}
+  runInNewContext(ts.transpileModule(read('src/lib/customer-search-name.ts'),{
+    compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
+  }).outputText,{exports:normalization})
   const mocks={
+    '@/lib/customer-search-name':normalization,
     '@/lib/supabase/server':{createClient:()=>({auth:{getUser:async()=>({data:{user:logged?{id:user}:null}})}})},
     '@/lib/supabase/admin':{createAdminClient:()=>admin,getProfileByAdmin:async()=>profile},
     '@/lib/customer-document':{documentDigits:value=>String(value||'').replace(/\D/g,'')},
@@ -120,6 +127,13 @@ for(const query of ['11999991234','(11) 99999-1234','+55 (11) 99999-1234','99999
 test(`busca ${query} acha o cadastro da loja e tenant autorizados`,async()=>{
   const h=searchHarness(),result=await h.search(query,1)
   assert.equal(result.success,true);assert.deepEqual(result.data.map(x=>x.id),[20])
+})
+test('busca encontra o nome com e sem acento nos dois sentidos',async()=>{
+  const h=searchHarness()
+  await db.exec("update customers set full_name='Humero',receivable_search_name='humero' where id in (20,22,23)")
+  assert.deepEqual((await h.search('Húmero',1)).data.map(x=>x.id),[20])
+  await db.exec("update customers set full_name='Húmero' where id=20")
+  assert.deepEqual((await h.search('Humero',1)).data.map(x=>x.id),[20])
 })
 test('busca telefone fixo e documentos PJ preserva filtros de nome/documento',async()=>{
   const h=searchHarness()
