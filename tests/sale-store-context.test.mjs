@@ -31,6 +31,7 @@ function harness(){
       }};return q
     },rpc:async(name,p)=>{rpcs.push({name,p});return {error:null,data:name==='write_pre_sale'?{id:321}:null}}}
   const mocks={
+    '@/lib/actions/catalog.actions':{generateSmartBarcode:async id=>'auto-'+id},
     '@/lib/supabase/server':{createClient:()=>client},
     '@/lib/supabase/admin':{createAdminClient:()=>client,getProfileByAdmin:async()=>profile},
     '@/lib/billing/billing-guard':{getNewSaleBillingGuard:async id=>{billing.push(id);return {blocked,message:'billing blocked'}}},
@@ -55,6 +56,40 @@ function harness(){
   return {actions:module.exports,item,tables,writes,billing,invalidations,reads,rpcs,
     profile:p=>profile=p,logged:v=>logged=v,blocked:v=>blocked=v}
 }
+test('cadastro rápido usa a loja da venda e só inclui o produto ao confirmar',async()=>{
+  const h=harness(), form=new FormData()
+  form.set('nome','Estojo')
+  form.set('tipo','Outro')
+  form.set('preco','19,90')
+  const result=await h.actions.createSaleProduct(2,10,form)
+  assert.equal(result.product.preco_venda,19.9)
+  assert.equal(h.writes.length,1)
+  const row=h.writes[0].row
+  assert.equal(row.store_id,2)
+  assert.equal(row.tenant_id,tenant)
+  assert.equal(row.codigo_barras,'auto-2')
+  assert.equal(row.estoque_atual,0)
+  form.set('codigo',row.codigo_barras)
+  assert.match((await h.actions.createSaleProduct(2,10,form)).error,/já cadastrado/)
+  assert.equal(h.writes.length,1)
+  assert.equal((await h.item({outro_id:result.product.id})).success,true)
+  assert.equal(h.tables.venda_itens[0].product_id,row.id)
+})
+test('cadastro rápido recusa preço inválido, loja divergente, operador sem acesso e venda fechada',async()=>{
+  const h=harness(), form=new FormData()
+  form.set('nome','Modelo')
+  form.set('tipo','Solar')
+  form.set('marca','Marca')
+  form.set('preco','-1')
+  assert.ok((await h.actions.createSaleProduct(2,10,form)).error)
+  form.set('preco','120')
+  assert.ok((await h.actions.createSaleProduct(1,10,form)).error)
+  h.tables.vendas[0].status='Fechada'
+  assert.ok((await h.actions.createSaleProduct(2,10,form)).error)
+  h.profile({tenant_id:tenant,store_id:1,role:'operator'})
+  await assert.rejects(h.actions.createSaleProduct(2,10,form),/loja autorizada/)
+  assert.equal(h.writes.length,0)
+})
 test('fechar uma promoção com saldo parcial não baixa armação ou lentes novamente',async()=>{
   const h=harness()
   for(const item_tipo of ['Armacao','Solar','Lente']){

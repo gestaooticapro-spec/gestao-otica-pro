@@ -1354,6 +1354,7 @@ export default function VendaInterfaceExperimental({
                 productLayout
             >
                 <AddItemFormExperimental
+                    allowQuickCreate
                     vendaId={venda.id}
                     storeId={venda.store_id}
                     onItemAdded={async () => { await onDataReload(); closeModal(); }}

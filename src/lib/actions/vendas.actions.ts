@@ -6,6 +6,7 @@ import { startPreSale } from '@/lib/server/pre-sales'
 import type { ImportedReceipt } from '@/lib/imported-receipt'
 import { importedPrescription, linkedOrder, mergeOrderNotes, orderHistoryDate } from '@/lib/imported-prescription'
 import { operationalAccess } from '@/lib/server/operational-store'
+import { generateSmartBarcode } from '@/lib/actions/catalog.actions'
 import { catalogSaleUnit } from '@/lib/server/catalog-sale-unit'
 
 
@@ -1504,6 +1505,7 @@ export async function getVendaPageData(
 // 7. ACTION: ADICIONAR ITEM Ã€ VENDA (CORRIGIDO COM 'AS ANY')
 // ================================================================
 const VendaItemSchema = z.object({
+  outro_id: z.coerce.number().int().positive().nullish(),
   venda_id: z.coerce.number(),
   item_tipo: z.enum(['Lente', 'Armacao', 'Tratamento', 'Servico', 'Outro', 'Solar']),
   descricao: z.string().min(1, { message: 'Descrição é obrigatória.' }),
@@ -1545,6 +1547,7 @@ export async function addVendaItem(
   const nullIfEmpty = (val: unknown) => (val === '' ? null : val)
 
   const validatedFields = VendaItemSchema.safeParse({
+    outro_id: nullIfEmpty(formData.get('outro_id')),
     venda_id: formData.get('venda_id'),
     item_tipo: formData.get('item_tipo'),
     descricao: formData.get('descricao'),
@@ -1595,7 +1598,7 @@ export async function addVendaItem(
   const valor_total_item = data.quantidade * data.valor_unitario
 
   // Definimos o ID do produto unificado
-  const productId = data.lente_id || data.armacao_id || data.tratamento_id;
+  const productId = data.lente_id || data.armacao_id || data.tratamento_id || (data.item_tipo === 'Outro' ? data.outro_id : null);
 
   const supabaseAdmin = createAdminClient()
   const { data: saleContext, error: saleContextError } = await (supabaseAdmin.from('vendas') as any)
@@ -3289,6 +3292,47 @@ export type SearchProductResult = {
   success: boolean
   message?: string
   data?: ProductSearchResult[]
+}
+
+const quickProductSchema = z.object({
+  tipo: z.enum(['Armacao', 'Solar', 'Lente', 'Tratamento', 'Outro', 'Servico']),
+  nome: z.string().trim().min(2, 'Informe o nome ou modelo.').max(150),
+  marca: z.string().trim().max(80).default(''),
+  codigo: z.string().trim().max(80).default(''),
+  preco: z.string().regex(/^\d{1,8}([.,]\d{1,2})?$/, 'Informe o preço com até duas casas decimais.')
+    .transform(value => Number(value.replace(',', '.'))),
+})
+
+export async function createSaleProduct(storeId: number, saleId: number, form: FormData):
+  Promise<{ product: ProductSearchResult } | { error: string }> {
+  const parsed = quickProductSchema.safeParse(Object.fromEntries(form))
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  const { tipo, nome, marca, preco, codigo } = parsed.data
+  const frame = tipo === 'Armacao' || tipo === 'Solar'
+  if (frame && marca.length < 2) return { error: 'Informe a marca.' }
+  const { db, tenantId } = await operationalAccess({ storeId })
+  const { data: sale } = await db.from('vendas').select('id')
+    .eq('id', saleId).eq('store_id', storeId).eq('tenant_id', tenantId).eq('status', 'Em Aberto').maybeSingle()
+  if (!sale) return { error: 'Confira se a venda está aberta nesta loja.' }
+
+  const stock = frame || tipo === 'Outro'
+  const barcode = codigo || (stock ? await generateSmartBarcode(storeId, null) : null)
+  if (barcode) {
+    const check = await db.from('products').select('id').eq('store_id', storeId).eq('codigo_barras', barcode).limit(1)
+    if (check.error) return { error: 'Não foi possível conferir o código.' }
+    if (check.data?.length) return { error: 'Código já cadastrado. Busque o produto pelo código.' }
+  }
+  const categories = { Armacao: 'Armação', Solar: 'Solar', Lente: 'Lente Oftálmica',
+    Tratamento: 'Tratamento de Lente', Outro: 'Outros', Servico: 'Serviço' }
+  const { data, error } = await (db.from('products') as any).insert({
+    store_id: storeId, tenant_id: tenantId, nome: frame ? `${marca} ${nome}` : nome,
+    tipo_produto: tipo, categoria: categories[tipo], marca: marca || null, preco_venda: preco,
+    codigo_barras: barcode, detalhes: frame ? { modelo: nome } : {},
+    estoque_atual: 0, gerencia_estoque: stock, tem_grade: false,
+  }).select('id,nome,preco_venda').single()
+  if (error || !data) return { error: 'Não foi possível cadastrar. Confira os dados e o código do produto.' }
+  revalidatePath(`/dashboard/loja/${storeId}/cadastros`)
+  return { product: { id: data.id, tipo, descricao: data.nome, marca, preco_venda: data.preco_venda, detalhes: '' } }
 }
 
 // ATUALIZAÃ‡ÃƒO: Adicionado 'Todos' na assinatura para permitir busca global

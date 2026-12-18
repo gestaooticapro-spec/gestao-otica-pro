@@ -8,6 +8,7 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
+  'Na Venda Experimental, use o botão + ao lado da busca para cadastrar um produto e deixá-lo selecionado para a venda.',
   'Ao trocar o titular da venda, confirme quem usa os óculos em cada OS. Um dependente pode passar a titular e o titular anterior pode ser cadastrado como dependente.',
   'A busca de clientes aceita nomes com ou sem acentos. A ficha e o pagamento mostram saldo e extrato de crédito em loja. A Central de Cobrança atualiza as pendências após recebimentos e ao voltar à tela.',
   'Lojas sem laboratório próprio podem usar três etapas no Kanban e no NFC. Quando os óculos chegam montados, a OS fica disponível para entrega.',

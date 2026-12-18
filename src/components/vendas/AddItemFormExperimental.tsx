@@ -8,13 +8,15 @@ import { useState, useEffect, useRef, KeyboardEvent } from 'react'
 import { useFormStatus, useFormState } from 'react-dom'
 import {
     addVendaItem,
+    createSaleProduct,
     searchProductCatalog,
     type SaveVendaItemResult,
     type ProductSearchResult
 } from '@/lib/actions/vendas.actions'
-import { Loader2, PlusCircle, Search, ScanBarcode } from 'lucide-react'
+import { Loader2, PlusCircle, Search, Plus } from 'lucide-react'
 
 type AddItemFormProps = {
+    allowQuickCreate?: boolean
     saveItem?: typeof addVendaItem
     vendaId: number
     storeId: number
@@ -95,6 +97,7 @@ export default function AddItemFormExperimental({
     disabled,
     lensSaleUnitMode,
     initialCatalogLens = null,
+    allowQuickCreate = false,
     saveItem = addVendaItem,
 }: AddItemFormProps) {
     const formRef = useRef<HTMLFormElement>(null)
@@ -106,11 +109,10 @@ export default function AddItemFormExperimental({
     const [unidade, setUnidade] = useState('Unidade')
     const [valorUnitario, setValorUnitario] = useState('0,00')
 
-    const [selectedIds, setSelectedIds] = useState({
-        lente_id: null as number | null,
-        armacao_id: null as number | null,
-        tratamento_id: null as number | null,
-    })
+    const [selectedId, setSelectedId] = useState<number | null>(null)
+    const [creating, setCreating] = useState(false)
+    const [savingProduct, setSavingProduct] = useState(false)
+    const [createError, setCreateError] = useState('')
 
     const [suggestions, setSuggestions] = useState<ProductSearchResult[]>([])
     const [isDropdownOpen, setIsDropdownOpen] = useState(false)
@@ -136,7 +138,7 @@ export default function AddItemFormExperimental({
         setQuantidade(1)
         setUnidade('Par')
         setValorUnitario(formatCurrency(initialCatalogLens.originalPrice))
-        setSelectedIds({ lente_id: null, armacao_id: null, tratamento_id: null })
+        setSelectedId(null)
         setIsSelected(false)
         setValidationError(null)
     }, [initialCatalogLens])
@@ -150,7 +152,7 @@ export default function AddItemFormExperimental({
                 setQuantidade(lensSaleUnitMode ? 2 : 1)
                 setUnidade(lensSaleUnitMode ? 'Unidade' : 'Par')
                 setValorUnitario('0,00')
-                setSelectedIds({ lente_id: null, armacao_id: null, tratamento_id: null })
+                setSelectedId(null)
                 setIsSelected(false)
                 setCatalogLens(null)
                 setValidationError(null)
@@ -164,7 +166,10 @@ export default function AddItemFormExperimental({
 
     // LÓGICA DE BUSCA GLOBAL
     useEffect(() => {
-        if (isSelected) return;
+        if (isSelected || creating) {
+            setIsSearching(false)
+            return
+        }
 
         if (descricao.trim().length < 2) {
             setSuggestions([])
@@ -172,9 +177,11 @@ export default function AddItemFormExperimental({
             return
         }
 
+        let active = true
         setIsSearching(true)
         const timer = setTimeout(() => {
             searchProductCatalog(descricao, storeId, 'Todos').then(result => {
+                if (!active) return
                 if (result.success && result.data) {
                     setSuggestions(result.data)
                     setIsDropdownOpen(result.data.length > 0)
@@ -183,12 +190,12 @@ export default function AddItemFormExperimental({
             })
         }, 300)
 
-        return () => clearTimeout(timer)
-    }, [descricao, storeId, isSelected])
+        return () => { active = false; clearTimeout(timer) }
+    }, [descricao, storeId, isSelected, creating])
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setDescricao(e.target.value)
-        setSelectedIds({ lente_id: null, armacao_id: null, tratamento_id: null })
+        setSelectedId(null)
         setIsSelected(false)
         setCatalogLens(null)
         setValidationError(null)
@@ -203,11 +210,7 @@ export default function AddItemFormExperimental({
 
         setItemTipo(item.tipo)
 
-        if (item.tipo === 'Lente') setSelectedIds({ ...selectedIds, lente_id: item.id })
-        else if (item.tipo === 'Armacao') setSelectedIds({ ...selectedIds, armacao_id: item.id })
-        else if (item.tipo === 'Solar') setSelectedIds({ ...selectedIds, armacao_id: item.id }) // Solar usa armacao_id também
-        else if (item.tipo === 'Tratamento') setSelectedIds({ ...selectedIds, tratamento_id: item.id })
-        else setSelectedIds({ lente_id: null, armacao_id: null, tratamento_id: null })
+        setSelectedId(item.id)
 
         if (item.tipo === 'Lente') {
             setQuantidade(lensSaleUnitMode ? 2 : 1)
@@ -241,7 +244,7 @@ export default function AddItemFormExperimental({
     const handleTypeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
         const nextType = e.target.value as typeof itemTipo
         setItemTipo(nextType);
-        setSelectedIds({ lente_id: null, armacao_id: null, tratamento_id: null });
+        setSelectedId(null);
         setCatalogLens(null)
         if (nextType === 'Lente') {
             setQuantidade(lensSaleUnitMode ? 2 : 1)
@@ -256,19 +259,68 @@ export default function AddItemFormExperimental({
     // Lógica para saber se um produto válido do banco foi selecionado
     // 'Outro' e 'Servico' podem não ter ID no banco dependendo da regra de negócio,
     // mas Lente, Armacao, Solar e Tratamento OBRIGATORIAMENTE precisam de ID.
-    const isProductSelected =
-        (itemTipo === 'Lente' && selectedIds.lente_id !== null) ||
-        (itemTipo === 'Lente' && catalogLens !== null) ||
-        (itemTipo === 'Armacao' && selectedIds.armacao_id !== null) ||
-        (itemTipo === 'Solar' && selectedIds.armacao_id !== null) ||
-        (itemTipo === 'Tratamento' && selectedIds.tratamento_id !== null) ||
-        (itemTipo === 'Outro') ||
-        (itemTipo === 'Servico')
+    const isProductSelected = selectedId !== null || (itemTipo === 'Lente' && catalogLens !== null)
+        || itemTipo === 'Outro' || itemTipo === 'Servico'
     const isLensUnitSale = lensSaleUnitMode && itemTipo === 'Lente' && catalogLens === null
 
     // ESTILOS ADAPTADOS PARA DARK MODE (MODAL)
     const labelStyle = 'block text-[10px] font-bold text-slate-400 mb-0.5 uppercase tracking-wider'
     const inputStyle = 'block w-full rounded-md border border-white/10 bg-white/5 shadow-sm text-slate-200 h-9 text-xs px-2 focus:ring-1 focus:ring-blue-500/50 focus:outline-none disabled:bg-white/5 disabled:text-slate-500 placeholder:text-slate-600 transition-all'
+
+    if (creating) return (
+        <form className="space-y-4" onSubmit={async event => {
+            event.preventDefault()
+            if (savingProduct || disabled) return
+            const form = new FormData(event.currentTarget)
+            setSavingProduct(true)
+            setCreateError('')
+            try {
+                const result = await createSaleProduct(storeId, vendaId, form)
+                if ('error' in result) return setCreateError(result.error)
+                handleSuggestionClick(result.product)
+                setCreating(false)
+            } catch {
+                setCreateError('Não foi possível confirmar o cadastro. Confira a busca antes de tentar novamente.')
+            } finally {
+                setSavingProduct(false)
+            }
+        }}>
+            <h3 className="text-sm font-bold text-blue-200">Cadastro rápido</h3>
+            <fieldset disabled={savingProduct || disabled} className="grid grid-cols-2 gap-3">
+                <label><span className={labelStyle}>Tipo</span>
+                    <select name="tipo" defaultValue={itemTipo} className={inputStyle + ' !bg-slate-800'}>
+                        <option value="Lente">Lente</option>
+                        <option value="Armacao">Armação</option>
+                        <option value="Solar">Solar</option>
+                        <option value="Tratamento">Tratamento</option>
+                        <option value="Servico">Serviço</option>
+                        <option value="Outro">Outro</option>
+                    </select>
+                </label>
+                <label><span className={labelStyle}>Nome ou modelo</span>
+                    <input name="nome" className={inputStyle} defaultValue={isSelected || catalogLens ? '' : descricao}
+                        autoFocus required minLength={2} maxLength={150} />
+                </label>
+                <label><span className={labelStyle}>Marca</span>
+                    <input name="marca" className={inputStyle} maxLength={80} placeholder="Obrigatória em armação e solar" />
+                </label>
+                <label><span className={labelStyle}>Preço de venda (R$)</span>
+                    <input name="preco" className={inputStyle} inputMode="decimal" required placeholder="0,00" />
+                </label>
+                <label className="col-span-2"><span className={labelStyle}>Código de barras (opcional)</span>
+                    <input name="codigo" className={inputStyle} maxLength={80} />
+                </label>
+            </fieldset>
+            <p className="text-xs text-slate-400">O produto fica salvo no catálogo da loja com estoque inicial zero. Confirme a inclusão na venda na próxima tela.</p>
+            {createError && <p role="alert" className="text-sm text-red-300">{createError}</p>}
+            <div className="flex justify-end gap-3 text-sm">
+                <button type="button" className="text-slate-300" disabled={savingProduct} onClick={() => setCreating(false)}>Voltar</button>
+                <button type="submit" disabled={savingProduct || disabled} className="rounded-lg bg-blue-600 px-4 py-2 font-bold text-white hover:bg-blue-500 disabled:opacity-50">
+                    {savingProduct ? 'Salvando…' : 'Salvar e selecionar'}
+                </button>
+            </div>
+        </form>
+    )
 
     return (
         <div className="bg-transparent p-1 h-full flex flex-col">
@@ -282,9 +334,10 @@ export default function AddItemFormExperimental({
                 dispatchSave(formData)
             }} className="space-y-3">
                 <input type="hidden" name="venda_id" value={vendaId} />
-                <input type="hidden" name="lente_id" value={selectedIds.lente_id ?? ''} />
-                <input type="hidden" name="armacao_id" value={selectedIds.armacao_id ?? ''} />
-                <input type="hidden" name="tratamento_id" value={selectedIds.tratamento_id ?? ''} />
+                <input type="hidden" name="lente_id" value={itemTipo === 'Lente' ? selectedId ?? '' : ''} />
+                <input type="hidden" name="armacao_id" value={itemTipo === 'Armacao' || itemTipo === 'Solar' ? selectedId ?? '' : ''} />
+                <input type="hidden" name="tratamento_id" value={itemTipo === 'Tratamento' ? selectedId ?? '' : ''} />
+                {allowQuickCreate && itemTipo === 'Outro' && <input type="hidden" name="outro_id" value={selectedId ?? ''} />}
                 <input
                     type="hidden"
                     name="catalog_offer_snapshot"
@@ -298,7 +351,15 @@ export default function AddItemFormExperimental({
                     {/* 1. Descrição / Busca */}
                     <div className="col-span-12 relative" ref={dropdownRef}>
                         <label className={labelStyle}>Descrição / Busca</label>
-                        <div className="relative">
+                        {allowQuickCreate && (
+                            <button type="button" title="Cadastrar produto" aria-label="Cadastrar produto"
+                                disabled={disabled}
+                                onClick={() => { setIsDropdownOpen(false); setCreateError(''); setCreating(true) }}
+                                className="float-right flex h-9 w-9 items-center justify-center rounded-md bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-50">
+                                <Plus className="h-5 w-5" />
+                            </button>
+                        )}
+                        <div className={allowQuickCreate ? 'relative mr-11' : 'relative'}>
                             <input
                                 name="descricao"
                                 type="text"
