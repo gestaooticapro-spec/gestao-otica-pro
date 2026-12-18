@@ -1,3 +1,16 @@
+import {
+  buildPaymentReminderContextFromRow,
+  INSTALLMENT_REMINDER_OPT_OUT_FALLBACK_MS,
+  installmentReminderPreferenceCommand,
+  type InstallmentReminderHistoryRow,
+  type PaymentReminderContext,
+} from './installment-reminder-optout'
+export {
+  buildPaymentReminderContextFromRow,
+  installmentReminderPreferenceCommand,
+  type InstallmentReminderHistoryRow,
+  type PaymentReminderContext,
+}
 import { WHATSAPP_OPENAI_ORDER_STATUS_MODEL } from '@/lib/openai-models'
 import { isClearPositiveAdaptationReply, postSaleFeedbackContinuation, needsPostSaleIaraIntroduction } from './post-sale-feedback-continuation'
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -230,19 +243,6 @@ type ExactReceiptInstallmentMatch = {
   customer_name: string | null
 }
 
-type PaymentReminderContext = {
-  reminderId?: number | null
-  installmentId?: number | null
-  customerId?: number | null
-  outboundMessageId?: number | null
-  sentAt?: string | null
-  expiresAt?: string | null
-  dueDate?: string | null
-  amount?: number | null
-  installmentNumber?: number | null
-  totalInstallments?: number | null
-}
-
 type PostSaleRatingOutcome = {
   rating: number
   stage: 'awaiting_rating'
@@ -322,24 +322,6 @@ function normalizeMessage(value: string | null | undefined) {
     .replace(/[\u0300-\u036f]/g, '')
     .trim()
     .toLowerCase()
-}
-
-function installmentReminderPreferenceCommand(value: string | null | undefined): {
-  action: 'opt_out' | 'opt_in'
-  requiresReminderContext: boolean
-} | null {
-  const normalized = normalizeMessage(value)
-    .replace(/[^\p{L}\p{N}\s]/gu, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-
-  if (normalized === 'parar') return { action: 'opt_out', requiresReminderContext: true }
-  if (['voltar', 'reativar'].includes(normalized)) return { action: 'opt_in', requiresReminderContext: false }
-  if (['sair', 'cancelar', 'nao receber', 'nao quero receber'].includes(normalized)) {
-    return { action: 'opt_out', requiresReminderContext: true }
-  }
-
-  return null
 }
 
 export function isInstallmentReminderPreferenceCandidate(value: string | null | undefined) {
@@ -839,6 +821,35 @@ function readPaymentReminderContext(metadata: Json | null | undefined): PaymentR
     installmentNumber: toNumber(value.installmentNumber),
     totalInstallments: toNumber(value.totalInstallments),
   }
+}
+
+async function findRecentSentInstallmentReminderContext(
+  channel: ChannelRow,
+  phone: string,
+  nowMs = Date.now()
+): Promise<PaymentReminderContext | null> {
+  const phoneVariants = [...getPhoneVariants(phone)]
+  if (!phoneVariants.length) return null
+
+  const supabase = createAdminClient()
+  const cutoffIso = new Date(nowMs - INSTALLMENT_REMINDER_OPT_OUT_FALLBACK_MS).toISOString()
+  const { data, error } = await (supabase.from('whatsapp_installment_reminders') as any)
+    .select('id, installment_id, customer_id, outbound_message_id, remote_phone, due_date, sent_at, status, payload')
+    .eq('channel_id', channel.id)
+    .eq('store_id', channel.store_id)
+    .eq('tenant_id', channel.tenant_id)
+    .eq('status', 'sent')
+    .in('remote_phone', phoneVariants)
+    .gte('sent_at', cutoffIso)
+    .order('sent_at', { ascending: false })
+    .limit(5)
+
+  if (error) throw error
+
+  const match = ((data ?? []) as InstallmentReminderHistoryRow[]).find((row) =>
+    phonesMatch(row.remote_phone, phone)
+  )
+  return buildPaymentReminderContextFromRow(match, nowMs)
 }
 
 function formatPaymentDueDate(value: string | null | undefined) {
@@ -3146,7 +3157,16 @@ async function resolveCustomerStatusInternal(
 
   const preferenceCommand = installmentReminderPreferenceCommand(effectiveMessageText)
   const preferenceState = await findConversationState(channel.id, normalizedPhone)
-  const preferenceReminderContext = readPaymentReminderContext(preferenceState?.metadata)
+  const liveReminderContext = readPaymentReminderContext(preferenceState?.metadata)
+  const needsReminderContextFallback = !liveReminderContext && (
+    Boolean(preferenceCommand?.requiresReminderContext)
+    || (!preferenceCommand && isInstallmentReminderPreferenceCandidate(effectiveMessageText))
+  )
+  const preferenceReminderContext = liveReminderContext ?? (
+    needsReminderContextFallback
+      ? await findRecentSentInstallmentReminderContext(channel, normalizedPhone)
+      : null
+  )
   const hasReminderContext = Boolean(preferenceReminderContext)
   if (preferenceCommand && (!preferenceCommand.requiresReminderContext || hasReminderContext)) {
     const enabled = preferenceCommand.action === 'opt_in'
@@ -3189,7 +3209,7 @@ async function resolveCustomerStatusInternal(
         channel,
         inbound.id,
         normalizedPhone,
-        'Tudo certo. VocÃª nÃ£o receberÃ¡ mais lembretes automÃ¡ticos de vencimento por WhatsApp. Se quiser voltar a receber no futuro, envie VOLTAR a qualquer momento.',
+        'Tudo certo. Você não receberá mais lembretes automáticos de vencimento por WhatsApp. Se quiser voltar a receber no futuro, envie VOLTAR a qualquer momento.',
         'installment_reminder_opt_out',
         { installmentRemindersEnabled: false, resolvedBy: 'contextual_ai' },
         inbound.id

@@ -9,7 +9,11 @@ import { z } from 'zod'
 // Importamos os helpers administrativos para bypassar o RLS (leitura e escrita)
 import { getProfileByAdmin, createAdminClient } from '@/lib/supabase/admin'
 import { documentDigits, isValidCnpj, isValidCpf } from '@/lib/customer-document'
-import { getStoreModules, StoreSettings } from '@/lib/store-modules'
+import { type StoreSettings } from '@/lib/store-modules'
+import {
+  canAccessStoreCustomerPreferences,
+  computeCustomerWhatsAppPreferencesAvailability,
+} from '@/lib/whatsapp/customer-preferences'
 import { getPhoneVariants, phonesMatch, toEvolutionNumber } from '@/lib/whatsapp/phone'
 
 type Customer = Database['public']['Tables']['customers']['Row']
@@ -181,12 +185,14 @@ export async function getCustomerWhatsAppMessagePreferences(
   if (!user) throw new Error('Usuário não autenticado.')
 
   const profile = await getProfileByAdmin(user.id) as any
-  if (!profile?.store_id || profile.role === 'tower_user' || profile.role === 'platform_admin' || Number(profile.store_id) !== Number(storeId)) throw new Error('Sem permissão para esta loja.')
+  if (!profile?.tenant_id || profile.role === 'tower_user' || profile.role === 'platform_admin') {
+    throw new Error('Sem permissão para esta loja.')
+  }
 
   const supabaseAdmin = createAdminClient()
   const [{ data: store, error: storeError }, { data: channels, error: channelError }, customerResult] = await Promise.all([
-    (supabaseAdmin.from('stores') as any).select('settings').eq('id', storeId).single(),
-    (supabaseAdmin.from('whatsapp_store_channels') as any).select('id').eq('store_id', storeId).eq('provider', 'evolution').eq('is_active', true).eq('connection_status', 'connected').limit(1),
+    (supabaseAdmin.from('stores') as any).select('id, tenant_id, settings').eq('id', storeId).single(),
+    (supabaseAdmin.from('whatsapp_store_channels') as any).select('id').eq('store_id', storeId).eq('provider', 'evolution').eq('is_active', true).limit(1),
     customerId
       ? (supabaseAdmin.from('customers') as any).select('fone_movel, phone').eq('id', customerId).eq('store_id', storeId).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
@@ -195,20 +201,24 @@ export async function getCustomerWhatsAppMessagePreferences(
   if (channelError) throw channelError
   if (customerResult.error) throw customerResult.error
 
+  if (!canAccessStoreCustomerPreferences({ profile, store })) {
+    throw new Error('Sem permissão para esta loja.')
+  }
+
   const settings = ((store?.settings || {}) as StoreSettings) || {}
-  const modules = getStoreModules(settings)
-  const automationAvailable = Boolean(channels?.length) && settings.whatsapp_automation?.enabled !== false
-  const installmentRemindersAvailable = automationAvailable
-    && modules.installments
-    && settings.whatsapp_automation?.installment_due_reminder?.enabled === true
-  const postSaleFollowupsAvailable = automationAvailable
-    && modules.postSales
-    && settings.whatsapp_automation?.post_sale_followup?.enabled === true
+  const {
+    available,
+    installmentRemindersAvailable,
+    postSaleFollowupsAvailable,
+  } = computeCustomerWhatsAppPreferencesAvailability({
+    hasActiveChannel: Boolean(channels?.length),
+    settings,
+  })
   const remotePhone = toEvolutionNumber(phoneOverride || customerResult.data?.fone_movel || customerResult.data?.phone)
 
-  if (!remotePhone || (!installmentRemindersAvailable && !postSaleFollowupsAvailable)) {
+  if (!remotePhone || !available) {
     return {
-      available: installmentRemindersAvailable || postSaleFollowupsAvailable,
+      available,
       installmentRemindersAvailable,
       postSaleFollowupsAvailable,
       remotePhone: remotePhone || null,
@@ -313,11 +323,27 @@ export async function saveCustomerDetails(
   // 2. Obter Perfil
   const profile = await getProfileByAdmin(user.id) as any
 
-  if (!profile?.tenant_id || !profile?.store_id || profile.role === 'tower_user' || profile.role === 'platform_admin') {
+  if (!profile?.tenant_id || profile.role === 'tower_user' || profile.role === 'platform_admin') {
     return { success: false, message: 'Perfil do usuário incompleto ou sem permissão para o ERP.' }
   }
 
-  const { tenant_id, store_id } = profile
+  const supabaseAdmin = createAdminClient();
+  const requestedStoreId = Number(formData.get('store_id'))
+  let store_id = Number(profile.store_id)
+  if (profile.role === 'admin' && Number.isInteger(requestedStoreId) && requestedStoreId > 0) {
+    const { data: targetStore, error: targetStoreError } = await (supabaseAdmin.from('stores') as any)
+      .select('id, tenant_id')
+      .eq('id', requestedStoreId)
+      .maybeSingle()
+    if (targetStoreError || !canAccessStoreCustomerPreferences({ profile, store: targetStore })) {
+      return { success: false, message: 'Sem permissão para esta loja.' }
+    }
+    store_id = requestedStoreId
+  } else if (!Number.isInteger(store_id) || store_id <= 0) {
+    return { success: false, message: 'Perfil do usuário incompleto ou sem permissão para o ERP.' }
+  }
+
+  const { tenant_id } = profile
 
   // 3. Pré-processar CPF
   const emptyToNull = (value: FormDataEntryValue | null) => value === '' ? null : value
@@ -328,7 +354,6 @@ export async function saveCustomerDetails(
   const cpfToSave = personType === 'PF' ? documentDigits(formData.get('cpf') as string) || null : null
   const cnpjToSave = personType === 'PJ' ? documentDigits(formData.get('cnpj') as string) || null : null
 
-  // 4. Validar Campos
   const validatedFields = CustomerSchema.safeParse({
     id: customerId,
     store_id: store_id,
@@ -395,8 +420,6 @@ export async function saveCustomerDetails(
     tenant_id: tenant_id,
   }
 
-  const supabaseAdmin = createAdminClient();
-
   if (personType === 'PF' && cpfToSave && !validaCPF(cpfToSave)) {
     return { success: false, message: 'CPF invalido.' }
   }
@@ -446,6 +469,7 @@ export async function saveCustomerDetails(
       const { data, error: updateError } = await (supabaseAdmin.from('customers') as any)
         .update(dataToSave)
         .eq('id', customerId)
+        .eq('store_id', store_id)
         .select()
         .single();
       error = updateError;
