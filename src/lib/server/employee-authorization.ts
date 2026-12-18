@@ -13,6 +13,7 @@ export type EmployeeAuthorizationPurpose =
   | 'pix_charge_recover'
   | 'daily_health_access'
   | 'sale_return'
+  | 'sale_transfer'
   | 'immediate_assistance'
   | 'daily_closing_access'
   | 'daily_closing_save'

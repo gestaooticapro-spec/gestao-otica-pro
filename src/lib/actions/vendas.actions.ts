@@ -374,10 +374,11 @@ export async function saveServiceOrder(
 
   let previousTracking: StageDates | null = null
   let previousSourceEvaluationId: number | null = null
+  let sameOrderPatient = false
 
   if (id) {
     const { data: existingOrderLink } = await (supabaseAdmin.from('service_orders') as any)
-      .select('source_optical_evaluation_id,dt_pedido_em,dt_montado_em,dt_lente_chegou,dt_montado_no_lab,dt_recebido_na_loja,os_enviada_ao_lab')
+      .select('venda_id,customer_id,dependente_id,source_optical_evaluation_id,dt_pedido_em,dt_montado_em,dt_lente_chegou,dt_montado_no_lab,dt_recebido_na_loja,os_enviada_ao_lab')
       .eq('id', id)
       .eq('store_id', osData.store_id)
       .eq('tenant_id', tenant_id)
@@ -387,6 +388,10 @@ export async function saveServiceOrder(
       return { success: false, message: 'OS nao encontrada nesta loja.', timestamp: Date.now() }
     }
 
+    if (existingOrderLink.venda_id !== osData.venda_id || existingOrderLink.customer_id !== osData.customer_id) {
+      return { success: false, message: 'A venda ou o titular da OS mudou. Atualize a tela.', timestamp: Date.now() }
+    }
+    sameOrderPatient = existingOrderLink.dependente_id === (osData.dependente_id ?? null)
     previousTracking = existingOrderLink
     previousSourceEvaluationId = existingOrderLink?.source_optical_evaluation_id ?? null
   }
@@ -450,7 +455,9 @@ export async function saveServiceOrder(
       (osData.dependente_id && requestedEvaluation.evaluated_dependente_id === osData.dependente_id)
       || (!osData.dependente_id && requestedEvaluation.evaluated_customer_id === osData.customer_id)
 
-    if (!matchesSubject) {
+    // A avaliação preserva o cadastro de origem mesmo se o paciente mudou de papel.
+    const unchangedLink = sameOrderPatient && previousSourceEvaluationId === requestedSourceEvaluationId
+    if (!matchesSubject && !unchangedLink) {
       return { success: false, message: 'A avaliacao selecionada nao pertence ao paciente desta OS.', timestamp: Date.now() }
     }
 
@@ -4549,6 +4556,7 @@ export async function autenticarFuncionarioPorPin(
       || requestedPurpose === 'pix_charge_recover'
       || requestedPurpose === 'daily_health_access'
       || requestedPurpose === 'sale_return'
+      || requestedPurpose === 'sale_transfer'
       || requestedPurpose === 'immediate_assistance'
       || requestedPurpose === 'daily_closing_access'
       || requestedPurpose === 'daily_closing_save'
@@ -4594,6 +4602,8 @@ export async function autenticarFuncionarioPorPin(
     const hasValidAuthorizationContext =
       authorizationPurpose === 'immediate_assistance'
         ? /^immediate:[1-9]\d*:[1-9]\d*:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(authorizationContext)
+        : authorizationPurpose === 'sale_transfer'
+        ? /^transfer:[1-9]\d*:[1-9]\d*:[1-9]\d*:[a-f0-9]{32}$/.test(authorizationContext)
         : authorizationPurpose === 'sale_return'
         ? /^return:[1-9]\d*:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(authorizationContext)
         : authorizationPurpose === 'evaluation_unlink'
@@ -5148,99 +5158,61 @@ export async function updateVendaExperimentalFields(
 // ================================================================
 // 31. ACTION: TRANSFERIR TITULARIDADE DA VENDA
 // ================================================================
-export async function transferirTitularidadeVenda(
-  vendaId: number,
-  storeId: number,
-  novoCustomerId: number,
-  justificativa: string,
-  authedEmployeeId: number,
-  authedEmployeeName: string
-): Promise<{ success: boolean; message: string }> {
+type TransferPerson = { id: number; name: string; birth: string | null }
+export type TransferPreview = {
+  revision: string
+  patients: (TransferPerson & { orders: number[]; matches: number[] })[]
+  targets: TransferPerson[]
+}
+
+type TransferInput = { vendaId: number; storeId: number; oldId: number; newId: number }
+type TransferConfirmation = {
+  revision: string
+  choices: Record<string, string>
+  reason: string
+  token: string
+}
+
+async function runSaleTransfer(input: TransferInput, confirmation?: TransferConfirmation) {
+  const { vendaId, storeId, oldId, newId } = input
+  const { data: { user } } = await createClient().auth.getUser()
+  if (!user) throw new Error('Sessão expirada.')
+  const profile = await getProfileByAdmin(user.id) as { tenant_id: string } | null
+  if (!profile?.tenant_id) throw new Error('Perfil sem empresa vinculada.')
+  const auth = confirmation && verifyEmployeeAuthorization(confirmation.token, {
+    userId: user.id, tenantId: profile.tenant_id, storeId, purpose: 'sale_transfer',
+    context: `transfer:${vendaId}:${oldId}:${newId}:${confirmation.revision}`,
+  })
+  if (confirmation && !auth) throw new Error('Autorização inválida ou expirada. Informe o PIN novamente.')
+  const { data, error } = await (createAdminClient() as any).rpc('transfer_sale_holder', {
+    p_user: user.id, p_store: storeId, p_sale: vendaId, p_old: oldId, p_new: newId,
+    p_employee: auth?.employeeId ?? null, p_revision: confirmation?.revision ?? null,
+    p_choices: confirmation?.choices ?? null, p_reason: confirmation?.reason ?? null,
+  })
+  if (error || !data) throw new Error(error?.code === 'P0001' ? error.message : 'Não foi possível validar a transferência. Confira a venda antes de tentar novamente.')
+  return data
+}
+
+export async function previewSaleTransfer(input: TransferInput): Promise<{ preview: TransferPreview } | { error: string }> {
   try {
-    const supabaseAdmin = createAdminClient()
-    const { data: { user } } = await createClient().auth.getUser()
-    
-    if (!user) return { success: false, message: 'Usuário não autenticado.' }
+    return { preview: await runSaleTransfer(input) }
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'Erro ao consultar as OSs.' }
+  }
+}
 
-    // 1. Validar a Venda e checar permissão via employee_id (PIN)
-    const { data: venda, error: vendaError } = await (supabaseAdmin.from('vendas') as any)
-      .select('customer_id, employee_id, created_by_user_id, financiamento_id')
-      .eq('id', vendaId)
-      .eq('store_id', storeId)
-      .single()
-
-    if (vendaError || !venda) throw new Error('Venda não encontrada.')
-
-    // O funcionário autenticado por PIN deve ser quem abriu a venda
-    if (venda.employee_id !== authedEmployeeId) {
-      return { success: false, message: 'Apenas o vendedor que abriu esta venda pode transferir a titularidade.' }
-    }
-
-    if (Number(venda.customer_id) === Number(novoCustomerId)) {
-      return { success: false, message: 'O novo titular deve ser diferente do atual.' }
-    }
-
-    // Identifica Tenant ID para o log de histórico
-    const { data: profile } = await (supabaseAdmin.from('profiles') as any)
-      .select('tenant_id')
-      .eq('id', user.id)
-      .single()
-
-    const oldCustomerId = venda.customer_id
-
-    // Atualização em múltiplas tabelas (cascata lógica)
-    const { error: errorVenda } = await (supabaseAdmin.from('vendas') as any)
-      .update({ customer_id: novoCustomerId })
-      .eq('id', vendaId)
-      .eq('store_id', storeId)
-
-    if (errorVenda) throw new Error('Erro ao atualizar titular da venda.')
-
-    await (supabaseAdmin.from('service_orders') as any)
-      .update({ customer_id: novoCustomerId })
-      .eq('venda_id', vendaId)
-      .eq('store_id', storeId)
-
-    await (supabaseAdmin.from('financiamento_loja') as any)
-      .update({ customer_id: novoCustomerId })
-      .eq('venda_id', vendaId)
-      .eq('store_id', storeId)
-
-    const { data: financiamentos } = await (supabaseAdmin.from('financiamento_loja') as any)
-      .select('id')
-      .eq('venda_id', vendaId)
-      .eq('store_id', storeId)
-
-    const financiamentoIds = (financiamentos || []).map((f: any) => f.id)
-
-    if (financiamentoIds.length > 0) {
-      await (supabaseAdmin.from('financiamento_parcelas') as any)
-        .update({ customer_id: novoCustomerId })
-        .in('financiamento_id', financiamentoIds)
-        .eq('store_id', storeId)
-    }
-
-    // Log Auditoria no novo cliente
-    if (profile?.tenant_id) {
-      await (supabaseAdmin.from('cobranca_historico') as any)
-        .insert({
-          tenant_id: profile.tenant_id,
-          store_id: storeId,
-          customer_id: novoCustomerId,
-          venda_id: vendaId,
-          tipo_contato: 'Auditoria',
-          resumo_conversa: `[Transferência de Titularidade] Venda #$` + `{vendaId} transferida do cliente ID $` + `{oldCustomerId}. Autorizado por: $` + `{authedEmployeeName} (ID $` + `{authedEmployeeId}). Motivo: $` + `{justificativa}`,
-          registrado_por_id: user.id
-        })
-    }
-
-    revalidatePath(`/dashboard/loja/${storeId}/vendas/${vendaId}`)
-    revalidatePath(`/dashboard/loja/${storeId}/vendas/${vendaId}/experimental`)
-    revalidatePath(`/dashboard/loja/${storeId}/vendas`)
-    
-    return { success: true, message: 'Titularidade transferida com sucesso! Lembre-se de revisar os dependentes manualmente dentro de cada OS.' }
-  } catch (error: any) {
-    console.error('Erro na transferência:', error)
-    return { success: false, message: error.message || 'Erro inesperado.' }
+export async function transferirTitularidadeVenda(input: TransferInput, confirmation: TransferConfirmation) {
+  try {
+    const result = await runSaleTransfer(input, confirmation)
+    if (result.success !== true) throw new Error('Transferência não confirmada.')
+    const { vendaId, storeId, oldId, newId } = input
+    const base = `/dashboard/loja/${storeId}`
+    revalidatePath(`${base}/vendas/${vendaId}`)
+    revalidatePath(`${base}/vendas/${vendaId}/experimental`)
+    revalidatePath(`${base}/vendas`)
+    for (const id of [oldId, newId]) revalidatePath(`${base}/cliente/${id}/historico`)
+    return { success: true, message: 'Titularidade transferida com sucesso!' }
+  } catch (error) {
+    return { success: false, message: error instanceof Error ? error.message : 'Erro ao transferir a venda.' }
   }
 }

@@ -2,7 +2,7 @@
 
 import { useState, useRef } from 'react'
 import { X, Search, User, ArrowRight, Loader2, ArrowDownUp, ShieldCheck } from 'lucide-react'
-import { searchCustomersByName, transferirTitularidadeVenda, type CustomerSearchResult } from '@/lib/actions/vendas.actions'
+import { searchCustomersByName, previewSaleTransfer, transferirTitularidadeVenda, type CustomerSearchResult, type TransferPreview } from '@/lib/actions/vendas.actions'
 import EmployeeAuthModal from '@/components/modals/EmployeeAuthModal'
 import { toast } from 'sonner'
 
@@ -15,7 +15,15 @@ interface Props {
   onSuccess: () => Promise<void>
 }
 
-export default function TransferVendaModal({ isOpen, onClose, vendaId, storeId, currentCustomerId, onSuccess }: Props) {
+export default function TransferVendaModal(props: Props) {
+  return props.isOpen ? <TransferForm key={`${props.vendaId}:${props.currentCustomerId}`} {...props} /> : null
+}
+
+function TransferForm({ onClose, vendaId, storeId, currentCustomerId, onSuccess }: Props) {
+  const [preview, setPreview] = useState<TransferPreview | null>(null)
+  const [choices, setChoices] = useState<Record<string, string>>({})
+  const [loading, setLoading] = useState(false)
+  const transferInput = (newId: number) => ({ vendaId, storeId, oldId: currentCustomerId, newId })
   const [searchTerm, setSearchTerm] = useState('')
   const [isSearching, setIsSearching] = useState(false)
   const [customers, setCustomers] = useState<CustomerSearchResult[]>([])
@@ -26,10 +34,11 @@ export default function TransferVendaModal({ isOpen, onClose, vendaId, storeId, 
 
   // Fluxo de autenticação por PIN
   const [isAuthOpen, setIsAuthOpen] = useState(false)
-  const justificativaRef = useRef<HTMLTextAreaElement>(null)
+
   const transferInFlightRef = useRef(false)
 
-  if (!isOpen) return null
+  const ready = preview && preview.patients.every(p => choices[p.id])
+  const close = () => { if (!transferInFlightRef.current) onClose() }
 
   const handleSearch = async () => {
     if (searchTerm.trim().length < 3) return
@@ -44,12 +53,23 @@ export default function TransferVendaModal({ isOpen, onClose, vendaId, storeId, 
     setIsSearching(false)
   }
 
-  const handleSelectCustomer = (c: CustomerSearchResult) => {
+  const handleSelectCustomer = async (c: CustomerSearchResult) => {
     setSelectedCustomer(c)
     setCustomers([])
     setSearchTerm('')
-    // Pequeno timeout para garantir que o textarea esteja renderizado/focado
-    setTimeout(() => justificativaRef.current?.focus(), 100)
+    setChoices({})
+    setPreview(null)
+    setError(null)
+    setLoading(true)
+    try {
+      const result = await previewSaleTransfer(transferInput(c.id))
+      if ('error' in result) setError(result.error)
+      else setPreview(result.preview)
+    } catch {
+      setError('Falha ao consultar as OSs. Selecione o titular novamente.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   // Ao clicar em "Confirmar", abre o EmployeeAuthModal primeiro
@@ -63,8 +83,8 @@ export default function TransferVendaModal({ isOpen, onClose, vendaId, storeId, 
   }
 
   // Quando o funcionário se autenticar com PIN, executa a transferência
-  const handleAuthSuccess = async (employee: { id: number; full_name: string; role: string }) => {
-    if (!selectedCustomer || transferInFlightRef.current) return
+  const handleAuthSuccess = async (employee: { authorization_token?: string }) => {
+    if (!selectedCustomer || !preview || !ready || transferInFlightRef.current) return
 
     transferInFlightRef.current = true
     setIsTransferring(true)
@@ -72,18 +92,13 @@ export default function TransferVendaModal({ isOpen, onClose, vendaId, storeId, 
     setIsAuthOpen(false)
 
     try {
-      const res = await transferirTitularidadeVenda(
-        vendaId,
-        storeId,
-        selectedCustomer.id,
-        justificativa,
-        employee.id,
-        employee.full_name
-      )
+      const res = await transferirTitularidadeVenda(transferInput(selectedCustomer.id), {
+        revision: preview.revision, choices, reason: justificativa, token: employee.authorization_token ?? '',
+      })
 
       if (res.success) {
         toast.success(res.message)
-        await onSuccess()
+        await onSuccess().catch(() => toast.error('Transferência concluída. Atualize a tela para ver os dados.'))
         // Reset state
         setSearchTerm('')
         setCustomers([])
@@ -94,6 +109,8 @@ export default function TransferVendaModal({ isOpen, onClose, vendaId, storeId, 
         setError(res.message)
         toast.error(res.message)
       }
+    } catch {
+      setError('Sem confirmação da transferência. Atualize a venda antes de tentar novamente.')
     } finally {
       transferInFlightRef.current = false
       setIsTransferring(false)
@@ -102,7 +119,7 @@ export default function TransferVendaModal({ isOpen, onClose, vendaId, storeId, 
 
   return (
     <>
-      <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 animate-in fade-in duration-200" onClick={onClose}>
+      <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 animate-in fade-in duration-200" onClick={close}>
         <div
           className="relative w-full max-w-lg bg-slate-900/60 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
           onClick={(e) => e.stopPropagation()}
@@ -117,7 +134,7 @@ export default function TransferVendaModal({ isOpen, onClose, vendaId, storeId, 
               <ArrowDownUp className="h-4 w-4" />
               Transferir Titularidade
             </h3>
-            <button onClick={onClose} className="p-1.5 rounded-full hover:bg-white/10 text-slate-400 hover:text-white transition-colors">
+            <button onClick={close} className="p-1.5 rounded-full hover:bg-white/10 text-slate-400 hover:text-white transition-colors">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -127,7 +144,7 @@ export default function TransferVendaModal({ isOpen, onClose, vendaId, storeId, 
 
             {/* Aviso */}
             <div className="bg-amber-500/10 border border-amber-500/20 text-amber-200/90 p-3 rounded-xl text-xs font-medium leading-relaxed">
-              <strong className="text-amber-300">⚠ Atenção:</strong> Ao transferir, prestações do crediário e OSs passarão para o novo titular. Nomes dos dependentes dentro das OSs devem ser corrigidos manualmente.
+              A venda e o carnê passam para o novo titular. Confira quem usa os óculos em cada OS. Os pagamentos já registrados mantêm o pagador original.
             </div>
 
             {/* Área de Seleção ou Card de Escolha */}
@@ -188,7 +205,8 @@ export default function TransferVendaModal({ isOpen, onClose, vendaId, storeId, 
                   </div>
                 </div>
                 <button
-                  onClick={() => setSelectedCustomer(null)}
+                  disabled={loading || isTransferring}
+                  onClick={() => { setSelectedCustomer(null); setPreview(null); setError(null) }}
                   className="text-[10px] font-black text-slate-400 hover:text-white uppercase tracking-widest px-3 py-1.5 border border-white/5 hover:bg-white/5 rounded-lg transition-all"
                 >
                   Alterar
@@ -196,11 +214,41 @@ export default function TransferVendaModal({ isOpen, onClose, vendaId, storeId, 
               </div>
             )}
 
+            {loading && <p className="text-sm text-slate-300">Consultando as OSs…</p>}
+            {preview && (
+              <section className="space-y-3 text-sm text-slate-200">
+                {!preview.patients.length ? (
+                  <p className="text-amber-200">Nenhuma OS salva nesta venda. Se esperava encontrar uma, confira antes de continuar.</p>
+                ) : (
+                  <p>Confirme a mesma pessoa no novo cadastro. Só aparecem nomes iguais com datas de nascimento compatíveis.</p>
+                )}
+                {preview.patients.map(p => (
+                  <label key={p.id} className="block space-y-1">
+                    <span className="block text-xs text-slate-400">
+                      {p.orders.map(id => 'OS #' + id).join(', ')} · {p.id ? 'Dependente #' + p.id : 'Titular atual'}
+                    </span>
+                    <strong className="block">{p.name} {p.birth && '· ' + p.birth.split('-').reverse().join('/')}</strong>
+                    <select className="w-full rounded-lg bg-slate-800 border border-slate-600 p-2"
+                      disabled={isTransferring} value={choices[p.id] ?? ''}
+                      onChange={e => setChoices({ ...choices, [p.id]: e.target.value })}>
+                      <option value="">Selecione o vínculo após a troca</option>
+                      {preview.targets.filter(t => p.matches.includes(t.id)).map(t => (
+                        <option key={t.id} value={t.id} disabled={Object.entries(choices).some(([k,v]) => k !== String(p.id) && v === String(t.id))}>
+                          {t.id ? 'Dependente #' + t.id : 'Novo titular'} · {t.name} {t.birth && '· ' + t.birth.split('-').reverse().join('/')}
+                        </option>
+                      ))}
+                      <option value="new">Criar dependente · {p.name}</option>
+                    </select>
+                  </label>
+                ))}
+              </section>
+            )}
+
             {/* Justificativa */}
             <div>
               <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Motivo da Transferência (Opcional)</label>
               <textarea
-                ref={justificativaRef}
+
                 className="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-sm text-white placeholder:text-slate-600 max-h-24 min-h-[60px] focus:outline-none focus:ring-2 focus:ring-amber-500/50 transition-all resize-none backdrop-blur-md"
                 placeholder="Ex: Compra em nome da mãe, transferida para o filho (Fábio)..."
                 value={justificativa}
@@ -219,7 +267,7 @@ export default function TransferVendaModal({ isOpen, onClose, vendaId, storeId, 
           {/* Footer */}
           <div className="relative z-10 p-4 bg-black/30 border-t border-white/10 flex gap-3 justify-end">
             <button
-              onClick={onClose}
+              onClick={close}
               className="px-4 py-2.5 bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 rounded-xl font-bold text-xs uppercase tracking-wider transition-all"
             >
               Cancelar
@@ -227,7 +275,7 @@ export default function TransferVendaModal({ isOpen, onClose, vendaId, storeId, 
 
             <button
               onClick={handleRequestTransfer}
-              disabled={!selectedCustomer || isTransferring}
+              disabled={!selectedCustomer || !ready || isTransferring}
               className="px-6 py-2.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 text-amber-300 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all disabled:opacity-30 shadow-[0_0_15px_rgba(245,158,11,0.15)]"
             >
               {isTransferring ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
@@ -243,6 +291,8 @@ export default function TransferVendaModal({ isOpen, onClose, vendaId, storeId, 
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
         onSuccess={handleAuthSuccess}
+        purpose="sale_transfer"
+        authorizationContext={`transfer:${vendaId}:${currentCustomerId}:${selectedCustomer?.id}:${preview?.revision}`}
         title="Autorizar Transferência"
         description="Insira o PIN do vendedor responsável por esta venda."
       />
