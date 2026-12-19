@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { authenticateTowerDevice } from '@/lib/server/tower-device-auth'
+import { interviewSchema } from '@/lib/tower/advanced-interview'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 type QueuedPreAttendanceRow = {
+  interview: unknown
+  interview_revision: number
   id: string
   updated_at: string
   created_at: string
@@ -41,15 +44,24 @@ export async function GET(request: NextRequest) {
     return noStoreJson({ success: false, message: 'Cursor da fila invalido.' }, 400)
   }
 
+  // Os clientes antigos descartariam campos extras e usariam o motor comercial.
+  const advanced = request.nextUrl.searchParams.get('interviews') === '1'
+  const revisions = request.nextUrl.searchParams.get('revisions') === '1'
+  if(revisions && !advanced) return noStoreJson({success:false,message:'Informe a versão da entrevista.'},400)
+  const size = advanced ? 5 : 50
   const query = (admin.from('tower_pre_attendances') as any)
     .select(
-      'id, updated_at, created_at, created_by_name, prescription_snapshot, notes, customer_id, customers(id, full_name, fone_movel)',
+      'id, updated_at, created_at, created_by_name, prescription_snapshot, notes, customer_id, interview, interview_revision, customers(id, full_name, fone_movel)',
     )
     .eq('store_id', authentication.device.storeId)
     .eq('tenant_id', authentication.device.tenantId)
-    .eq('status', 'queued')
     .order('id', { ascending: true })
-    .limit(51)
+    .limit(size+1)
+  if(revisions) query.eq('status','downloaded').eq('revision_pending',true)
+    .eq('downloaded_by_device_id',authentication.device.id)
+  else query.eq('status', 'queued')
+  if(advanced) query.not('interview','is',null)
+  else query.is('interview',null)
   const { data, error } = await (after ? query.gt('id', after) : query)
 
   if (error) {
@@ -58,13 +70,16 @@ export async function GET(request: NextRequest) {
   }
 
   const rows = (data || []) as QueuedPreAttendanceRow[]
-  const page = rows.slice(0, 50)
+  const page = rows.slice(0, size)
+  if(advanced && page.some(row=>!interviewSchema.safeParse(row.interview).success || !row.prescription_snapshot || !row.interview_revision))
+    return noStoreJson({success:false,message:'Entrevista incompleta. Revise o atendimento no Portal.'},409)
   const items = page.flatMap((row) => {
     const relatedCustomer = Array.isArray(row.customers) ? row.customers[0] : row.customers
     if (!relatedCustomer?.id || !relatedCustomer.full_name) return []
 
     return [{
       id: row.id,
+      ...(advanced ? {mode:'advanced', interview:row.interview, interviewRevision:row.interview_revision, isRevision:revisions} : {}),
       updatedAt: row.updated_at,
       createdAt: row.created_at,
       createdByName: row.created_by_name,
@@ -78,5 +93,5 @@ export async function GET(request: NextRequest) {
     }]
   })
 
-  return noStoreJson({ success: true, items, nextCursor: rows.length > 50 ? page[49].id : null })
+  return noStoreJson({ success: true, items, nextCursor: rows.length > size ? page[size-1].id : null })
 }

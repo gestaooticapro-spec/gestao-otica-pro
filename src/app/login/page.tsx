@@ -3,6 +3,7 @@
 'use client'
 
 import { createClient } from '@/lib/supabase/client'
+import { nfcLoginDestination } from '@/lib/nfc-login'
 import { useEffect, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 import { Loader2, Eye, EyeOff, Maximize2, Minimize2 } from 'lucide-react'
@@ -93,7 +94,8 @@ export default function LoginPage() {
       const { route, message } = loginRoute
 
       if (routeResponse.ok && (route.startsWith('/dashboard') || route.startsWith('/admin') || route === '/torre/painel')) {
-        window.location.href = route;
+        const params = new URLSearchParams(window.location.search)
+        window.location.href = nfcLoginDestination(route, params)
       } else {
         await supabase.auth.signOut();
         setErrorMessage(message || 'Erro no roteamento. Tente novamente.');

@@ -20,13 +20,23 @@ Revisão de 09/12/2026. Referência operacional para a IA de ajuda no MB Optical
 
 ## Uso no MB Optical
 
-No computador, o MB Optical abre o Portal da Torre. O menu lateral tem três áreas operacionais:
+No computador, o MB Optical abre o Portal da Torre. O menu lateral tem quatro áreas operacionais:
 
 | Área | O que fazer |
 | --- | --- |
 | **Pré-atendimentos** | Selecionar ou cadastrar o cliente, preparar o envio, editar ou cancelar o que ainda está na fila e acompanhar a confirmação do download. |
 | **Atendimentos** | Buscar atendimentos, filtrar por situação ou período, abrir detalhes e consultar as atividades já recebidas pelo Portal da Torre. |
 | **Clientes e medidas** | Buscar o cliente, consultar medidas sincronizadas e acessar links de relatórios já publicados. |
+| **Configurações** | Ajustar o menu, as tabelas instaladas e as preferências comerciais com o PIN do tablet em uma Torre compatível. |
+
+### Como configurar a Torre pelo PC
+
+1. Com a Torre ligada e conectada à internet, abra **Configurações** e clique em **Conectar à Torre**. A resposta pode levar alguns segundos.
+2. Digite o mesmo PIN administrativo de seis dígitos usado no tablet. Se ainda estiver com o PIN provisório, troque-o primeiro no tablet. Nunca envie o PIN pelo chat. Cinco tentativas incorretas somadas entre PC e tablet bloqueiam o acesso por quinze minutos.
+3. No menu, escolha as experiências e os atalhos. **Campo Visual** e **Indicação de Lentes** podem ser habilitados separadamente. Se ocultar o atalho de configurações no tablet, use o Portal para reativá-lo.
+4. Para atualizar uma tabela, marque a nova edição e desmarque a anterior. Confira as estrelas, os laboratórios rígidos e o perfil da loja. Confira as famílias da nova edição depois da instalação.
+5. Clique em **Aplicar na Torre** e aguarde **Aplicado na Torre**. Se houver conflito com uma alteração pelo tablet ou a confirmação não chegar, conecte novamente e confira os dados antes de reenviar.
+6. Clique em **Bloquear** ao terminar. O acesso expira em dez minutos. O tablet continua disponível para configuração local sem internet, inclusive para os ajustes de câmera e calibração.
 
 ### Como consultar um atendimento no Portal da Torre
 
@@ -49,6 +59,25 @@ No computador, o MB Optical abre o Portal da Torre. O menu lateral tem três ár
 4. Clique em **Enviar para a Torre** e confira a resposta na tela. O envio preparado aparece em **Na fila** até o download confirmado pela Torre.
 5. Para abrir o atendimento no tablet, siga o procedimento **Como baixar e abrir no tablet** abaixo.
 
+### Como preparar uma indicação avançada no PC
+
+Ao selecionar **Trabalho específico**, confirme se o cliente vai dirigir com o mesmo par e registre a maior distância em centímetros (300 para 3 metros). Marque **Outro par** nas tarefas que ficam de fora. Informe o que precisa melhorar e o que já funciona. No tablet, confira os avisos de alcance, montagem e variante. Empate técnico permite comparar desenhos diferentes. A confiança indicada por benefício descreve a evidência disponível e o histórico informado. A adaptação continua individual.
+
+1. Em **Pré-atendimentos**, selecione o cliente e escolha **Indicação avançada**. O PIN de configurações não é necessário. A entrevista detalhada é feita apenas no PC.
+2. Confirme a receita atual dos dois olhos e a adição. Informe zero somente quando confirmado. Para enviar, registre também o motivo e a finalidade deste par. Se faltarem dados, use **Salvar rascunho**. Para retomar, abra **Rascunhos** e clique em **Continuar**. O rascunho fica fora da fila de download.
+3. Anote o relato sem nome, telefone ou outros identificadores. Se quiser, **Sugerir respostas com IA** envia somente esse texto ao provedor. Confira o trecho destacado e corrija, confirme ou descarte cada sugestão. O preenchimento manual continua disponível sem IA.
+4. Marque as dificuldades e tarefas relevantes para revelar os complementos. Em **Experiências anteriores**, use **Adicionar par anterior** para registrar cada tentativa. Aceite nomes incompletos e registre a receita antiga apenas se disponível. A melhor experiência pode ser diferente da mais recente.
+5. Confira o resumo, as recusas e o que precisa ser verificado. Os alertas orientam o funcionário. As medidas e o Campo Visual são opcionais. Clique em **Enviar para a Torre**. Somente equipamentos compatíveis com a entrevista avançada poderão baixá-la.
+6. Em **Baixados**, use **Revisar entrevista** e **Enviar revisão** para corrigir a mesma sessão avançada. **Revisão pendente** significa que a Torre ainda não confirmou o recebimento da mudança. Se o atendimento tiver mudado durante a edição, atualize a fila e abra a versão atual. Não crie um segundo atendimento para corrigir o primeiro.
+
+### Como continuar a indicação avançada no tablet
+
+1. Em **Continuar atendimento**, use **Baixar atendimentos** e localize a identificação **Avançada · PC**. Confira o titular e a revisão. Depois do download confirmado, a indicação usa os dados locais.
+2. Abra **Indicação de Lentes** diretamente ou faça as medidas e o Campo Visual antes. Confira a receita em cilindro negativo e os avisos. Para alterar qualquer resposta ou grau, volte ao Portal.
+3. Toque em **Indicar lentes** após as conferências. O tablet apresenta os motivos e as verificações de até três opções em ordem técnica. Orçamento e preferências comerciais da loja não ordenam as opções. O relato e os alertas ficam fora da apresentação do cliente.
+4. Se o PC enviar uma correção, baixe novamente e toque em **Aplicar revisão** no mesmo atendimento. Confira a nova receita e gere outra indicação. As medidas e o mapa permanecem na sessão. O histórico do Portal mostra o resultado depois da sincronização.
+5. Se o vínculo estiver pendente, repita o download com internet. Se faltar uma composição confirmada, confira requisitos, recusas e tabelas disponíveis com o responsável da loja.
+
 ### O que significam Na fila, Baixado e Cancelado?
 
 - **Na fila** indica que o pré-atendimento está aguardando download. Enquanto a linha está nessa situação, o Portal da Torre oferece **Editar** e **Cancelar envio**. A edição permite revisar o grau e a observação e concluir em **Salvar alterações**.
@@ -58,7 +87,7 @@ No computador, o MB Optical abre o Portal da Torre. O menu lateral tem três ár
 
 ### Posso enviar sem receita ou corrigir o grau depois?
 
-A receita é opcional no envio. Se o pré-atendimento ainda estiver **Na fila**, use **Editar** e **Salvar alterações** para corrigir o grau ou a observação. Se já estiver **Baixado**, o Portal da Torre deixa de oferecer a edição da fila para essa linha. Confira os dados no atendimento da Torre e siga o procedimento da loja para a correção, em vez de presumir que uma mudança na origem será aplicada automaticamente.
+Na modalidade convencional, a receita é opcional no envio. Se o pré-atendimento ainda estiver **Na fila**, use **Editar** e **Salvar alterações** para corrigir o grau ou a observação. Se o envio convencional já estiver **Baixado**, o Portal da Torre deixa de oferecer a edição da fila para essa linha. Confira os dados no atendimento da Torre e siga o procedimento da loja para a correção, em vez de presumir que uma mudança na origem será aplicada automaticamente.
 
 ## Como baixar e abrir no tablet
 
@@ -105,6 +134,7 @@ O fluxo no tablet é **Novo atendimento → Por onde vamos começar?**, ou **Con
 | Opção | Destino ou finalidade |
 | --- | --- |
 | **Visagismo** | Provar armações virtuais ao vivo ou com foto, analisar e experimentar sugestões. |
+| **Indicação de Lentes** | Gerar opções a partir da receita e da rotina, sem exigir o Campo Visual. |
 | **Campo Visual** | Apoiar a conversa sobre lentes por meio de uma leitura visual. |
 | **Medidas** | Capturar e revisar medidas da armação escolhida. Inclui captura frontal e de perfil esquerdo. |
 | **Espessura de Lentes** | Calcular a espessura usando a receita e a armação reais do cliente. |
@@ -159,17 +189,17 @@ Use a seta **Voltar** no canto superior esquerdo do tablet para retornar ao menu
 
 ### Por que a lente para em cima de cada ponto?
 
-Na apresentação do mapa, a lente desenhada se move entre os pontos numerados. A cada parada, a região da lente que coincide com o ponto representa a região que o cliente usou para olhar aquele alvo durante a leitura. Quando o alvo muda, outra região da lente pode se alinhar a ele. Os números indicam a ordem dos pontos. No tablet, use **Pausar animação** para explicar uma parada e **Continuar animação** para retomar do mesmo lugar.
+Na apresentação do mapa, a lente desenhada se move entre os pontos numerados. A cada parada, a região da lente que coincide com o ponto ilustra uma estimativa do movimento durante a atividade. Quando o alvo muda, outra região da lente pode se alinhar a ele. Os números indicam a ordem dos pontos. No tablet, use **Pausar animação** para explicar uma parada e **Continuar animação** para retomar do mesmo lugar.
 
 ### Como gerar e apresentar indicações de lentes
 
-1. Avance do Campo Visual salvo para a **Avaliação**. Confira o **Cliente titular**, selecione o cliente correto ou use as opções de cadastro disponíveis.
+1. No menu do atendimento, abra **Indicação de Lentes**. Também é possível continuar a partir do Campo Visual salvo. Confira o **Cliente titular**, selecione o cliente correto ou use as opções de cadastro disponíveis.
 2. Em **Receita e entrevista**, escolha **OD e OE**, **Somente OD** ou **Somente OE**, confira os dados do pré-atendimento ou informe a receita. Toque nos campos de esfera, cilindro, eixo e adição conforme o caso. Para o eixo, ajuste pelo transferidor e confira o grau no campo correspondente.
 3. Na **Entrevista**, abra **Contexto inicial** para escolher a rotina predominante e detalhar a idade e as horas de uso se souber. Abra **Critérios da indicação** para registrar objetivo, incômodos, preferências e faixa de investimento. Em **Detalhes opcionais da lente atual**, registre o histórico, tipo, marca ou modelo, adaptação, prioridades e observações disponíveis.
-4. Confira **O que vai orientar a sugestão**. Se marcar **Sugerir sem considerar o Campo Visual**, as indicações não usam o mapa e a apresentação não mostra o mapa junto às sugestões.
+4. Confira **O que vai orientar a sugestão**. O mapa é opcional e ilustrativo. Não altera as lentes, os preços ou a ordem. Use **Ocultar o mapa na apresentação** se preferir apresentar os desenhos sem a leitura.
 5. Toque em **Gerar sugestões** e confira os cartões disponíveis no tablet. Se precisar corrigir dados, use **Alterar pra gerar nova indicação** e revise antes de gerar novamente.
 6. Use **Apresentar indicações ao cliente** para exibir ou reapresentar as opções. O monitor pode manter o mapa enquanto o funcionário preenche a Avaliação e mostrar a busca durante a geração. A receita, a entrevista e os detalhes de apoio ficam no tablet.
-7. Use a seta **Voltar** para retornar ao Campo Visual. Se a geração ou o salvamento falhar, leia a mensagem no tablet e use a opção de tentar novamente quando exibida.
+7. A seta **Voltar** retorna à origem da indicação. Se abrir **Campo Visual** durante o preenchimento, volte à indicação para continuar. Quando já houver opções, reapresente-as sem gerar novamente. Se a leitura for variável, você pode repetir a atividade ou seguir com a venda. Se a geração ou o salvamento falhar, leia a mensagem no tablet e use a opção de tentar novamente quando exibida.
 
 ## Medidas da armação
 
@@ -216,7 +246,7 @@ Selecione **Informações de apoio** no menu de experiências e toque em um cart
 | **Opti Fog** | Use a comparação para mostrar o efeito de embaçamento com e sem tratamento. |
 | **Lentes Polarizadas** | Use a comparação para demonstrar a redução de reflexos. |
 | **Espessura das Lentes** | Selecione um **Grau de demonstração**. Varie **Índice**, **Curva base**, **Tipo de armação**, tamanho, eixo, giro e centragem. Apresente no monitor para comparar o contorno frontal e a borda pela direção observada. **Ampliar** e **Tamanho real** mudam a escala da exibição. **Como usar na conversa** abre orientações no tablet. **Restaurar** repõe os ajustes do exemplo. **Ir para espessura real do cliente** abre o cálculo com a receita e a armação da sessão. |
-| **Comparativo de Campos** | Selecione **Praia**, **Escritório**, **Livro** ou **Cidade**. Escolha as geometrias em **Lente de cima** e **Lente de baixo**. O botão de ordenação alterna **A–Z**, **Campo ↑**, **Campo ↓** e **Z–A**. No monitor vertical, as duas lentes aparecem uma acima da outra, na mesma cena, permitindo comparar longe, corredor e perto. A apresentação exige geometrias disponíveis. |
+| **Comparativo de Campos** | Selecione **Praia**, **Escritório**, **Livro** ou **Cidade**. Escolha as geometrias em **Lente de cima** e **Lente de baixo**. O botão de ordenação alterna **A–Z**, **Campo ↑**, **Campo ↓** e **Z–A**. No monitor vertical, as duas lentes aparecem uma acima da outra, na mesma cena, permitindo comparar longe, corredor e perto. A apresentação exige geometrias disponíveis. Os desenhos são ilustrativos. A área nítida não mede a qualidade óptica e varia conforme a cena. |
 | **Olho 3D** | Escolha o tema no tablet e apresente. O monitor mostra a cena e acompanha os controles do tema escolhido. |
 
 ### Que região fica nítida em cada cena do Comparativo de Campos?

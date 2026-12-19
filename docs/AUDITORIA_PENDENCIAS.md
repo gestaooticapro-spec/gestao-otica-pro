@@ -1,5 +1,35 @@
 # Pendências identificadas nas auditorias
 
+## Recibo de parcela · 18/12/2026
+
+Na Loja 1, após a confirmação do titular do documento físico pelo responsável da loja, o carnê e as seis parcelas foram vinculados ao titular da venda e da OS na transação 552606. Os pagamentos originais foram preservados. A consulta do recibo confirmou o titular correto. A origem da divergência permanece sem confirmação. A correção local da emissão e da reimpressão consulta o titular atual do carnê nos dois fluxos de venda. Validar a impressão após a publicação.
+
+## Torre · 17/12/2026
+
+Na [calibração avançada](CONHECIMENTO_OPTICO.md#qualidade-avancada), as correções locais passaram pelos 169 ensaios fictícios. Validar no balcão a compreensão dos avisos, as tentativas anteriores e o uso do alcance. Completar a evidência onde o catálogo restrito não documenta a vantagem solicitada. A adaptação real ainda depende de acompanhamento.
+
+Na [simulação convencional final](CONHECIMENTO_OPTICO.md#convencional-final), validar no equipamento perdas, leituras concentradas, desvios sistemáticos e repetibilidade. A cobertura isolada não verifica acompanhamento do alvo. Revisar B22 sem mapa e a ressalva do perto na alternativa B26. Sem implementação.
+
+Na [calibração conjunta](CONHECIMENTO_OPTICO.md#calibracao-geometrica), verificar o tratamento efetivo de B01, a continuidade sem mapa em B22, o caso Go! com satisfação hipotética e a estabilidade por edição. Comparação intermarcas por mediana sem validação óptica. Nenhum ajuste aplicado.
+
+Na [auditoria das marcas próprias](CONHECIMENTO_OPTICO.md#geometria-proprias), testar B22 nas posições 26, 34, 43 e 66. Separar representação histórica de equivalência técnica e controlar o desempate entre 4K e PRO LIFE VI sem estender à LifeStyle 4. Nenhuma mudança em produção.
+
+Na [auditoria Gamalab e Optilab](CONHECIMENTO_OPTICO.md#geometria-gamalab-optilab), priorizar Life com referência trocada e Dynamic Pro com intermediário inválido. Separar variantes de Physio e Espace antes de aproveitar nomes. Testar a influência da escala dos catálogos, incluindo Haytek, controlando as posições que passam a aceitar cobertura. Propostas locais sem gravação.
+
+Na [auditoria Haytek](CONHECIMENTO_OPTICO.md#geometria-haytek), revisar o alinhamento vertical de Light e Top e a dependência da faixa de empate em relação a uma terceira família. B01 superior inverteu Liberty e Liberty 3.0 ao variar só a cobertura Haytek. Reproduzido offline, sem alteração do motor. Calibrar antes do piloto.
+
+Na [auditoria Essilor e Kodak](CONHECIMENTO_OPTICO.md#geometria-essilor-kodak), conferir a procedência das imagens Precise e Precise UHD e a finalidade da Sport. Manter Track Lite e as colorações Design Lite sem desenho presumido. Validar a sensibilidade das trocas de Liberty 3.0 e Unique Infinite antes de liberar. Nenhuma escrita no banco.
+
+## Torre · 16/12/2026
+
+A tolerância de 3 pontos foi aplicada ao novo motor convencional em teste. A [matriz Hoya](CONHECIMENTO_OPTICO.md#matriz-geometrica) permanece offline. Conferir gerações, comparabilidade dos desenhos de fabricantes diferentes e efeito de introduzir a Amplus HD. Validar com mapas representativos antes de liberar.
+
+O [estudo dos encaixes](CONHECIMENTO_OPTICO.md#estudo-geometrias) validou propostas locais para 41 desenhos progressivos. Pendentes a máscara comum ao editor e ao cálculo, a conferência com as ilustrações originais e o teste de sensibilidade do desempate por cobertura. Nenhum desenho publicado foi substituído.
+
+Na [segunda auditoria do motor convencional](CONHECIMENTO_OPTICO.md#ajustes-piloto), foram ajustados desempates, mapa e flexibilidade de orçamento. Revisar os traçados de Dynamic Pro, Life e Vision Plus HD e conferir as equivalências dos desenhos repetidos. A Vision permanece adiada. Faltam a validação física com mapas, a integração ao atendimento e a conferência de preços e pedidos locais.
+
+## Venda e pagamentos diretos
+
 Este arquivo reúne possíveis erros e comportamentos que precisam de revisão após o trabalho atual na base de conhecimento e no assistente de uso. **Não corrigir agora para não perder o foco**, salvo se o usuário mudar essa prioridade. Acrescentar aqui os achados de auditorias futuras e atualizar cada situação quando houver verificação e correção.
 
 Os itens abaixo vêm do relatório da auditoria de venda e pagamentos diretos compartilhado pelo usuário e das revisões posteriores. Cada item registra sua verificação e situação; relatos ainda não investigados não devem ser tratados como falhas confirmadas. Antes de alterar regras financeiras, reproduzir ou conferir o código atual, avaliar efeitos e definir com o usuário o comportamento esperado.

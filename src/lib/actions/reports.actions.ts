@@ -1545,7 +1545,7 @@ export interface EstoqueReportItem {
   valor_total_venda_estimado: number;
 }
 
-export async function getEstoqueSolaresArmacoes(storeId: number, marca?: string): Promise<EstoqueReportItem[]> {
+export async function getEstoqueSolaresArmacoes(storeId: number, marca?: string, somentePositivo = false): Promise<EstoqueReportItem[]> {
   const supabase = createAdminClient();
 
   // Building query
@@ -1553,6 +1553,8 @@ export async function getEstoqueSolaresArmacoes(storeId: number, marca?: string)
     .select('id, tipo_produto, categoria, marca, nome, preco_custo, preco_venda, estoque_atual')
     .eq('store_id', storeId)
     .in('tipo_produto', ['Armacao', 'Solar']);
+
+  if (somentePositivo) query = query.gt('estoque_atual', 0);
 
   // Apply brand filter if provided
   if (marca) {
@@ -1563,14 +1565,22 @@ export async function getEstoqueSolaresArmacoes(storeId: number, marca?: string)
     }
   }
 
-  const { data: productsRaw, error } = await query;
-
-  if (error) {
-    console.error("Erro consultando estoque detalhado", error);
-    return [];
+  const productsRaw: Omit<EstoqueReportItem, 'valor_total_venda_estimado'>[] = [];
+  const pageSize = 1000;
+  query = query.order('id');
+  while (true) {
+    const from = productsRaw.length;
+    const { data, error } = await query.range(from, from + pageSize - 1);
+    if (error) {
+      console.error("Erro consultando estoque detalhado", error);
+      throw new Error('Não foi possível carregar o estoque completo.');
+    }
+    if (!data?.length) break;
+    productsRaw.push(...data);
+    if (data.length < pageSize) break;
   }
 
-  const result: EstoqueReportItem[] = (productsRaw || []).map((p: any) => {
+  const result: EstoqueReportItem[] = productsRaw.map(p => {
     const estoque = Number(p.estoque_atual || 0);
     const precoVenda = Number(p.preco_venda || 0);
 
@@ -1606,6 +1616,7 @@ export async function getMarcasFiltroEstoque(storeId: number): Promise<string[]>
       .select('marca')
       .eq('store_id', storeId)
       .in('tipo_produto', ['Armacao', 'Solar'])
+      .order('id')
       .range(from, from + PAGE_SIZE - 1);
 
     if (error || !data || data.length === 0) {

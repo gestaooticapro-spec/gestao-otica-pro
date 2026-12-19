@@ -1,0 +1,557 @@
+{
+  "status": "offline-study",
+  "manufacturer": "HOYA",
+  "market": "BR",
+  "source": "HOYA 2026.pdf",
+  "sha256": "8209a3d53150c90a57350e059759a53380fd12a1c763a6b130e3a4712a12e216",
+  "entries": [
+    {
+      "design": "hoya.amplus-hd",
+      "title": "Amplus HD",
+      "bindings": [
+        {
+          "edition": "0ae39b6b-7d9e-4b34-b1ea-f85f254926fe",
+          "family": "e9e12706-3121-4d2d-a6e1-f5bddd3182ba"
+        },
+        {
+          "edition": "46c7c21c-6fb8-4e8b-b6c7-3350468e05bc",
+          "family": "fa9c68b9-7e5d-4158-be93-3683f8752138"
+        }
+      ],
+      "variants": {
+        "base": []
+      },
+      "variantGeometry": null,
+      "origin": {
+        "page": 31,
+        "file": null,
+        "sha256": null,
+        "existingGeometry": null,
+        "legacyLink": null
+      },
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "allowScoring": false,
+      "note": "Quick Focus. Sem imagem própria na pasta.",
+      "dimensions": {
+        "G1": 96.583,
+        "G2": 47.465,
+        "G3": 49.515,
+        "G4": "shared-curve-estimate",
+        "G5": 22.556,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          45.1,
+          27.665,
+          27.236
+        ]
+      },
+      "labelHeights": [
+        0.190086,
+        0.488502,
+        0.786917
+      ],
+      "comparison": null
+    },
+    {
+      "design": "hoya.argos-hd",
+      "title": "Argos HD",
+      "bindings": [
+        {
+          "edition": "0ae39b6b-7d9e-4b34-b1ea-f85f254926fe",
+          "family": "17f1d9c1-33a2-4649-828a-1b8b92842a0f"
+        },
+        {
+          "edition": "46c7c21c-6fb8-4e8b-b6c7-3350468e05bc",
+          "family": "1b2d9269-3bdc-40d0-9e4c-82dba68b2788"
+        }
+      ],
+      "variants": {
+        "base": []
+      },
+      "variantGeometry": null,
+      "origin": {
+        "page": 30,
+        "file": "Hylux Argos.jpg",
+        "sha256": "510b9d1efae21652df955989f9c09d74eb185b6215ab6039b179e4f7d5cd2eba",
+        "existingGeometry": "Argos",
+        "legacyLink": "pending"
+      },
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "allowScoring": false,
+      "note": "Quick Scan e Quick Focus. O arquivo Argos não identifica a geração HD.",
+      "dimensions": {
+        "G1": 96.584,
+        "G2": 58.5,
+        "G3": 54.392,
+        "G4": "shared-curve-estimate",
+        "G5": 17.97,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          42.58,
+          29.678,
+          27.742
+        ]
+      },
+      "labelHeights": [
+        0.190087,
+        0.488498,
+        0.78691
+      ],
+      "comparison": {
+        "scans": 59,
+        "medianAbsoluteDeltaPP": 21.183,
+        "medianSignedPDFMinusImagePP": 21.183
+      }
+    },
+    {
+      "design": "hoya.daynamic-pro",
+      "title": "Hoyalux Daynamic Pro",
+      "bindings": [
+        {
+          "edition": "0ae39b6b-7d9e-4b34-b1ea-f85f254926fe",
+          "family": "a50b33b3-e5b2-478f-897e-eefffc3bb1a0"
+        },
+        {
+          "edition": "46c7c21c-6fb8-4e8b-b6c7-3350468e05bc",
+          "family": "10e839c3-6136-40a6-bede-cb7342d64d82"
+        }
+      ],
+      "variants": {
+        "base": []
+      },
+      "variantGeometry": null,
+      "origin": {
+        "page": 29,
+        "file": "Hylux Daynamic.jpg",
+        "sha256": "abe9c1f2d5a7999c340f48754c044020d6ae83cf4ac6d4af7cace7563408c873",
+        "existingGeometry": "Hoyalux Daynamic",
+        "legacyLink": "pending"
+      },
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "allowScoring": false,
+      "note": "Expansão de campo. O nome do arquivo não comprova a geração Pro.",
+      "dimensions": {
+        "G1": 96.583,
+        "G2": 74.422,
+        "G3": 59.137,
+        "G4": "shared-curve-estimate",
+        "G5": 13.865,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          40.55,
+          31.238,
+          28.212
+        ]
+      },
+      "labelHeights": [
+        0.190089,
+        0.488501,
+        0.786912
+      ],
+      "comparison": {
+        "scans": 49,
+        "medianAbsoluteDeltaPP": 19.797,
+        "medianSignedPDFMinusImagePP": 19.797
+      }
+    },
+    {
+      "design": "hoya.balansis-pro",
+      "title": "Hoyalux Balansis Pro",
+      "bindings": [
+        {
+          "edition": "0ae39b6b-7d9e-4b34-b1ea-f85f254926fe",
+          "family": "28f8a6a0-756a-41c5-bf7c-944655e58610"
+        },
+        {
+          "edition": "46c7c21c-6fb8-4e8b-b6c7-3350468e05bc",
+          "family": "e8b1f06d-4d7c-4164-9321-fc0261339781"
+        }
+      ],
+      "variants": {
+        "base": []
+      },
+      "variantGeometry": null,
+      "origin": {
+        "page": 28,
+        "file": "Hylux Balancis.jpg",
+        "sha256": "c63d68aa60bd69a4b15058e8ea1bf3078f640e56915ca9a8a6613c6b30535ad9",
+        "existingGeometry": "Hoyalux Balansis",
+        "legacyLink": "pending"
+      },
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "allowScoring": false,
+      "note": "Stable View e Auto Adjust. Estabilidade não determina diretamente largura. O arquivo não identifica Pro.",
+      "dimensions": {
+        "G1": 96.583,
+        "G2": 79.205,
+        "G3": 64.006,
+        "G4": "shared-curve-estimate",
+        "G5": 10.192,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          38.891,
+          32.408,
+          28.7
+        ]
+      },
+      "labelHeights": [
+        0.190086,
+        0.488496,
+        0.786904
+      ],
+      "comparison": {
+        "scans": 33,
+        "medianAbsoluteDeltaPP": 13.719,
+        "medianSignedPDFMinusImagePP": 13.719
+      }
+    },
+    {
+      "design": "hoya.lifestyle.4",
+      "title": "Hoyalux iD LifeStyle 4",
+      "bindings": [
+        {
+          "edition": "0ae39b6b-7d9e-4b34-b1ea-f85f254926fe",
+          "family": "8f7ff8a4-15d0-45bd-90f0-5c09844d441d"
+        },
+        {
+          "edition": "46c7c21c-6fb8-4e8b-b6c7-3350468e05bc",
+          "family": "fcec48be-4550-469e-a67e-d68c8a1541d1"
+        }
+      ],
+      "variants": {
+        "indoor": [
+          "D2",
+          "D3"
+        ],
+        "urban": [],
+        "outdoor": [
+          "D1"
+        ]
+      },
+      "variantGeometry": null,
+      "origin": {
+        "page": 27,
+        "file": "Hylux LifeStyle 4.jpg",
+        "sha256": "3a5c3a4fd1689a3dc57f735cac2401cb8957c9516642a160ee3709ec34a10cbf",
+        "existingGeometry": "Hoyalux iD LifeStyle 4",
+        "legacyLink": "illustrative"
+      },
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "allowScoring": false,
+      "note": "Três perfis. A ilustração não diferencia as versões.",
+      "dimensions": {
+        "G1": 96.584,
+        "G2": 95.253,
+        "G3": 68.478,
+        "G4": "shared-curve-estimate",
+        "G5": 7.12,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          37.606,
+          33.31,
+          29.084
+        ]
+      },
+      "labelHeights": [
+        0.190084,
+        0.488498,
+        0.786912
+      ],
+      "comparison": {
+        "scans": 26,
+        "medianAbsoluteDeltaPP": 6.437,
+        "medianSignedPDFMinusImagePP": 6.437
+      }
+    },
+    {
+      "design": "hoya.lifestyle.4i",
+      "title": "Hoyalux iD LifeStyle 4i",
+      "bindings": [
+        {
+          "edition": "0ae39b6b-7d9e-4b34-b1ea-f85f254926fe",
+          "family": "2385363b-0018-472c-91e2-0f59b74bc735"
+        },
+        {
+          "edition": "46c7c21c-6fb8-4e8b-b6c7-3350468e05bc",
+          "family": "fc624af0-8026-4d96-8590-676e53d396c7"
+        }
+      ],
+      "variants": {
+        "indoor": [
+          "D2",
+          "D3"
+        ],
+        "urban": [],
+        "outdoor": [
+          "D1"
+        ]
+      },
+      "variantGeometry": null,
+      "origin": {
+        "page": 26,
+        "file": "Hylux LifeStyle 4i.jpg",
+        "sha256": "67c691134bac868b46aaf70c92487df77cd05822f9d35e3baf4949a792f03502",
+        "existingGeometry": "Hoyalux iD LifeStyle 4i",
+        "legacyLink": "illustrative"
+      },
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "allowScoring": false,
+      "note": "Usa dados individuais de montagem. Não presumir ganho fixo de largura em relação à 4.",
+      "dimensions": {
+        "G1": 96.583,
+        "G2": 95.253,
+        "G3": 68.478,
+        "G4": "shared-curve-estimate",
+        "G5": 7.121,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          37.605,
+          33.31,
+          29.085
+        ]
+      },
+      "labelHeights": [
+        0.190086,
+        0.488496,
+        0.786904
+      ],
+      "comparison": {
+        "scans": 22,
+        "medianAbsoluteDeltaPP": 2.731,
+        "medianSignedPDFMinusImagePP": 2.731
+      }
+    },
+    {
+      "design": "hoya.mystyle-v-plus",
+      "title": "Hoyalux iD MyStyle V+",
+      "bindings": [
+        {
+          "edition": "0ae39b6b-7d9e-4b34-b1ea-f85f254926fe",
+          "family": "9348829e-5ba2-4f82-a795-56ea27b03a8f"
+        },
+        {
+          "edition": "46c7c21c-6fb8-4e8b-b6c7-3350468e05bc",
+          "family": "61eb137c-62ad-4631-b0fa-3e5510b70c42"
+        }
+      ],
+      "variants": {
+        "base": []
+      },
+      "variantGeometry": null,
+      "origin": {
+        "page": 25,
+        "file": "Hylux Mystile.jpg",
+        "sha256": "87248e3384eec8e95f552938596c5f73094e2e55d04f0dacf949755f5eb44e86",
+        "existingGeometry": "Hoyalux iD MyStyle V+",
+        "legacyLink": "pending"
+      },
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "allowScoring": false,
+      "note": "Personalização via iDentifier. Confirmar a geração do arquivo Mystile.",
+      "dimensions": {
+        "G1": 96.584,
+        "G2": 95.253,
+        "G3": 72.648,
+        "G4": "shared-curve-estimate",
+        "G5": 4.604,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          36.614,
+          33.964,
+          29.423
+        ]
+      },
+      "labelHeights": [
+        0.190089,
+        0.488501,
+        0.786912
+      ],
+      "comparison": {
+        "scans": 22,
+        "medianAbsoluteDeltaPP": 6.515,
+        "medianSignedPDFMinusImagePP": 6.515
+      }
+    },
+    {
+      "design": "hoya.myself",
+      "title": "Hoyalux iD MySelf",
+      "bindings": [
+        {
+          "edition": "0ae39b6b-7d9e-4b34-b1ea-f85f254926fe",
+          "family": "e3cb2e51-5028-4fbf-b1ff-9bae5d9326e5"
+        },
+        {
+          "edition": "46c7c21c-6fb8-4e8b-b6c7-3350468e05bc",
+          "family": "76a01b4a-3f52-458e-9e62-44c5b853b451"
+        }
+      ],
+      "variants": {
+        "base": []
+      },
+      "variantGeometry": null,
+      "origin": {
+        "page": 22,
+        "file": "Hylux Myself.jpg",
+        "sha256": "7edcf7c518fc4c8a5de05bbdeed03286e31a6cebb4897ce85800bf30c4a9ebd1",
+        "existingGeometry": "Hoyalux iD MySelf",
+        "legacyLink": "illustrative"
+      },
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "allowScoring": false,
+      "note": "AdaptEase e desenho individual. O gráfico de família não identifica parâmetros de um cliente.",
+      "dimensions": {
+        "G1": 96.583,
+        "G2": 95.253,
+        "G3": 74.87,
+        "G4": "shared-curve-estimate",
+        "G5": 2.62,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          35.868,
+          34.392,
+          29.74
+        ]
+      },
+      "labelHeights": [
+        0.190088,
+        0.4885,
+        0.786912
+      ],
+      "comparison": {
+        "scans": 16,
+        "medianAbsoluteDeltaPP": 3.67,
+        "medianSignedPDFMinusImagePP": 3.238
+      }
+    },
+    {
+      "design": "hoya.myself-profile",
+      "title": "Hoyalux iD MySelf Profile",
+      "bindings": [
+        {
+          "edition": "0ae39b6b-7d9e-4b34-b1ea-f85f254926fe",
+          "family": "11c91bf1-fd2a-42ae-bfe7-83f57fea5899"
+        },
+        {
+          "edition": "46c7c21c-6fb8-4e8b-b6c7-3350468e05bc",
+          "family": "24cc9169-0117-48db-aadc-8ebce64d88e8"
+        }
+      ],
+      "variants": {
+        "modern": [
+          "D6"
+        ],
+        "adventure": [
+          "D1"
+        ],
+        "stable": [],
+        "detail": [
+          "D2",
+          "D3"
+        ],
+        "expert": [
+          "D1",
+          "D3"
+        ]
+      },
+      "variantGeometry": null,
+      "origin": {
+        "page": 24,
+        "file": null,
+        "sha256": null,
+        "existingGeometry": null,
+        "legacyLink": null
+      },
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "allowScoring": false,
+      "note": "Cinco perfis na página 23. Ilustração própria na página 24. Sem arquivo específico na pasta.",
+      "dimensions": {
+        "G1": 96.584,
+        "G2": 95.253,
+        "G3": 74.871,
+        "G4": "shared-curve-estimate",
+        "G5": 2.62,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          35.868,
+          34.392,
+          29.74
+        ]
+      },
+      "labelHeights": [
+        0.190095,
+        0.488503,
+        0.786912
+      ],
+      "comparison": null
+    }
+  ],
+  "dimensions": {
+    "G1": "Largura relativa na altura de Longe (%)",
+    "G2": "Largura relativa na altura de Intermediário (%)",
+    "G3": "Largura relativa na altura de Perto (%)",
+    "G4": "Transição ilustrativa",
+    "G5": "Área lateral colorida / área do aro (%)",
+    "G6": "Corredor físico em mm, se documentado",
+    "G7": "Inset físico em mm, se documentado",
+    "G8": "Partição visual do campo útil em longe, intermediário e perto (%)"
+  },
+  "policy": {
+    "scale": "illustration-only",
+    "confidence": [
+      "confirmed",
+      "referenced",
+      "equivalent",
+      "estimated",
+      "pending"
+    ],
+    "missing": null,
+    "variantInheritance": false,
+    "editionBinding": "edition + family + design",
+    "comparison": "PDF × gabarito em pontos percentuais da largura do aro normalizado. Faixas comuns às duas guias laterais. Não comparar desempenho óptico."
+  }
+}

@@ -1,5 +1,6 @@
 import { getEstoqueSolaresArmacoes, getMarcasFiltroEstoque } from '@/lib/actions/reports.actions'
 import TabelaEstoque from '@/components/relatorios/TabelaEstoque'
+import { getStoreProfile } from '@/lib/actions/store.actions'
 import FiltroMarcaEstoque from '@/components/relatorios/FiltroMarcaEstoque'
 import { ArrowLeft, PackageSearch } from 'lucide-react'
 import Link from 'next/link'
@@ -7,21 +8,20 @@ import Link from 'next/link'
 export default async function EstoqueDetalhadoPage(
     props: {
         params: Promise<{ storeId: string }>
-        searchParams: Promise<{ marca?: string }>
+        searchParams: Promise<{ marca?: string, estoque?: string }>
     }
 ) {
     const searchParams = await props.searchParams;
     const params = await props.params;
     const storeId = parseInt(params.storeId, 10)
 
-    // 1. Busca lista de marcas disponíveis
-    const marcasDisponiveis = await getMarcasFiltroEstoque(storeId)
-
-    // 2. Define a marca atual (escolhida ou a primeira da lista)
-    const marcaAtual = searchParams.marca || (marcasDisponiveis.length > 0 ? marcasDisponiveis[0] : '')
-
-    // 3. Busca Dados no Server filtrados
-    const dados = await getEstoqueSolaresArmacoes(storeId, marcaAtual)
+    const marcaAtual = searchParams.marca || ''
+    const somentePositivo = searchParams.estoque === 'positivo'
+    const [marcasDisponiveis, dados, loja] = await Promise.all([
+        getMarcasFiltroEstoque(storeId),
+        getEstoqueSolaresArmacoes(storeId, marcaAtual, somentePositivo),
+        getStoreProfile(storeId),
+    ])
 
     return (
         <div className="flex flex-col h-[calc(100vh-64px)] bg-slate-950 overflow-hidden">
@@ -48,17 +48,19 @@ export default async function EstoqueDetalhadoPage(
                     <FiltroMarcaEstoque
                         marcas={marcasDisponiveis}
                         selecionada={marcaAtual}
+                        somentePositivo={somentePositivo}
                     />
                 </div>
 
                 <div className="flex items-center justify-end flex-shrink-0">
-                    <span className="text-[10px] text-slate-400 uppercase font-black text-right line-clamp-2">Itens na Marca selecionada: <strong className="text-pink-400 ml-1">{dados.length}</strong></span>
+                    <span className="text-[10px] text-slate-400 uppercase font-black text-right line-clamp-2">Produtos: <strong className="text-pink-400 ml-1">{dados.length}</strong></span>
                 </div>
             </div>
 
             {/* ÁREA DA TABELA */}
             <div className="flex-1 p-4 overflow-hidden">
-                <TabelaEstoque data={dados} />
+                <TabelaEstoque data={dados} storeId={storeId} loja={loja?.name || `Loja ${storeId}`}
+                    marca={marcaAtual} somentePositivo={somentePositivo} />
             </div>
         </div>
     )

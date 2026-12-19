@@ -42,7 +42,7 @@ const INVESTMENT_OPTIONS: { value: AiStoreInvestmentProfile; label: string }[] =
     { value: 'premium', label: 'Premium' },
 ]
 
-function StarRating({ value, onChange, max = 5, size = 'md', disabled = false }: {
+export function StarRating({ value, onChange, max = 5, size = 'md', disabled = false }: {
     value: number
     onChange: (v: number) => void
     max?: number
@@ -74,7 +74,7 @@ function StarRating({ value, onChange, max = 5, size = 'md', disabled = false }:
     )
 }
 
-function LevelPicker({ value, onChange, disabled, color }: {
+export function LevelPicker({ value, onChange, disabled, color }: {
     value: AiStoreProfileLevel
     onChange: (v: AiStoreProfileLevel) => void
     disabled: boolean
@@ -113,7 +113,7 @@ function LevelPicker({ value, onChange, disabled, color }: {
     )
 }
 
-function InvestmentPicker({ value, onChange, disabled }: {
+export function InvestmentPicker({ value, onChange, disabled }: {
     value: AiStoreInvestmentProfile
     onChange: (v: AiStoreInvestmentProfile) => void
     disabled: boolean

@@ -32,6 +32,17 @@ export type TowerPortalHeaderStatus = {
   lastDeviceSyncAt: string | null
 }
 
+type InterviewRevision = {id:string; customer_id:number; interview_revision:number; revision_pending:boolean}
+function matchesRevision(row:InterviewRevision | null | undefined, customer:number | null, revision:unknown) {
+  return row ? !row.revision_pending && row.customer_id === customer && row.interview_revision === revision : revision == null
+}
+const advancedResultSchema = z.object({
+  revision:z.number().int().positive(), notices:z.array(z.string()),
+  details:z.array(z.object({
+    rank:z.number(), configKey:z.string(), reasons:z.array(z.string()), checks:z.array(z.string()),
+  })).max(3),
+})
+
 export type TowerPortalSessionListItem = {
   id: string
   status: 'active' | 'completed' | 'discarded' | 'expired'
@@ -73,6 +84,7 @@ export type TowerPortalPublishedAsset = {
 }
 
 export type TowerPortalSessionDetail = {
+  awaitingRevision: number | null
   id: string
   status: string
   currentExperience: string | null
@@ -91,6 +103,7 @@ export type TowerPortalSessionDetail = {
     id: number
     status: string
     recommendedLensName: string | null
+    advanced: z.infer<typeof advancedResultSchema> | null
     recommendedItems: unknown[]
     receitaLongeOdEsferico: string | null
     receitaLongeOdCilindrico: string | null
@@ -146,7 +159,9 @@ export type TowerPreAttendanceItem = {
   createdByName: string | null
   prescriptionSnapshot: TowerPrescriptionSnapshot | null
   notes: string | null
-  status: 'queued' | 'downloaded' | 'cancelled'
+  interviewRevision?: number
+  revisionPending?: boolean
+  status: 'draft' | 'queued' | 'downloaded' | 'cancelled'
   downloadedAt: string | null
   createdAt: string
   updatedAt: string
@@ -200,7 +215,7 @@ export async function getTowerPortalHeaderStatus(): Promise<TowerPortalHeaderSta
       .select('id', { count: 'exact', head: true })
       .eq('store_id', auth.storeId)
       .eq('tenant_id', auth.tenantId)
-      .eq('status', 'queued'),
+      .or('status.eq.queued,revision_pending.eq.true'),
   ])
 
   return {
@@ -282,7 +297,9 @@ export async function listTowerPortalSessions(filters?: {
   const evaluationIds = [...new Set(sessions.map((row) => row.optical_evaluation_id).filter((id): id is number => Boolean(id)))]
   const nowIso = new Date().toISOString()
 
-  const [customersRes, evaluationsRes, heatmapsRes, measurementsRes, sharesRes] = await Promise.all([
+  const [revisions, customersRes, evaluationsRes, heatmapsRes, measurementsRes, sharesRes] = await Promise.all([
+    (admin.from('tower_pre_attendances') as any).select('id, customer_id, interview_revision, revision_pending')
+      .eq('tenant_id', auth.tenantId).eq('store_id', auth.storeId).in('id', sessionIds).not('interview','is',null),
     customerIds.length
       ? (admin.from('customers') as any)
           .select('id, full_name, fone_movel, search_mobile_digits')
@@ -292,7 +309,7 @@ export async function listTowerPortalSessions(filters?: {
       : Promise.resolve({ data: [] }),
     evaluationIds.length
       ? (admin.from('optical_evaluations') as any)
-          .select('id, recommended_lens_name')
+          .select('id, recommended_lens_name, revision:raw_payload_json->advancedRevision')
           .eq('store_id', auth.storeId)
           .eq('tenant_id', auth.tenantId)
           .in('id', evaluationIds)
@@ -321,7 +338,8 @@ export async function listTowerPortalSessions(filters?: {
     customerMap.set(row.id, row)
   }
 
-  const evaluationMap = new Map<number, { recommended_lens_name: string | null }>()
+  const revisionMap = new Map<string, InterviewRevision>((revisions.data ?? []).map((r:InterviewRevision)=>[r.id,r]))
+  const evaluationMap = new Map<number, { recommended_lens_name: string | null; revision?: number }>()
   for (const row of (evaluationsRes.data || []) as Array<{ id: number; recommended_lens_name: string | null }>) {
     evaluationMap.set(row.id, row)
   }
@@ -345,6 +363,7 @@ export async function listTowerPortalSessions(filters?: {
     .map((session) => {
       const customer = session.customer_id ? customerMap.get(session.customer_id) : undefined
       const evaluation = session.optical_evaluation_id ? evaluationMap.get(session.optical_evaluation_id) : undefined
+      const current = matchesRevision(revisionMap.get(session.id), session.customer_id, evaluation?.revision)
       const heatmapStatus = heatmapMap.get(session.id) || null
       return {
         id: session.id,
@@ -357,8 +376,8 @@ export async function listTowerPortalSessions(filters?: {
         customerName: customer?.full_name ?? null,
         customerPhone: customer?.fone_movel ?? null,
         hasPrescription: Boolean(session.prescription_snapshot),
-        hasEvaluation: Boolean(session.optical_evaluation_id),
-        recommendedLensName: evaluation?.recommended_lens_name ?? null,
+        hasEvaluation: Boolean(session.optical_evaluation_id && current),
+        recommendedLensName: current ? evaluation?.recommended_lens_name ?? null : null,
         hasHeatmap: Boolean(heatmapStatus),
         heatmapStatus,
         measurementCount: measurementCounts.get(session.id) || 0,
@@ -394,7 +413,9 @@ export async function getTowerPortalSessionDetail(
 
   const nowIso = new Date().toISOString()
 
-  const [customerRes, evaluationRes, heatmapRes, measurementsRes, shareRes] = await Promise.all([
+  const [revisionRes, customerRes, evaluationRes, heatmapRes, measurementsRes, shareRes] = await Promise.all([
+    (admin.from('tower_pre_attendances') as any).select('id, customer_id, interview_revision, revision_pending')
+      .eq('tenant_id', auth.tenantId).eq('store_id', auth.storeId).eq('id', session.id).not('interview','is',null).maybeSingle(),
     session.customer_id
       ? (admin.from('customers') as any)
           .select('id, full_name, fone_movel, phone, email')
@@ -406,7 +427,7 @@ export async function getTowerPortalSessionDetail(
     session.optical_evaluation_id
       ? (admin.from('optical_evaluations') as any)
           .select(
-            'id, status, recommended_lens_name, recommended_items, receita_longe_od_esferico, receita_longe_od_cilindrico, receita_longe_od_eixo, receita_longe_oe_esferico, receita_longe_oe_cilindrico, receita_longe_oe_eixo, receita_adicao, updated_at',
+            'id, status, recommended_lens_name, recommended_items, advanced:raw_payload_json->advancedResult, revision:raw_payload_json->advancedRevision, receita_longe_od_esferico, receita_longe_od_cilindrico, receita_longe_od_eixo, receita_longe_oe_esferico, receita_longe_oe_cilindrico, receita_longe_oe_eixo, receita_adicao, updated_at',
           )
           .eq('id', session.optical_evaluation_id)
           .eq('store_id', auth.storeId)
@@ -496,6 +517,9 @@ export async function getTowerPortalSessionDetail(
   } | null
 
   const evalRow = evaluationRes.data as Record<string, unknown> | null
+  const advanced = advancedResultSchema.safeParse(evalRow?.advanced)
+  const current = matchesRevision(revisionRes.data, session.customer_id, evalRow?.revision)
+    && (!evalRow?.revision || (advanced.success && advanced.data.revision === evalRow.revision))
   const heatmapRow = heatmapRes.data as {
     id: string
     status: string
@@ -523,8 +547,10 @@ export async function getTowerPortalSessionDetail(
             email: customerRow.email,
           }
         : null,
-      evaluation: evalRow
+      awaitingRevision: current ? null : revisionRes.data?.interview_revision ?? null,
+      evaluation: evalRow && current
         ? {
+            advanced: advanced.success ? advanced.data : null,
             id: Number(evalRow.id),
             status: String(evalRow.status || ''),
             recommendedLensName: (evalRow.recommended_lens_name as string | null) ?? null,
@@ -703,19 +729,21 @@ export async function getTowerPortalCustomerMeasurements(
   }
 }
 
-export async function listTowerPreAttendances(): Promise<TowerPortalActionResult<TowerPreAttendanceItem[]>> {
+export async function listTowerPreAttendances(offset = 0): Promise<TowerPortalActionResult<TowerPreAttendanceItem[]>> {
   const auth = await authorizeTowerPortalSession()
   if (!auth.ok) return { success: false, message: auth.message }
+  const start = Number.isSafeInteger(offset) && offset > 0 ? offset : 0
 
   const admin = createAdminClient({ noStore: true })
   const { data, error } = await (admin.from('tower_pre_attendances') as any)
     .select(
-      'id, customer_id, created_by_name, prescription_snapshot, notes, status, downloaded_at, created_at, updated_at, customers(id, full_name, fone_movel)',
+      'id, customer_id, created_by_name, prescription_snapshot, notes, status, interview_revision, revision_pending, downloaded_at, created_at, updated_at, customers(id, full_name, fone_movel)',
     )
     .eq('store_id', auth.storeId)
     .eq('tenant_id', auth.tenantId)
-    .order('created_at', { ascending: false })
-    .limit(50)
+    .order('updated_at', { ascending: false })
+    .order('id', { ascending: false })
+    .range(start, start + 49)
 
   if (error) {
     return { success: false, message: 'Nao foi possivel carregar a fila de pre-atendimentos.' }
@@ -732,7 +760,9 @@ export async function listTowerPreAttendances(): Promise<TowerPortalActionResult
       createdByName: (row.created_by_name as string | null) ?? null,
       prescriptionSnapshot: (row.prescription_snapshot ?? null) as TowerPrescriptionSnapshot | null,
       notes: (row.notes as string | null) ?? null,
-      status: row.status === 'downloaded' || row.status === 'cancelled' ? row.status : 'queued',
+      interviewRevision: Number(row.interview_revision || 0),
+      revisionPending: row.revision_pending === true,
+      status: row.status === 'draft' ? 'draft' : row.status === 'downloaded' || row.status === 'cancelled' ? row.status : 'queued',
       downloadedAt: (row.downloaded_at as string | null) ?? null,
       createdAt: String(row.created_at || ''),
       updatedAt: String(row.updated_at || ''),
@@ -914,6 +944,7 @@ export async function updateTowerPreAttendance(input: {
     .eq('store_id', auth.storeId)
     .eq('tenant_id', auth.tenantId)
     .eq('status', 'queued')
+    .is('interview', null)
     .select('id')
     .maybeSingle()
 
@@ -944,7 +975,7 @@ export async function cancelTowerPreAttendance(id: string): Promise<TowerPortalA
     .eq('id', parsedId.data)
     .eq('store_id', auth.storeId)
     .eq('tenant_id', auth.tenantId)
-    .eq('status', 'queued')
+    .in('status', ['queued','draft'])
     .select('id')
     .maybeSingle()
 

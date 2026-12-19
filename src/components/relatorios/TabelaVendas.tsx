@@ -13,7 +13,8 @@ import {
   Column,
 } from '@tanstack/react-table'
 import { VendaRelatorioItem } from '@/lib/actions/reports.actions'
-import { ArrowUp, ArrowDown, ArrowUpDown, ExternalLink } from 'lucide-react'
+import { ArrowUp, ArrowDown, ArrowUpDown, ChevronRight, ExternalLink } from 'lucide-react'
+import AcoesRelatorio from './AcoesRelatorio'
 import Link from 'next/link'
 import { currentPathWithSearch, withReturnTo } from '@/lib/return-navigation'
 
@@ -37,7 +38,9 @@ function Filter({ column }: { column: Column<VendaRelatorioItem, unknown> }) {
   )
 }
 
-export default function TabelaVendas({ data, storeId }: { data: VendaRelatorioItem[], storeId: number }) {
+type Props = { data: VendaRelatorioItem[], storeId: number, loja: string, inicio: string, fim: string }
+
+export default function TabelaVendas({ data, storeId, loja, inicio, fim }: Props) {
   const [sorting, setSorting] = useState<SortingState>([])
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -107,11 +110,24 @@ export default function TabelaVendas({ data, storeId }: { data: VendaRelatorioIt
 
     columnHelper.accessor('itens_resumo', {
       header: 'Produtos (Resumo)',
-      cell: (info) => (
-        <div className="text-[10px] text-slate-500 truncate" title={info.getValue()}>
-          {info.getValue()}
-        </div>
-      ),
+      cell: (info) => {
+        const resumo = info.getValue()
+        if (resumo === '-') return '-'
+
+        return (
+          <details className="group text-[10px] text-slate-400" style={{ width: info.column.getSize() }}>
+            <summary
+              className="flex cursor-pointer items-start gap-1 list-none hover:text-slate-200 focus-visible:outline-offset-1 [&::-webkit-details-marker]:hidden"
+              title="Expandir ou recolher produtos"
+            >
+              <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0 group-open:rotate-90" />
+              <span className="truncate group-open:whitespace-normal group-open:[overflow-wrap:anywhere]">
+                {resumo}
+              </span>
+            </summary>
+          </details>
+        )
+      },
       enableSorting: false,
       size: 250,
     }),
@@ -192,6 +208,7 @@ export default function TabelaVendas({ data, storeId }: { data: VendaRelatorioIt
   const table = useReactTable({
     data,
     columns,
+    getRowId: (venda) => String(venda.id),
     state: { sorting },
     onSortingChange: setSorting,
     columnResizeMode: 'onChange',
@@ -209,6 +226,17 @@ export default function TabelaVendas({ data, storeId }: { data: VendaRelatorioIt
 
   return (
     <div className="flex flex-col h-full bg-white/5 border border-white/10 rounded-xl backdrop-blur-md shadow-2xl shadow-black/20 overflow-hidden text-xs">
+      <AcoesRelatorio
+        quantidade={rows.length} total={data.length} unidade="vendas"
+        arquivo={`vendas-loja-${storeId}-${inicio}-${fim}.pdf`}
+        gerar={async () => {
+          const { gerarRelatorioVendas } = await import('./relatorioVendasPdf')
+          return gerarRelatorioVendas({
+            loja, inicio, fim, vendas: rows.map(row => row.original),
+            totalGeral, totalPago, totalDevedor,
+          })
+        }}
+      />
       <div className="flex-1 overflow-auto w-full">
         <table className="w-full text-left border-collapse" style={{ width: table.getTotalSize() }}>
           <thead className="bg-slate-900 text-slate-300 sticky top-0 z-10">

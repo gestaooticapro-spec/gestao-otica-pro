@@ -1,4 +1,5 @@
 import { getRelatorioVendas } from '@/lib/actions/reports.actions'
+import { getStoreProfile } from '@/lib/actions/store.actions'
 import TabelaVendas from '@/components/relatorios/TabelaVendas'
 import { Calendar, Filter, ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
@@ -22,7 +23,10 @@ export default async function RelatorioVendasPage(
   const dataFim = searchParams.fim || fimMes
 
   // Busca Dados no Server
-  const dados = await getRelatorioVendas(storeId, dataInicio, dataFim)
+  const [dados, loja] = await Promise.all([
+    getRelatorioVendas(storeId, dataInicio, dataFim),
+    getStoreProfile(storeId),
+  ])
 
   return (
     <div className="flex flex-col h-[calc(100vh-64px)] bg-slate-950 overflow-hidden">
@@ -71,7 +75,7 @@ export default async function RelatorioVendasPage(
 
       {/* ÁREA DA TABELA */}
       <div className="flex-1 p-4 overflow-hidden">
-        <TabelaVendas data={dados} storeId={storeId} />
+        <TabelaVendas data={dados} storeId={storeId} loja={loja?.name || `Loja ${storeId}`} inicio={dataInicio} fim={dataFim} />
       </div>
     </div>
   )

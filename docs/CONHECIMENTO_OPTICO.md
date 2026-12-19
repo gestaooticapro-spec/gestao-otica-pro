@@ -1,10 +1,34 @@
 # Conhecimento Óptico · MB Optical e Neosmart
 
-**Retomada em 16/12/2026 · Calibração conceitual concluída · [Plano de implementação proposto](#plano)**
+**Retomada em 17/12/2026 · [Qualidade da indicação avançada](#qualidade-avancada) · [Ensaio da entrevista](#entrevista-lab) · [Bateria da Neosmart](#bateria-torre) · [Base óptica no Supabase](#supabase-optico) · [Plano](#plano)**
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 
-**Próxima ação, quando autorizada** — preparar a referência reproduzível e validar o contrato com uma amostra de Hoya, Essilor e Haytek. As decisões das cinco rodadas complementam a [seleção e apresentação](#selecao). O motor atual ainda apresenta divergências. Implementação e validação na Torre seguem pendentes.
+### Revisão editorial offline de 18/12/2026
+
+O piloto convencional e a indicação avançada montam a explicação depois da seleção. O monitor reúne as características comuns no cabeçalho e os cartões destacam as diferenças confirmadas. O tablet mantém as conferências de montagem, a variante equivalente e os empates técnicos. O texto público não determina pontuação, ordem ou preço.
+
+**Distribuição editorial automática** — A migração `20261218190000_optical_editorial.sql` e a revisão inicial de 89 desenhos e 19 tratamentos foram aplicadas ao Supabase. O GOP atualizado precisa ser publicado e a Torre precisa receber o leitor compatível. Leitores anteriores mantêm a resposta original. Somente a comunicação autenticada da Torre com pelo menos uma edição técnica revisada pode obter os textos pela API. A função `read_tower_editorial` atende ao servidor com a credencial de serviço.
+
+Na inicialização e na sincronização de configurações a cada 12 horas, a Torre envia o identificador de conteúdo que já possui. Só baixa o texto quando ele muda. Uma revisão válida acompanha o pacote óptico no SQLite por empresa, loja e dispositivo. Sem conexão ou com revisão editorial inválida, continua valendo a última cópia compatível. Na ausência dessa cópia, a Neosmart usa o arquivo embarcado. Revogação de acesso ou de catálogo continua sujeita à remoção da base local. A troca de textos vale para novas indicações.
+
+Para publicar textos, revise o arquivo completo `src/lib/optical-knowledge/editorial.json` no GOP. Execute `node --env-file=.env.local --require tsx/cjs scripts/optical-editorial.cjs --expected N --reason "motivo da revisão"`, substituindo N pela revisão editorial vigente. O padrão ensaia e desfaz a transação. Acrescente `--apply` para gravar o conteúdo aprovado. Para restaurar uma cópia anterior, forneça o JSON completo com `--file` e a revisão vigente com `--expected`. O histórico permanece preservado. Mudanças nas regras de indicação ou no reconhecimento de novos recursos exigem revisão técnica separada.
+
+**Publicação técnica de 18/12/2026** — Foram acrescentadas as revisões 16 (Hoya), 17 (Hoya com PRO LIFE), 18 (Essilor) e 19 (Optilab) ao histórico técnico do leitor 2 no Supabase. Os desenhos próprios PRO LIFE permaneceram intactos. A personalização de MyStyle V+ e MySelf depende de confirmação. A EnRoute prioriza direção, sem afirmar superioridade de campo. Os requisitos de Track continuam separados. Os preços das 4.351 ofertas e das composições foram conferidos antes e depois.
+
+**Conferência de integração** — No GOP, `node --env-file=.env.local --require tsx/cjs scripts/verify-optical-distribution.cjs ../torre-neosmart --fixture --expanded --read-db` conferiu os sete pacotes publicados e 7.435 leituras após reabrir o SQLite descartável. O leitor anterior manteve 441 leituras. A autenticação do dispositivo foi simulada. A opção `--frozen-revisions` aponta para a referência histórica anterior à publicação. Preserve essa captura para comparações. Na Neosmart, `node --require tsx/cjs --test ../gestao-otica-pro/tests/optical-editorial-neosmart.cjs` verifica a troca de frases nos dois motores sem mudar ordem, pontuação ou preço.
+
+As simulações com os pacotes recuperados do Supabase coincidiram com a previsão da auditoria em 160 cenários convencionais e 30 avançados. Em relação à base anterior, mudaram 57 seleções convencionais, mantendo o conjunto elegível em todos os casos, e oito avançadas. As quatro trocas de primeira família na avançada tinham empate técnico na seleção nova. A atualização dos aparelhos ainda depende da sincronização. Próxima conferência em bancada com a revisão publicada e o aviso de empate no tablet.
+
+Na raiz da Neosmart, execute `node --require tsx/cjs ../gestao-otica-pro/tests/optical-editorial-replay.cjs`, primeiro sem a variável `TOWER_AUDIT_EXPANDED` e depois com ela em `1`. O teste usa a captura local de preços. O caso 10 tem duas alternativas na edição congelada e três na ampliada. A referência B24 e o controle C24 refletem que Sigma Blue confirma filtro, inclusive quando a base é incolor. AR azul por cor residual continua separado.
+
+No piloto, as variantes Hoya com e sem BlueControl só compartilham cartão quando forem equivalentes, elegíveis, do mesmo preço e sem escolha explícita de filtro. Confira no tablet a variante e a grade antes de fechar o pedido. A alternativa de índice intermediário em aro metálico grande e a de continuidade após insatisfação continuam sujeitas às prioridades e restrições da seleção comercial.
+
+**Próxima etapa** — [homologação física na simulação Electron](../../torre-neosmart/docs/homologacao-fisica-simulador.md). No PC de desenvolvimento, use `npm run simulation:physical:check` e depois `npm run dev:simulation:physical` no projeto Neosmart. O perfil fisico mantém a touch desligada, instala as sete edições e simula a fila de cinco entrevistas sem usar o servidor da loja. O menu do tablet e a classificação foram ensaiados com SQLite em memória. O motor convencional do monitor permanece o atual. O piloto foi comparado à parte. Com adição zero, a configuração econômica selecionou uma opção entre 770 composições elegíveis. A tela física, a câmera real, a repetibilidade do mapa e a reconexão do tablet ainda aguardam bancada.
+
+**Ensaio físico pendente** — ensaiar no PC de desenvolvimento com monitor de 24 polegadas em retrato, câmera da Torre e controle pelo tablet. O perfil `npm run dev:simulation:geometry` da Neosmart usa os catálogos congelados da calibração. Consultar `SIMULATION.md` nesse repositório. A pedido do operador, deixar o simulador fechado até a montagem. Sem instalador.
+
+**17/12/2026 · Apresentação local** — a Neosmart integra 38 desenhos e 47 vínculos de família e edição no comparativo e nos cartões de indicação. O mapa é opcional e ilustrativo. Manter a classificação sem influência geométrica até nova decisão após o ensaio. Os estudos [Hoya](#matriz-geometrica), [Essilor e Kodak](#geometria-essilor-kodak), [Haytek](#geometria-haytek), [Gamalab e Optilab](#geometria-gamalab-optilab) e [OMEGALUX e PRO LIFE](#geometria-proprias) são as referências. A integração preserva as tabelas e os desenhos originais no banco.
 
 [Matriz](#matriz) · [Decisões](#decisoes) · [Entrevista](#entrevista) · [MB Optical](#catalogo) · [Arquitetura](#arquitetura) · [Hoya e medidas](#pendencias) · [Cobertura](#cobertura) · [Cenários](#cenarios) · [Sequência](#sequencia)
 
@@ -570,6 +594,204 @@ O vendedor pode entrar por “Indicação Avançada” e aproveitar os dados já
 
 **Acompanhamento futuro no PC** — distinguir adaptação completa, parcial e ausente. Registrar se resolveu com ajuste, montagem, desenho ou revisão de receita. Relacionar o desfecho à indicação e à versão das regras. Usar para auditoria supervisionada, sem alterar os pesos automaticamente.
 
+### Decisões do Portal e roteiro de balcão · 17/12/2026
+
+As dez escolhas do Portal e as dez escolhas da entrevista (1A a 10A em cada rodada) foram aprovadas. O roteiro abaixo orienta a validação de balcão.
+
+**Implementação local no Portal.** [Pré-atendimentos](../src/components/tower-portal/TowerPreAttendanceTab.tsx) abre a [entrevista](../src/components/tower-portal/AdvancedInterview.tsx) sob demanda. O [contrato v1](../src/lib/tower/advanced-interview.ts) separa o relato, as respostas, os trechos confirmados, o histórico e as conferências. A receita atual continua no campo próprio do atendimento. A [migração](../supabase/migrations/20261217190000_tower_advanced_interview.sql) deve preceder a publicação do Portal. A configuração por PIN permanece independente.
+
+**Integração local na Neosmart.** A consulta de fila sem parâmetros preserva o fluxo convencional. Equipamento compatível deve consultar também `queued-attendances?interviews=1` para entrevistas novas e `queued-attendances?interviews=1&revisions=1` para correções, paginando cada fluxo por `after`. Confirmar uma nova sessão com o ACK original. Para uma correção, oferecer ao vendedor a nova revisão e aplicar localmente na mesma sessão antes de confirmar com `queued-attendances/ack?revisions=1`, mesmo cliente local e `expectedUpdatedAt` da revisão. A revisão não troca a prova do primeiro download. Guardar a entrevista de forma protegida, invalidar a indicação antiga e nunca expor o relato no monitor do cliente. O tablet mostra receita e conferências. A rota local usa a elegibilidade e a classificação técnica em advanced-ranking.ts, sem seleção comercial. O histórico do Portal lê advancedRevision e advancedResult da avaliação sincronizada e oculta resultados divergentes. O ensaio integrado local passou. A sincronização com um ambiente remoto de homologação e a conferência no equipamento físico continuam pendentes. O teste tests/advanced-interview.test.cjs na Neosmart usa uma base SQLite temporária e os catálogos congelados.
+
+<a id="qualidade-avancada"></a>
+
+#### Calibração da qualidade da indicação avançada · 17/12/2026
+
+**Reexecução após as correções locais.** A Neosmart separa a finalidade por par e aceita o alcance máximo em centímetros. No Portal a confirmação de direção é opcional. As sugestões estruturadas da IA precisam de aceite individual. A Torre usa as respostas confirmadas e regras locais para os campos antigos. Divergências de finalidade ou alcance impedem concluir a seleção. A tarefa marcada para outro par fica de fora. T02 excluiu ocupacionais. T01, T04, T06, T11 e X23–25 retornaram alcance documentado de 3 m. Em T05 nenhuma opção confirmou 20 m e o tablet pediu uma conferência com o laboratório.
+
+Cada tentativa entra na leitura do histórico. O desenho anterior, a variante, a dificuldade atual, as experiências insatisfatórias e os benefícios preservados podem afetar a seleção. Mudanças e evolução em texto livre geram pedido de conferência. A Torre suspende benefícios ligados a divergências de montagem e informa a origem da evidência no tablet. A confiança é qualitativa. Não há estimativa de probabilidade de adaptação. Em seis ensaios com catálogos restritos faltava evidência para a melhora solicitada. As opções permaneceram com aviso explícito. O contexto de filtro azul depende de duração de telas informada a partir de três horas. Uma tarefa curta ainda pode ser indispensável.
+
+**Comparação nos mesmos 169 ensaios.** Os dois conflitos explícitos continuaram sem indicação. A repetição de uma família nos três cartões caiu de 37 para 20 nos 94 casos base e de 20 para 5 nas 35 variações prioritárias. As cinco restantes são de postura. B02 apresentou Balansis Pro, XR Design e Smart empatadas. B11 manteve Comfort Max. A diversidade e a preferência por evitar um produto atuam somente no empate técnico, respeitando conferências e histórico. A posição técnica permaneceu em ordem em todos os casos. As quatro inversões mantiveram os cartões. Nenhuma das 458 ocorrências com chave de composição encontrada na execução anterior apresentou mudança de preço.
+
+**Registro original da calibração, antes das correções.** Os números, a assinatura e a lista de pendências a seguir descrevem a versão anterior.
+
+**Escopo.** [Ensaio reproduzível](../tests/advanced-quality.cjs) com entrevistas sintéticas, filtro de respostas do Portal, classificador da Neosmart, conhecimento e catálogos congelados. Executar na raiz da Neosmart com `node --require tsx/cjs ../gestao-otica-pro/tests/advanced-quality.cjs`. Para um subconjunto, acrescentar por exemplo `"^base-(B02|T02|X25)$"`. A saída JSON contém a receita e as diferenças em relação ao roteiro padrão de uso geral e motivo resolver dificuldade. O relatório compara sinais, opções, posição técnica, explicações e avisos. A análise das alternativas empatadas é externa ao motor. Não há dados reais, mapa, ajuste de pesos ou estimativa de sucesso de adaptação. SHA-256 de advanced-ranking.ts na execução e ao fim do estudo em `315B89A80573E8285ABFFA3DC33E9ADCF5ADDBB64A09A47108352DDC4995870F`.
+
+**Amostra.** 94 casos base e 75 reexecuções, totalizando 169. A base usa Hoya comum, Essilor, Haytek, Gamalab, Optilab e OMEGALUX. Receita padrão em ambos os olhos de −2,00 esf., −0,50 cil. a 90°, adição 2,00. V01–V04 usam −3,00 e adição zero. Foram feitas 28 variações de receita, 35 testes com seleção restrita de tabelas, oito com Hoya adicional ou substituída pela edição com PRO LIFE e quatro inversões da ordem dos registros. As inversões preservaram os cartões. As duas contradições explícitas P06 e P13 deram lista vazia. Entre os outros 92 casos base, 37 mostraram a mesma família nos três cartões e 91 mostraram três composições de posição técnica 1. Há cenários deliberadamente parecidos. Essas proporções não estimam a frequência no balcão.
+
+**Sete prioridades bem especificadas.** Cada linha abaixo foi repetida com receita positiva, miopia maior, adição inicial e cilindro maior. Nas 35 execuções, a primeira candidata tinha evidência cadastrada para a prioridade de melhora. Isso mede coerência com o cadastro. Não demonstra que a indicação resolve a queixa. A coluna de empates usa a receita padrão e considera o vetor técnico completo antes do identificador de desempate.
+
+| Caso | Primeira configuração na receita padrão | Composições empatadas no topo | Desenhos no topo | Famílias exibidas |
+|---|---|---:|---:|---:|
+| B02 · Balanço ao caminhar, estrada boa | Balansis Pro | 40 | 5 | 1 |
+| B05 · Centro bom, laterais ruins | Kodak Unique UHD | 54 | 3 | 2 |
+| B06 · Papel e tela bons, troca lenta | MySelf Profile Modern | 52 | 6 | 1 |
+| B08 · Melhorar celular, preservar monitor | MySelf Profile Detail | 6 | 2 | 2 |
+| B09 · Melhorar monitor, preservar leitura | MySelf Profile Detail | 16 | 2 | 2 |
+| B11 · Postura após conferência | Varilux Comfort Max | 14 | 1 | 1 |
+| B15 · Distinguir detalhes sob iluminação variável | Varilux Physio Extensee | 20 | 2 | 1 |
+
+**Desempate simulado.** Mantendo o primeiro cartão e escolhendo os primeiros identificadores de desenho distintos na mesma posição técnica, 22 dos 35 testes admitiam maior variedade. Em 20 dos 35 a tela atual repetiu uma só família. Em três testes havia apenas um desenho no topo. B02 permitiria Balansis Pro, XR Design e Smart. Em B11 a receita padrão só sustenta Comfort Max no primeiro nível. O preço não foi usado. Alguns empates envolvem conferência de grade, inclusive B02 positivo. Antes de implementar, distinguir pendências de pedido e confirmar a independência dos desenhos entre revendas. Não converter automaticamente três nomes em três alternativas ópticas.
+
+**Dependência das tabelas.** Entre as sete prioridades acima, a primeira opção tinha indicação explícita de benefício em quatro casos só com Hoya, sete só com Essilor, quatro só com Haytek e sete com Gamalab e Optilab juntas. Nos casos sem evidência, o texto informa a limitação mas mantém três cartões. A cobertura documental difere entre fornecedores. Não usar essa contagem como hierarquia de qualidade.
+
+**Pendências em ordem sugerida.**
+
+1. T01–T04, T06, X22–X25 e X32. A resposta de direção no campo R03 manteve uma ocupacional. Marcar Direção como tarefa do mesmo par levou a multifocais. Em X25 o texto “65 cm a 3 metros” reteve somente 65 cm e escolheu WorkStyle 3 Close de 1 m. Com “65 cm até 3 m” saiu Immersia Room de 3 m. R01 não estendeu o alcance e a distância do monitor reservado a outro par continuou ativa. Unificar uso e alcance por par, reconhecer unidades por extenso e pedir confirmação no PC quando faltar segurança. T05 mostrou opções com alcance a conferir para um pedido de 20 m.
+2. B10, B11, X08 e B12. Os alertas existem. X08 concedeu vantagem de postura mesmo com divergência de montagem registrada, pois ajuste e altura estavam conferidos. Separar a conferência de uma possível vantagem do desenho. A diferença entre olhos permaneceu informativa, conforme o roteiro.
+3. H01–H11, X01–X04, X11–X13. A satisfação favoreceu a Precise Next e a insatisfação a afastou. A origem Essilor do Portal resolveu a referência Kodak. Stable e Modern produziram “Perfil a definir” e a afirmação de manutenção do desenho. H11 com duas edições perdeu o vínculo e recolocou a família insatisfatória em primeiro, com aviso de ambiguidade. H06 e H07 deram os mesmos cartões com três tentativas ou só a melhor. Separar geração, variante, experiência positiva, tentativa problemática e recusa explícita.
+4. B07, B18–B19, X14–X20, X31. A negação em “não consigo ler o celular” eliminou o sinal de perto. “Celular” ativou D3. “Nas duas posições” perdeu os dois sinais. Monitor de 30 minutos, três e oito horas gerou a mesma justificativa de filtro azul. Tornar a tarefa indispensável retirou o apoio de rotina. Reconhecer a tarefa com confirmação quando necessário, sem converter silêncio em diagnóstico. Tratar tempo e indispensabilidade separadamente.
+5. X05–X07 e X33. Balanço com laterais favoreceu Smart, perto com transição favoreceu Precise Next, balanço com transição favoreceu XR Design. A combinação segue os atributos da base. Conferir a força das evidências entre marcas antes de alterar pesos. “Prefere evitar Balansis” gerou aviso, porém as três opções continuaram Balansis. Considerar a preferência nos empates sem violar a recusa ou a ordem técnica.
+
+<a id="entrevista-lab"></a>
+
+**Reexecução após a calibração avançada.** Passaram 98 verificações no Chromium. A primeira revisão apresentou MySelf Profile, LifeStyle 4 e Kodak Unique Infinite. Na segunda o ensaio enviou a finalidade Trabalho específico, sem direção no mesmo par, com 300 cm. O tablet mostrou alcance documentado de 3 m e o histórico recebeu três composições Immersia Room. A terceira manteve o teste de exigência e recusa simultânea de AR e limpou as indicações. O registro abaixo descreve o primeiro ensaio.
+
+#### Homologação local da entrevista avançada · 17/12/2026
+
+Na raiz do GOP, executar `node --require tsx/cjs tests/advanced-lab.cjs`. O [ensaio](../tests/advanced-lab.cjs) e as [telas no Chromium](../tests/advanced-lab-electron.cjs) dependem do repositório irmão com dependências instaladas, do PGlite de `npm run test:wallet:setup` e da interface virtual privada `vEthernet (WSL)`. A simulação usa perfil temporário, cliente fictício, catálogos congelados e um cadastro efêmero de tablet. Não usar credenciais da loja.
+
+Passaram 97 verificações no Chromium, além das conferências dos dois bancos. O funcionário escolheu uso geral, troca de grau e monitor ou bancada. O menu baixou o atendimento e abriu Indicação sem mapa. A segunda revisão mudou a adição de +2,00 para +2,50. As três composições permaneceram na mesma ordem. As duas primeiras pertenciam à mesma família. O ensaio verificou o transporte dessa classificação, sem avaliar a qualidade óptica da seleção. A terceira revisão exigiu e recusou AR simultaneamente. O vendedor recebeu o aviso, o monitor deixou de mostrar as opções anteriores e o histórico recebeu a lista vazia. Repetir os eventos manteve uma sessão e uma avaliação.
+
+O ensaio usa o formulário, as ações do Portal, a fila, o gateway WebSocket, o controlador React, a rota de cálculo, os cartões do monitor e as funções SQL de confirmação e sincronização. Uma ponte de teste encaminha as mensagens do tablet virtual ao gateway. A identidade do Portal e da Torre, a camada PostgREST, a proteção de dados do Windows e as chamadas de IPC são simuladas. O banco temporário usa um esquema reduzido. Ainda falta validar autenticação e comunicação com um ambiente de homologação isolado, o aplicativo completo e o tablet físico, inclusive uma desconexão durante o atendimento.
+
+- **Entrada.** Em Pré-atendimentos, qualquer funcionário autorizado no Portal escolhe Convencional ou Avançada. O PIN administrativo permanece exclusivo das configurações. A convencional aceita preparação no PC com os campos opcionais do tablet. A entrevista detalhada é exclusiva do PC. O vendedor pode aproveitar os dados já preenchidos.
+- **Envio.** Na Avançada, além de identificar o cliente, exigir somente receita válida, finalidade deste par e motivo da avaliação. Permitir salvar rascunho incompleto. Perguntas condicionais são convites, nunca novas barreiras de envio. Não pedir dados da armação anterior, mapa ou medidas para liberar a indicação.
+- **Revisão.** Depois do download, uma correção no PC gera nova revisão do mesmo atendimento. Apresentar a atualização ao vendedor no tablet e preservar o que já foi coletado. Uma mudança relevante invalida a indicação anterior para apresentação. Não misturar versões, duplicar sessões ou aplicar silenciosamente a modalidade convencional se faltar a entrevista.
+- **Resultado.** A Torre calcula localmente. Manter no histórico do PC a revisão usada, a classificação técnica, os motivos, as limitações, as conferências, as composições e os preços. O vendedor vê justificativas e alertas no tablet. O cliente vê a apresentação habitual, sem relato interno, orçamento ou hipóteses de investigação. Acompanhar a adaptação depois, sem aprendizado automático.
+
+#### Como conduzir
+
+O vendedor começa com uma pergunta aberta, escuta e marca o que já foi dito. Só lê um complemento quando a resposta pode mudar uma decisão. As opções são atalhos internos. Evitar ler listas ao cliente, induzir sintomas ou anunciar produtos no começo. Mostrar primeiro o assunto que levou a pessoa à loja. Os sete blocos organizam o registro, sem obrigar uma sequência de sete telas.
+
+Em todos os campos opcionais distinguir **não perguntado**, **não sabe**, **não se aplica** e **resposta negativa**. Não insistir quando o cliente não lembra. Uma resposta espontânea já confirmada dispensará a pergunta correspondente. Se uma resposta mudar, retirar os desdobramentos incompatíveis do cálculo e sinalizar a revisão ao vendedor. Guardar a origem de cada dado e preservar o relato original.
+
+#### 1 · Cliente e receita
+
+| ID | Para o vendedor | Registro e consequência |
+|---|---|---|
+| C01 | Confirme se este é o cliente e se a receita é a que ele pretende usar hoje. | Aproveitar o cadastro e a receita existentes. Diferenciar a receita para o novo par dos dados históricos. Nunca substituir a nova pela da venda anterior automaticamente. |
+| C02 | Confira OD e OE, esférico, cilíndrico, eixo e adição conforme a receita. | Preservar sinal, decimal e ausência. Usar as validações da Torre. Um zero explícito tem significado diferente de um campo vazio. Se faltarem dados necessários, guardar rascunho e orientar conferência. |
+| C03 | A idade já está disponível e confirmada? | Opcional. Aproveitar idade conhecida. Se ausente, manter nula e não estimar pela aparência ou pela adição. Não é preciso interromper a conversa para perguntar. |
+
+#### 2 · Motivo e finalidade deste par
+
+| ID | Pergunta ao cliente | Atalhos e próxima decisão |
+|---|---|---|
+| M01 | O que fez você procurar outros óculos agora? | Primeiros óculos, primeira multifocal, troca de grau, desgaste ou quebra, repetir uma boa experiência, resolver dificuldade, nova atividade, segundo par, outro motivo descrito. Escolher um motivo principal e aceitar outros. |
+| M02 | Em que situações você precisa usar **este par**? | Uso geral, longe, perto, trabalho em distância específica, direção, sol, outra finalidade descrita. Aceitar várias tarefas e identificar se este será o único par. Separar o que pertence a outro par. |
+| M03 | Se pudéssemos melhorar uma coisa, qual faria mais diferença no seu dia? | Usar quando há várias queixas ou prioridades incertas. Permitir empate e “ainda não sei”. Guardar a tarefa e a dificuldade juntas. Frequência sozinha não define prioridade. |
+| M04 | O que funciona bem hoje e você gostaria de manter? | Perguntar se já usa óculos. Registrar tarefas e condições a preservar, inclusive quando a satisfação geral é baixa. Aceitar “nada em especial”. |
+
+Se M01 e M02 vierem na mesma frase, preencher ambos. Se a pessoa só quer repetir uma boa experiência, seguir para histórico e confirmação de mudanças. Se é a primeira multifocal, não inferir dificuldade, limitação de campo nem preferência por produto de entrada. Uma lente simples anterior ainda pode informar preferências de material e tratamento.
+
+#### 3 · Experiência anterior
+
+| ID | Quando abrir e como perguntar | Atalhos e próxima decisão |
+|---|---|---|
+| H01 | Ao identificar uso anterior. “Quais óculos você usa hoje para essa tarefa?” | Nenhum, um par, pares diferentes por tarefa, voltou ao antigo, usa só às vezes, desconhecido. Se houver vários, identificar qual par está sendo descrito. |
+| H02 | Para o par relevante. “Como foi a experiência com ele?” | Satisfeito, parcialmente satisfeito, insatisfeito, desconhecido. Se parcial, separar o que funciona do que incomoda. Guardar a resposta por par. |
+| H03 | Se a experiência atual for ruim ou houver várias tentativas. “Já teve algum óculos que funcionava melhor? Em que situação?” | Marcar a melhor experiência e o benefício correspondente. Pode ser um par mais antigo, de outra marca ou de menor preço. A melhor lente para ler pode não ser a melhor para dirigir. |
+| H04 | Para cada referência útil. “Você lembra o nome da lente ou tem algum registro dela?” | Pesquisar fabricante, marca, família, geração e variante, inclusive descontinuadas e externas à loja. Aceitar identificação parcial, cartão, histórico já disponível e nome livre. Não exigir que procure documentos. Não escolher automaticamente a geração mais nova. |
+| H05 | Se houve dificuldade. “Desde quando usa esse par? Isso acontecia desde o começo ou começou depois?” | Tempo aproximado, desde a entrega, depois de um período bom, após mudança, varia, não sabe. Registrar frequência e se continua usando. Distinguir tempo de posse de uso efetivo. |
+| H06 | Se houve troca ou refação. “O que mudou de uma tentativa para outra? Melhorou alguma coisa?” | Grau, desenho, tratamento, material, armação, ajuste, montagem, tarefa, várias mudanças, desconhecido. Registrar o que melhorou, piorou ou ficou igual. Se várias coisas mudaram, não atribuir o resultado a uma só. |
+| H07 | Quando a solução anterior funcionava. “Você quer repetir aquela lente ou aceita outra que preserve o que dava certo?” | Repetição expressa, aberto a alternativas, prefere mudar, sem preferência. Se indisponível, explicar a diferença entre referência histórica e alternativa encontrada. |
+
+Um mesmo par pode ser atual, melhor e última tentativa. Reutilizar um único registro. Em caso de três refações, guardar a sequência e o efeito de cada mudança conhecida, sem criar uma nova ficha completa a cada vez.
+
+#### 4 · Dificuldades visuais
+
+Usar Q01 quando o relato ainda estiver genérico. Escolher o ramo correspondente ao exemplo concreto. Para uma segunda queixa, reaproveitar tudo o que já estiver claro. Uma resposta que não discrimina a dificuldade mantém a investigação aberta.
+
+| ID | Quando perguntar | Pergunta e leitura da resposta |
+|---|---|---|
+| Q01 | “Não me adaptei”, “não ficou bom” | “Pode me contar a última vez em que isso atrapalhou? O que estava tentando fazer?” Registrar cena, tarefa e par usado. Sem exemplo, conservar a queixa genérica sem distribuir pontos. |
+| Q02 | Falta de nitidez | “O que fica difícil de enxergar? Acontece mesmo olhando bem de frente ou quando olha para o lado?” Identificar alvo, distância e posição. Frente pode orientar D1, D2 ou D3. Laterais abrem Q04. |
+| Q03 | Balanço, supermercado, escadas | “Parado, olhando para o mesmo lugar, isso também acontece? O que muda quando você anda ou vira a cabeça?” Separar movimento percebido ao deslocar-se (D4), lateral parada (D5) e dificuldade de localizar um degrau. Permitir mais de uma descrição. |
+| Q04 | Faixa estreita, laterais ou segunda tela | “Quando olha de frente para aquilo que estava ao lado, como fica? Precisa virar a cabeça para acompanhar uma linha ou a tela?” Distinguir nitidez central, espaço útil da tarefa e periferia (D5). Registrar se acontece de um lado, dos dois ou não sabe. Conferir centragem quando pertinente. |
+| Q05 | Demora para achar o foco | “Se ficar olhando só para o papel, enxerga bem? E só para a tela? O que acontece na troca?” Substituir pelos dois alvos reais. Se ambos funcionam separados e a alternância incomoda, investigar D6. Se um nunca fica bom, investigar primeiro aquela distância. |
+| Q06 | Queixo, postura, óculos levantados | “Você precisa mudar a posição da cabeça ou dos óculos para enxergar melhor? O que melhora e o que piora?” Anotar movimento espontâneo, tarefa e efeito. Abrir A02 e A03 antes de atribuir a D7. Não pedir uma manobra de teste. |
+| Q07 | Cansaço ou desconforto | “Em qual atividade aparece? Começa logo ou depois de algum tempo? O que costuma ajudar?” Separar tarefa, duração contínua, pausa e momento do dia. Não inferir necessidade de filtro, apoio ou adição. |
+| Q08 | Iluminação ou direção noturna | “O que mais atrapalha nessa situação? Pode dar um exemplo?” Se necessário distinguir reflexo percebido na lente, faróis, claridade, dificuldade de ver detalhes ou mudança de ambiente. Investigar D8 apenas quando houver relato compatível. Abrir P03 se houver interesse ou recusa de tratamento. |
+| Q09 | Cliente relata diferença entre os olhos ou imagens duplicadas | “Isso já foi avaliado? Há alguma orientação do profissional que acompanha você?” Registrar literalmente e sinalizar conferência profissional. Não pedir testes no balcão, inferir diagnóstico ou dar pontos a D9. |
+| Q10 | Peso, espessura, aparência ou quebra | “Onde incomoda e em que situação? O que aconteceu com os óculos anteriores?” Direcionar para material, armação, ajuste ou tratamento. Não usar como falha de desenho óptico. |
+
+#### 5 · Rotina e distâncias reais
+
+Abrir somente para atividades relevantes a este par. Para cada tarefa, registrar se é indispensável, desejável, atendida por outro par ou desconhecida. Separar tempo diário do maior período sem pausa. Aceitar estimativa, valor medido e distância desconhecida como informações distintas.
+
+| ID | Quando abrir | Pergunta e uso |
+|---|---|---|
+| R01 | Tarefa ou alcance indefinido | “O que fica mais perto e mais longe que você precisa enxergar com esses óculos?” Usar exemplos da própria rotina. Registrar distância e unidade quando souber. Diferenciar alcance máximo e largura de campo. |
+| R02 | Monitor ou bancada | “Como é seu espaço de trabalho? A que distância fica a tela ou a peça que você usa mais?” Registrar quantidade, posição, altura, distância e tarefa lateral. Aceitar cm ou m. Atalhos de alcance para ambientes de 1, 1,5, 2, 3, 4 e 6 m, com entrada livre para qualquer outra distância. |
+| R03 | Trabalho em ambiente interno | “Além da bancada, precisa enxergar alguém à sua frente, uma sala inteira ou a rua? Vai sair ou dirigir com esse mesmo par?” Delimitar tarefas obrigatórias antes de considerar uma ocupacional. Se houver conflito, perguntar qual tarefa ficará em outro par. |
+| R04 | Leitura ou celular | “O que costuma ler, a que distância e por quanto tempo seguido? Precisa acompanhar uma página inteira ou consultar coisas rápidas?” Separar uso sustentado, consulta curta, celular e papel. Registrar posição habitual quando relevante. |
+| R05 | Direção | “Esses óculos são principalmente para dirigir ou também para o resto do dia? O que precisa enxergar dentro e fora do carro?” Registrar via, painel, espelhos, navegação, dia ou noite. Se a dificuldade for luz, abrir Q08. Se for alternância, Q05. |
+| R06 | Alternância entre tarefas | “Entre quais coisas você olha várias vezes seguidas? Em qual troca sente a dificuldade?” Guardar sequência real. Se Q05 já esclareceu a troca, não perguntar de novo. |
+| R07 | Duração ainda relevante e desconhecida | “Em um dia comum, quanto tempo passa nessa atividade? E de uma vez só?” Aceitar faixa ou estimativa. Somar usos simultâneos com cuidado. A duração contextualiza a queixa, sem substituir a prioridade expressa. |
+| R08 | Atividade específica fora dos exemplos | “Pode descrever o que você precisa acompanhar e como fica posicionado?” Exemplos possíveis incluem instrumento musical, costura, esporte, prateleiras e manutenção. Registrar alvos acima ou abaixo dos olhos, movimentos e restrições de uso. Não forçar enquadramento em escritório. |
+
+#### 6 · Preferências e restrições
+
+| ID | Quando abrir | Pergunta e uso |
+|---|---|---|
+| P01 | Antes de fechar, se ainda desconhecido | “Tem algo que você faz questão de manter ou que prefere evitar?” Registrar cada item como exigência, preferência, indiferente, prefere evitar ou recusa. Ausência de resposta continua desconhecida. Incluir desenho, marca, material, aparência e tratamentos. |
+| P02 | Resposta ambígua com efeito na seleção | “Se outra opção resolvesse melhor a sua dificuldade, você aceitaria mudar isso?” Fazer uma vez apenas quando houver ambiguidade. Não tentar reverter uma recusa clara. Se duas exigências forem incompatíveis, pedir esclarecimento e preservar ambas até a resposta. |
+| P03 | Sol, claridade, reflexos ou interesse em tratamento | “Como gostaria que os óculos se comportassem no sol e em ambientes internos? E dentro do carro, se for importante?” Distinguir lente sempre clara, escurecimento variável, solar separado, polarização, reflexos e aspectos de limpeza. Sensibilidade à luz sozinha não equivale a pedido de fotossensível. |
+| P04 | Menção a azul, AR ou tratamento anterior | “Quando fala em azul, está pensando na cor do reflexo, em um filtro ou no nome de um produto que já usou?” Oferecer desconhecido. Guardar AR, cor residual e filtro em campos distintos. Perguntar o que agradou ou incomodou no tratamento anterior, quando relevante. |
+| P05 | Interesse em espessura, peso ou resistência | “Qual desses pontos tem mais importância para você? Há algum material que já usou e quer manter ou evitar?” Registrar prioridades sem escolher o índice pelo relato isolado. Se houver armação escolhida, abrir A01. |
+| P06 | Valor espontaneamente informado ou conversa comercial já iniciada | “Esse valor é uma referência ou um limite que não gostaria de ultrapassar?” Registrar valor, unidade, composição incluída e flexibilidade. Não exigir renda nem orçamento. Na Avançada, manter o ranking técnico e o aviso financeiro reservado ao vendedor. |
+
+#### 7 · Armação, ajuste e montagem
+
+| ID | Quando abrir | Pergunta ou conferência |
+|---|---|---|
+| A01 | Armação escolhida ou de interesse | “Vai manter esta armação, já escolheu outra ou ainda está decidindo?” O vendedor registra tipo, tamanho, formato e demais características conhecidas. Oferecer medidas atuais na Torre, sem exigir comparação com armação antiga. Sem armação definida, deixar a compatibilidade final pendente. |
+| A02 | Postura, deslizamento ou variação conforme posição | “A armação costuma sair do lugar? Quando isso acontece, muda o que você enxerga?” Registrar ajuste relatado, estabilidade e efeito. Se Q06 já cobriu o tema, passar à conferência. |
+| A03 | Refação, postura, assimetria relatada ou falha repetida | Ao vendedor. “O que já foi conferido neste par?” Separar ajuste, altura, centragem, receita, lentes entregues e montagem. Para cada item, registrar conferido sem divergência, divergência encontrada, corrigido com ou sem melhora, pendente ou desconhecido. Distinguir relato do cliente de verificação da loja. |
+| A04 | Quando uma opção depende de personalização | Ao vendedor. “A loja consegue realizar e enviar os parâmetros exigidos para este produto?” Usar a capacidade já conhecida da loja antes de perguntar. Distinguir requisito de pedido de melhoria opcional. Não presumir equivalência entre medição proprietária e medidas ou mapa da Torre. |
+
+#### Fechamento e revisão humana
+
+**F01 · Devolução ao cliente.** “Pelo que entendi, você quer melhorar ___, sem perder ___, e precisa usar estes óculos para ___. É isso ou faltou alguma coisa?” Omitir partes desconhecidas. Se houver correção, atualizar o campo de origem. Não repetir os sete blocos.
+
+**F02 · Revisão do vendedor.** Antes de enviar, separar em linhas curtas o que melhorar, o que preservar, os usos indispensáveis, as recusas e o que falta conferir. Se houver indício de problema de ajuste, propor conferência antes de uma troca. Quando faltar informação para recomendar produto com segurança, admitir orientação sem proposta de venda. A entrevista pode estar pronta para envio mesmo com uma conferência pendente.
+
+| Estado | Exemplo de mensagem ao vendedor |
+|---|---|
+| Rascunho | Falta confirmar a finalidade deste par. A receita já está salva. |
+| Pronto para enviar | Leitura no celular é a prioridade. Manter o conforto no monitor e a visão de longe. |
+| Pronto com limitação | A família anterior foi identificada, mas a geração é desconhecida. Não é possível assegurar que o desenho seja o mesmo. |
+| Conferência prioritária | O cliente lê melhor quando ergue os óculos. Confira o ajuste e a montagem antes de propor a troca. |
+
+**Observações e IA.** Preservar o relato, destacar o trecho que originou cada sugestão e oferecer confirmar, corrigir ou descartar individualmente. Uma sugestão não confirmada não altera filtros, elegibilidade, ordem ou justificativas. Uma contradição com dado confirmado exige revisão explícita. Sem IA, permitir preencher e enviar normalmente. Não inferir marca, grau, diagnóstico, capacidade financeira ou decisão de compra. Não converter silêncio em aceitação.
+
+> “Na estrada está ótimo. No supermercado, quando caminho, parece que as prateleiras se mexem. Com o antigo não era assim.”
+>
+> Sugerir para confirmação a preservação da visão na estrada, a dificuldade ao caminhar e a diferença em relação ao par anterior. Perguntar Q03 se ainda faltar distinguir movimento de desconforto parado. Não concluir que falta campo lateral, que a causa é o desenho ou que o cliente precisa de uma lente para dirigir.
+
+#### Verificação de mesa do roteiro
+
+Percursos ilustrativos excluem cadastro, receita, revisão final e perguntas espontaneamente respondidas. O objetivo é verificar a lógica da conversa. Não são execuções do motor nem testes com clientes.
+
+| Caso fictício | Complementos úteis após M01 e M02 | Resultado esperado |
+|---|---|---|
+| Primeira multifocal, sem queixa, quer um par para tudo | R01, P01 | Histórico de multifocal desconhecido. Sem pressupor adaptação difícil ou exigir mapa. |
+| Cliente satisfeito com “Comfort”, geração desconhecida | M04, H04, H07 | Registrar família parcial e intenção de repetir. Não inventar geração. |
+| Três refações, voltou ao primeiro par | H03, H05, H06, A03 | Identificar melhor experiência, mudanças e conferências antes de atribuir falha à marca. |
+| Monitor bom por oito horas, celular ruim | M04, Q02, R04 | Melhorar perto e preservar intermediário. Não escolher escritório pelas horas. |
+| Papel e tela bons isoladamente, demora na troca | Q05 | Investigar D6 sem penalizar automaticamente D2 e D3. |
+| Prateleiras se mexem só ao caminhar | Q03 | Investigar D4. Não assumir D5. |
+| Laterais ruins mesmo sentado, centro bom | Q04, A03 | Investigar D5 e centragem. Não assumir D4. |
+| Ergue o queixo para o monitor e a armação escorrega | Q06, R02, A02, A03 | Priorizar ajuste e montagem. Adiar proposta se pertinente. |
+| Trabalho a 65 cm, atende a 3 m e dirige com o mesmo par | R02, R03, R05 | Exigir cobertura geral. Só considerar par de escritório separado se fizer sentido para o cliente. |
+| Ofuscamento, recusa expressa de foto e pedido de AR azul | Q08, P04 | Preservar recusa. Verificar cor residual sem inferir filtro. |
+| Cliente não sabe explicar por que não se adaptou | Q01, H05, A03 | Se continuar inespecífico, conservar incerteza sem fabricar prioridade. |
+| Visão simples, quer leveza, sem armação escolhida | P05, A01 | Registrar prioridade. Não exigir dados de multifocal ou medidas. |
+| Relato de diferença entre os olhos | Q09 | Orientar conferência profissional. D9 permanece informativa. |
+| Teto declarado abaixo de todas as opções | P06 | Mesma ordem técnica. Avisar o vendedor sem expor o orçamento ao cliente. |
+| IA sugere foto e o vendedor rejeita | P01 se ainda houver dúvida | Descartar sugestão. Não alterar comportamento do motor. |
+| Receita corrigida no PC após download | C02, F02 | Oferecer revisão na mesma sessão e invalidar resultado dependente da receita antiga. |
+
 <a id="catalogo"></a>
 ## MB Optical · propostas para a tabela de preços
 
@@ -988,6 +1210,35 @@ Retrato de 15/12/2026. Seis publicações, 147 registros de família, 146 com of
 | Optilab | Sem oferta, ignorar | Kodak | 0 |
 | OMEGALUX | Progressivas próprias | OMEGALUX IN, OMEGALUX DIGITAL, OMEGALUX 4K | 65 |
 
+<a id="base-ampliada"></a>
+### Base ampliada em 16/12/2026 · vínculos implementados e conferidos localmente
+
+As seis publicações da matriz acima continuam somando **146 registros de família com oferta e 3.518 registros de oferta**. Também cobrimos a publicação Hoya sem PRO LIFE para as lojas que usam essa edição. As duas edições reutilizam as 24 descrições Hoya com identificadores comerciais próprios. Nenhum vínculo foi criado para Vision ou para a família Kodak vazia da Optilab.
+
+| Publicação consultada | Famílias com oferta | Ofertas | Leituras por oferta e tratamento |
+|---|---:|---:|---:|
+| Hoya Novembro 2026 | 24 | 833 | 833 |
+| Essilor Setembro 2026, incluindo Kodak | 31 | 1.418 | 1.418 |
+| Haytek PVO Novembro 2026 MKP 6 | 12 | 247 | 1.047 |
+| Gamalab Março 2026 | 38 | 535 | 1.777 |
+| Optilab Abril 2026 | 37 | 366 | 1.408 |
+| OMEGALUX Setembro 2026 | 3 | 65 | 65 |
+| Hoya Novembro 2026 com PRO LIFE | 25 | 887 | 887 |
+| Total com a sobreposição Hoya | 170 | 4.351 | 7.435 |
+
+**O que a cobertura significa.** Cada registro tem vínculo explícito com um desenho e sua fonte de consulta. Uma leitura equivale a uma combinação publicada ou a uma oferta sem composição adicional. O total inclui adicionais e ofertas pendentes de confirmação. Não representa quantidade de lentes elegíveis. A ausência de dimensão favorecida significa que nenhum diferencial foi atribuído nesse campo.
+
+- **Hoya** — perfis LifeStyle e MySelf Profile, alcances WorkStyle, duas restrições de adição WorkSmart e apoios SYNC III. Acesso ao iDentifier permanece a confirmar.
+- **Essilor e Kodak** — variantes e exigências de processo por edição, XR Design Lite, degressões Interview, condições da RoadPilot e sequências separadas por marca. Verificar o selo Especialista por oferta antes de automatizar bloqueios.
+- **Haytek** — alcances Office confirmados em dois códigos. Nos 18 restantes, confirmar disponibilidade. Separar filtro do residual e identificar as duas solares planas.
+- **Gamalab** — Gama HD e acabadas são multifocais. Preservar o AR externo nas 80 ofertas com quatro adicionais e nas oito sem adicional. A grade provisória não transfere tecnologia de outro fabricante.
+- **Optilab** — 13 Physio Track e 13 regulares, nove Espace Plus digitais e quatro tradicionais. As 32 iTop têm variantes por oferta, incluindo seis adicionais sem venda avulsa. O cálculo de Ultra Light continua reservado ao motor.
+- **OMEGALUX e PRO LIFE** — a referência direta 4K → PRO LIFE VI não se estende à Hoya. As 119 ofertas são sob encomenda. Das 44 com faixa conservadora no estudo, nenhuma tem grade explícita no catálogo exportado. O leitor registra essa ausência e preserva a referência das grades herdadas quando disponível. Nas 11 AR Blue, confirmar filtro. Nas 18 UV Premium, reconhecer AR premium e UV. Nas nove Blue Control, reconhecer LongLife BlueControl. Não prometer marca nas 56 FOTO.
+
+**Carga inicial.** As descrições iniciais ficam em `src/lib/optical-knowledge/editions.ts`. As edições, famílias, exceções de oferta, tratamentos, ausências de grade e resumos técnicos iniciais estão em `edition-links.json`. A [publicação no Supabase](#supabase-optico) passou a ser a referência para manutenção e distribuição. Os nomes do arquivo são chaves editoriais. O leitor resolve pelos identificadores. A síntese de evidência permanece por desenho. A grade, as compatibilidades e os preços vêm do catálogo operacional.
+
+**Compatibilidade e teste.** A Neosmart pede `reader=2` na rota complementar. Sem esse parâmetro, o servidor continua atendendo o piloto anterior. O contrato de configuração v1 permanece intacto. Para gerar o leitor ampliado, usar `node --require tsx/cjs scripts/optical-pilot.ts --expanded tmp/opt-expanded--1.json` e conferir a cópia em `electron/optical-reader.cjs` com `tmp/optical-expanded/reader.cjs`. Para reproduzir a integração, executar `node --require tsx/cjs scripts/verify-optical-distribution.cjs ../torre-neosmart tmp/opt-expanded--1.json --expanded tmp/opt-expanded-`. A captura conjunta usa o sufixo -1 e as individuais usam 0 a 6 na ordem da tabela. São retornos locais de `loadRecommendationCatalogMulti` e não integram a distribuição. O teste com serviço simulado e SQLite descartável comparou a carga conjunta, a individual e a reabertura offline. A validação em equipamento físico continua pendente.
+
 <a id="cenarios"></a>
 ## Cenários de aceitação propostos antes de calibrar pesos
 
@@ -1383,10 +1634,415 @@ Repetir a bateria após implementação. Nos 13 controles extras, cada caso usou
 
 Antes da entrega, verificar grade dos dois olhos, preço integral, variantes e requisitos de pedido, recusa e objetivo, orçamento preservado e motivo de exceção. Com três opções a principal fica no meio. Com duas, primeira. Com uma, a única é principal. Com zero, limpar a apresentação anterior e orientar o vendedor. Comparar o mesmo caso na Avançada variando apenas orçamento, pesos e rigidez. A ordem técnica deve permanecer estável. Testar a conferência no tablet e o monitor do cliente separadamente. A validação física e a implementação continuam pendentes.
 
+<a id="convencional-final"></a>
+### 17/12/2026 · Simulação convencional final
+
+Decisões 1A, 2A, 3B e 4A–10A. Comparar dentro da linha e edição, sem comparar marcas sem escala comum. Limite de 10% sobre a composição de referência do empate para influência exclusiva do mapa, sem alterar o orçamento. Preservar atributos, considerar motivo independente quando houver benefício documentado e necessidade relatada, proteger continuidade satisfatória e considerar alternativa superior sem sacrificar funções da lista. Estimativas apenas ilustrativas. Avançada separada. O usuário prevê baixa precisão estrutural do equipamento. O ensaio não certifica o leitor.
+
+[Resultados](CALIBRACAO_CONVENCIONAL_FINAL.json), relatório e pacote em `tmp/calibracao-convencional-final.html` e `tmp/calibracao-convencional-final.zip`. Cópias congeladas e simulador local. 672 controles sem mapa conferidos contra o seletor, 672 leituras nominais reproduzidas. Onze condições por cenário. Ordem das divergências no JSON em relação à nominal, nominal, direita e esquerda 5%, abaixo e acima 5%, perda sistemática de um terço, oscilação até 4%, retirada do lado direito, centro fixo, deslocamento horizontal de 16% e só três pontos. Alvos mantidos. A projeção comercial suaviza posições e não usa os alvos para verificar se foram seguidos.
+
+Hipótese de robustez, exigir a mesma lista interna e vantagem direta acima de três pontos nas sete primeiras condições. Dos 368 cenários principais, sete trocas de Precise para Next a R$ 729 no B14, nenhuma nos 104 controles ou nas 96 hipóteses de continuidade, 13 aumentos em 104 recortes de catálogo, R$ 25 ou R$ 135. Duas listas instáveis, uma mudança nominal suprimida. Em testes extremos, centro fixo alterou 15 listas e três pontos alteraram 12 frente à nominal. Esses números não estimam a precisão do equipamento. Não confiar na estabilidade para detectar viés constante. Até validação independente, proposta de manter a classificação sem mapa. Não induzir o usuário a mudar a postura por causa da imagem.
+
+Cinco recortes adicionais com cinco condições e oito mapas. Queixa de intermediário e monitor favoreceu Unique Infinite (R$ 1.309) sobre UHD (R$ 1.159) já sem mapa. Na comparação restrita dessas duas com queixa de perto, UHD permaneceu mesmo com vantagem gráfica da Infinite. Não contar duas vezes a mesma evidência. Em B26, hipótese de substituir a terceira Precise de R$ 519 pela Infinite de R$ 1.469 em seis mapas, mantendo Next de R$ 889 para perto e Next de R$ 519 econômica. Exige ganho estável global e intermediário, dentro dos R$ 2.200. A Infinite favorece monitor e não tem diferencial confirmado para a queixa principal de perto. Simulação de composição em separado, sem implementação. Com satisfação hipotética, a anterior esteve nas 12 listas sem mapa, mas foi principal só em uma. B22 continua com IN principal e Digital em continuidade, ambas sob confirmação. Rever isso fora da geometria. Não presumir satisfação pelo nome.
+
+<a id="calibracao-geometrica"></a>
+### 17/12/2026 · Calibração conjunta offline
+
+Decisões 1A–7A das marcas próprias. Conservar as ilustrações corrigidas separadas da evolução dos originais, neutralizar a diferença gráfica entre 4K e PRO LIFE VI sem herança pela LifeStyle 4. Testar custo e continuidade sem implementação.
+
+[Resumo numérico](CALIBRACAO_GEOMETRICA.json). Relatório e pacote em `tmp/calibracao-geometrias.html` e `tmp/calibracao-geometrias.zip`. Cópia independente do seletor em memória, usando a classificação da Torre no catálogo congelado. A opção principal é o alvo interno. A lista considera identidades e ordem interna antes da apresentação. Não houve modificação dos repositórios de execução ou dos dados operacionais. Os testes estudam sensibilidade, sem estimar satisfação, desempenho clínico ou taxa de venda.
+
+46 atendimentos × 8 mapas de 49 pontos. B13, B41 e B42 sem alvo nos oito mapas de cada. Os 368 incluem esses 24 controles negativos. Separadamente, 13 variações de controle, 13 recortes de catálogos e 12 hipóteses com lente identificada, todos com os mesmos oito mapas. Outros 243 mapas localizados para B22, B23 e par privado. Reproduzidos os alvos de 184 comparações históricas das auditorias. A referência A confere com o seletor sem mapa. A simulação preserva os empates técnicos, faixa de orçamento, economia e rigidez. A regra de três pontos permanece na comparação.
+
+| Modelo | Mudanças de alvo vs. A | Aumentos | Trocas de laboratório | Listas diferentes |
+|---|---:|---:|---:|---:|
+| A sem mapa | 0 | 0 | 0 | 0 |
+| R regra bruta com as propostas, controle | 101 | 88 | 12 | 122 |
+| B dentro da linha e edição | 84 | 74 | 0 | 111 |
+| C experimental | 93 | 80 | 13 | 113 |
+| P0 dentro da linha sem acréscimo | 19 | 0 | 0 | 19 |
+| Q0 preservando atributos e preço máximo | 7 | 0 | 0 | 7 |
+
+**B.** Considerar sequências reconhecidas, excluir estimativas privadas e tradicionais sem escala comprovada, evitar mistura de Physio regular e Track e igualar a cobertura de Freeform e Premium pela média. A comparação vale dentro da edição. As opções Haytek ficaram em 128 principais, igual a A, mas trocaram de família em 50. As estimativas privadas ficam sem vantagem, inclusive entre 4K e PRO LIFE. Readmitir os contornos OMEGALUX em desempate interno elevou o maior acréscimo de R$ 920 para R$ 2.688. Nos 243 mapas locais, 47 trocas com essas imagens e nenhuma em B.
+
+**C.** Não existe escala intermarcas validada. Com exigência de evidência, C recai em B. O teste C experimental usa cobertura menos a mediana da linha no mesmo mapa em um painel fixo sem repetir 4i e MySelf Profile. É uma hipótese matemática. Os cinco painéis usam Hoya, Varilux, Kodak, Haytek e Gamalab. Não liberar essa comparação. B01 horizontal, A Liberty 3.0 a R$ 2.059, B Physio Extensee a R$ 2.979 e C experimental Unique Infinite a R$ 2.059.
+
+**Proteções.** L bloqueia o grupo quando o vencedor ultrapassa o teto. P procura alternativa dentro do limite que supere a faixa geométrica da cabeça do grupo. Em P0, B01 permitiu trocar Sapphire HR por Easy Pro para economizar R$ 50. Q exige também igualdade de índice, material, recursos, atributos do tratamento, adicional, confirmação de montagem e preferências atendidas ou ausentes no registro. Q move apenas a alternativa escolhida ao início do grupo. Atributos iguais não certificam produtos idênticos. O teto se aplica ao preço da primeira composição em cada empate e não altera o orçamento. Nos 368 cenários Q0, Q10 e Q15 trocaram apenas Precise por Precise Next em sete mapas B14 a R$ 729. Q25 acrescentou 25 subidas de R$ 240. Nos 104 recortes de catálogo, Q0 não trocou, Q10 subiu 14 vezes em R$ 25 ou R$ 135, Q15 acrescentou duas subidas de R$ 130. Não extrapolar um limiar ótimo.
+
+**Continuidade.** Identificação não significa satisfação. Em 96 hipóteses adicionais a família anterior já era a principal de A apenas em oito, todas Go!. B deslocou cinco delas para Smart. Travar a cabeça do grupo quando já correspondia à anterior evitou as cinco. Q0 também evitou essas trocas. Preservar se houver satisfação declarada e ausência de outra justificativa, sem forçar uma repetição se A já indicou outra família. Testar separadamente as razões dessas escolhas, sobretudo B22, Digital anterior com IN em A. Não criar perguntas obrigatórias. Proposta para discussão, usar Q0 na convencional e exigir benefício independente para justificar aumento. Nada decidido sobre a avançada.
+
+<a id="geometria-proprias"></a>
+### 17/12/2026 · OMEGALUX e PRO LIFE · auditoria geométrica local
+
+Decisões 1A a 9A da rodada anterior aprovadas. Usar futuramente os oito vetores Gamalab com a Life correta e preservar históricos. Empatar Freeform e Dynamic Premium nas barras na ausência de outra evidência. A vantagem ilustrada da Quantum sobre 4K concentra-se no intermediário. Aproveitar desenhos de terceiros confirmados por variante, mantendo Espace e iTop sem novas suposições. Aplicar a mesma exigência de evidência entre marcas, inclusive Haytek. Comparar três modelos na calibração, sem geometria, dentro de linhas comparáveis e entre fabricantes com escala validada.
+
+[Matriz das marcas próprias](MATRIZ_GEOMETRICA_OMEGALUX_PROLIFE.json) conferida com quatro vínculos, 65 ofertas OMEGALUX e 54 PRO LIFE VI. [Orientações do proprietário](#decisoes-proprias) prevalecem sobre as referências de preço e de grade. Sem gabaritos próprios identificados em G:/gabaritos. As páginas [IN](https://omegalux.com.br/?page_id=259) e [Digital](https://omegalux.com.br/?page_id=279) descrevem as linhas. Não foi possível verificar os gráficos do site nem a página da 4K. Nenhum valor medido aqui comprova desempenho óptico.
+
+| Família | Desenho comparado na cópia | Interseção / união | Sobreposição original | Preenchimento |
+|---|---|---:|---:|---:|
+| IN | Liberty 3.0 | 100% | 0,419% | 0,303% |
+| Digital | Comfort Max | 100% | 0,063% | 0,293% |
+| 4K | PRO LIFE VI | 97,128% | 1,680% | 0,566% |
+| PRO LIFE VI | LifeStyle 4 | 100% | 1,073% | 0,675% |
+
+Percentuais na janela da Torre, sobreposição e acréscimo sobre a área da janela. As três coincidências integrais também têm todos os pontos idênticos. A 4K compartilha o longe da PRO LIFE VI. As interseções sobre união dos polígonos completos de intermediário e perto são 92,162% e 92,535%. A [migração antiga](../supabase/migrations/20260912140000_copy_omegalux_4k_geometry_from_prolife.sql) prevê cópia, mas não explica a divergência da fotografia local. Preservar a revisão da 4K. Evitar nova herança automática, inclusive nas futuras atualizações Hoya e Essilor.
+
+Revisão offline das curvas da primeira auditoria. Os 12 polígonos passaram pela Torre. As junções não têm furos ou áreas sobrepostas e a união é igual à do protótipo de divisões retas. A união anterior foi preservada com preenchimento de pequenos vazios. G1–G3 medidos na janela a 20/50/80% da altura. G4/G8 ilustrativos. G5–G7 sem referência física independente. Sem autorização de pontuação nas propostas.
+
+Oito configurações, 96 cenários gerais (B22, B23, B43, B44 e oito recortes do B01 com oito mapas) e 243 localizados (B22, B23 e par 4K/PRO LIFE, 81 centros por recorte, 49 pontos por mapa). Em 48 controles horizontais, a classificação integral reproduziu os itens e a ordem. Encaixes isolados mudaram zero principais gerais e quatro localizadas no B22, três de Digital para 4K e uma inversa. Na posição 26 a vantagem de cobertura passou de 2,93 para 4,00 pontos, rompendo a tolerância de três. Sem os quatro desenhos privados, 13 principais gerais diferiram das propostas isoladas e 17 diferiram no conjunto com os demais fabricantes reconstruídos. A ausência também muda quais posições participam do desempate.
+
+No par 4K/PRO LIFE a diferença após encaixes superou três pontos em 9 dos 81 mapas locais, máximo de 13,09. Simular o contorno comum da PRO LIFE VI eliminou a diferença sem alterar a principal em nenhum dos 339 cenários. Proposta para calibração, preservar desenhos individuais para apresentação e neutralizar vantagem puramente gráfica entre as duas. Não aplicar à LifeStyle 4. Não usar o gráfico como justificativa exclusiva de evolução comercial no B22. Relatório e pacote em `tmp/matriz-omegalux-prolife.html` e `tmp/matriz-omegalux-prolife.zip`. Nenhuma alteração em banco, catálogo ou motor.
+
+<a id="geometria-gamalab-optilab"></a>
+### 17/12/2026 · Gamalab e Optilab · estudo geométrico local
+
+Haytek 1A a 6A aprovadas. Preservar originais, adotar futuramente as cinco reconstruções após calibração, uma referência por família, condicionar personalização aos parâmetros enviados, manter Drive, Office e acabadas sem aproximação. Estudar alternativas à tolerância antes da liberação. Hipótese do lojista de que o material Haytek pode exagerar a amplitude. Não descontar pontos por preço. Avaliar a confiança na escala entre marcas separadamente da fidelidade ao traço.
+
+[Matriz](MATRIZ_GEOMETRICA_GAMALAB_OPTILAB.json) com 38 desenhos da Gamalab e 36 da Optilab, 89 variantes somadas. Conferidos 38 e 37 vínculos respectivamente. Na Optilab, Eyezen Start agrupa duas famílias. A família genérica Kodak sem ofertas na cópia não tem vínculo. Relatório e pacote locais em `tmp/matriz-gamalab-optilab.html` e `tmp/matriz-gamalab-optilab.zip`. Cópias congeladas, sem banco ou mudança de aplicativo.
+
+**Gamalab.** Aros e recortes vetoriais das pp. 4–5. G1–G3 seguem os cortes Haytek e G5 mede a área lateral. G4 e G8 ilustrativos, G6 e G7 desconhecidos. As barras são posições aproximadas em uma escala de 0 a 100 do próprio gráfico, sem unidade óptica. Coincidência calculada por interseção sobre união na janela fixa. Polígonos inválidos reparados apenas para essa medição, mantidos intactos no controle do motor.
+
+| Família | Página | Barras longe / intermediário / perto | Área lateral | Coincidência |
+|---|---:|---:|---:|---:|
+| Gama HD | 5 | 45 / 35 / 45 | 63,07% | 80,29% |
+| Life | 5 | 56 / 42 / 52 | 58,68% | 39,18% |
+| Dynamic Pro | 4 | 64 / 53 / 63 | 43,32% | 86,24% |
+| Gamavision Freeform | 4 | 75 / 66 / 75 | 36,20% | 86,55% |
+| Dynamic Premium | 5 | 75 / 66 / 75 | 33,14% | 86,84% |
+| Gamavision Pro Individual | 5 | 89 / 80 / 89 | 20,11% | 85,06% |
+| Gamavision 4K | 4 | 100 / 90 / 100 | 11,75% | 88,32% |
+| Quantum A.I. | 4 | 100 / 100 / 100 | 4,57% | 88,17% |
+
+Life e Quantum têm JPGs idênticos por SHA-256 e o título Quantum. A Life cadastrada coincide 88,49% com Quantum. Priorizar p. 5 para Life e p. 4 para Quantum. Perto da Life e intermediário da Dynamic Pro inválidos no cadastro. As 24 regiões propostas passam na Torre e fecham a área sem furos nem sobreposição. Manter Gama HD acabada separada. Testar neutralidade entre Freeform e Premium quando houver apenas evidência das barras. A vantagem ilustrada da Quantum sobre 4K nas barras é intermediária. Não inferir personalização, corredor em mm ou benefício clínico a partir das áreas.
+
+**Optilab.** Nas pp. 9–10, sete figuras Varilux mantêm a ordem da Essilor. Amostragem a dez pixels por ponto, média RGB abaixo de 210, recuos de 0, 0,3 e 0,6 ponto. Com 0,3 ponto, divergência absoluta máxima de 1,32 ponto percentual em área lateral. Separar Physio regular e 13 exceções Track. Track Lite sem desenho próprio. Evitar herança automática para Kodak Precise UHD, Espace, Plus tradicional, Plus digital ou Short. O JPG Espace não identifica edição. Amplitude não foi vinculada. Na p. 37 há grades e preços. Nas pp. 39–41 a iTop não apresenta mapa lateral específico. Manter Summer e progressiva regular distintas, sem atribuir contornos a adicionais, VS ou acabadas.
+
+**Ensaio.** Seis configurações × 96 cenários, B01, B02, B11, B28, B29, B46, B24 e cinco recortes adicionais do B01 (Gamalab, Optilab, ambas, ambas com Haytek e os cinco catálogos), oito mapas de 49 pontos cada. Os 48 controles originais coincidiram. Reexecução integral de 30 seleções horizontais confirmou as cinco extensões. Só Life mudou oito principais no recorte conjunto Gamalab e Optilab. As oito propostas mudaram 24, incluindo os recortes Gamalab e ambas com Haytek. Life e Dynamic Pro passam a participar do desempate medido, portanto a variação mistura disponibilidade e desenho. O B24 manteve Easy M. Na Optilab isolada as outras propostas multimarcas mudaram três escolhas. O ensaio usa o vínculo por nome do motor, insuficiente para distinguir todas as variantes.
+
+**Haytek.** Retirar apenas os desenhos Haytek das propostas combinadas, mantendo as ofertas, reduz de 30 para 16 as principais Haytek. Das 24 trocas, 14 mudaram de marca e dez ficaram na Haytek. No recorte Gamalab, Optilab e Haytek, mapa horizontal, com todos os traços vence Top, sem os traços Haytek vence 4K e sem geometria vence Dynamic Pro. A retirada também altera as posições com cobertura, logo não mede exagero. Proposta para teste futuro com todas as marcas, manter as posições comerciais entre fabricantes para evidência apenas ilustrativa e usar o mapa dentro da linha comparável. Conferir B01, evitar punição por ausência de desenho e comparar à seleção sem geometria. Nada implementado.
+
+<a id="geometria-haytek"></a>
+### 17/12/2026 · Haytek · estudo geométrico local
+
+Decisões Essilor/Kodak 1A a 5A confirmadas. Usar as referências atuais de Precise e Next separadas da histórica UHD. Preservar Liberty e Comfort tradicionais com ajuste das junções e confiança reduzida. XR Track Lite e Design Lite admitem estimativa apenas para apresentação, sem efeito autônomo na classificação. Revisar Sport como esportiva em etapa futura. Separar original, apresentação e avaliação calibrada.
+
+[Matriz Haytek](MATRIZ_GEOMETRICA_HAYTEK.json) conferida com as 12 famílias e 19 variantes congeladas da edição de novembro. Apenas cinco propostas, todas offline e sem autorização de pontuação. Preservar Drive, Office, acabadas, Easy e demais desenhos sem referência própria. O [site Haytek](https://www.haytek.com.br/) descreve benefícios qualitativos. Os cinco JPGs locais sem legendas foram associados pelo nome de arquivo. A edição da imagem e a variante de corredor não foram comprovadas.
+
+O aro foi traçado na Go! e alinhado pelas translações em pixels das quatro outras cenas. Os pontos laterais seguem o centro dos tracejados com prolongamento até o aro. G1–G3 são larguras medianas em nove cortes a ±2 pontos de 20%, 50% e 80% da altura. G5 mede a área lateral sobre o aro. G4 e G8 usam divisões ilustrativas compartilhadas a 35% e 65% com elevação central de 1,5 ponto. G6 e G7 permanecem nulos. Nada disso mede potência, inset, comprimento do corredor ou benefício clínico.
+
+| Desenho | Largura a meia altura, cadastro → proposta | Menor largura entre 50% e 83% | G5 | Interseção / união com cadastro |
+|---|---:|---:|---:|---:|
+| Go! | 72,5 → 69,7% | 31,8% | 22,21% | 91,8% |
+| Light | 53,8 → 87,2% | 36,6% | 17,98% | 87,7% |
+| Smart | 85,2 → 89,2% | 48,7% | 11,99% | 90,4% |
+| Top | 69,0 → 95,7% | 56,6% | 6,78% | 84,7% |
+| Pro ID | 96,5 → 95,7% | 65,3% | 3,61% | 90,5% |
+
+Janela fixa da Torre para o cadastro e aro normalizado para as propostas. O registro vertical afeta muito Light e Top. Não usar G2 isolado como nota. As 15 regiões passaram na validação de polígonos, sem furos ou sobreposição de área nas propostas. Nenhum teste do desfoque real na tela.
+
+Simulação de 48 cenários por configuração, 11 configurações, 49 pontos por mapa, tolerância de três pontos percentuais. As 48 principais de controle coincidiram com o estudo anterior. As trocas individuais foram 0, 5, 3, 2 e 0 na ordem acima. Juntas foram 8, incluindo 5 de Go! para Light no B29, duas de Pro ID para Smart e uma de Smart para Top no B01. Deslocar as laterais em ±3 px por lado não mudou as escolhas conjuntas. Com as propostas Hoya, Essilor e Kodak já presentes, incluir Haytek mudou 11 principais. Os resultados não são aditivos.
+
+Controle adicional com classificação completa no B29 horizontal e B01 superior. No segundo, a Liberty ficou em 97,23% e a Liberty 3.0 em 96,61%. Reduzir o máximo Haytek de 100% a 98,74% permitiu que as duas coubessem na mesma faixa. Alterar somente as coberturas Haytek reproduziu a inversão nos dois sentidos. Criar teste permanente para a dependência de terceiros antes de decidir se o agrupamento deve mudar. Evitar comparação bruta entre fabricantes. Arquivos locais em `tmp/matriz-haytek.html` e `tmp/matriz-haytek.zip`. Nenhuma gravação no banco ou alteração de motor.
+
+<a id="geometria-essilor-kodak"></a>
+### 17/12/2026 · Essilor e Kodak · estudo geométrico local
+
+Decisões 1A a 6A da Hoya. Priorizar a ilustração oficial da edição, preservar os gabaritos e distinguir gerações, manter referência geométrica comum quando o material é equivalente, estimar variações internas apenas para estudo, calibrar primeiro dentro de cada marca e consolidar antes de qualquer gravação. Na Hoya, preservar as propostas separadas para Argos HD, Daynamic Pro e Balansis Pro, a base comum LifeStyle 4/4i e os perfis sem traçado específico comprovado.
+
+[Matriz Essilor e Kodak](MATRIZ_GEOMETRICA_ESSILOR_KODAK.json) validada contra 22 famílias e 25 variantes da edição congelada. Fonte brasileira de setembro de 2026, figuras nas pp. 4–7 e identificação de um par nas pp. 20–31. Acervo de 17 imagens em G:/gabaritos. Nenhum desenho ativo, preço, catálogo, base remota, pacote ou banco local alterado. O relatório e o pacote de reprodução ficam em `tmp/matriz-essilor-kodak.html` e `tmp/matriz-essilor-kodak.zip`.
+
+- **Varilux.** Sete propostas de uso geral com curvas vetoriais laterais. Áreas laterais de Liberty 3.0 a XR Pro, na ordem da sequência com desenho disponível, de 37,27%, 24,26%, 12,23%, 8,18%, 4,60%, 2,73% e 1,29%. Medianas absolutas de divergência de largura com os gabaritos entre 0,24 e 1,40 ponto percentual. Manter Liberty e Comfort tradicionais sem substituição pelas versões digitais. Não inventar ilustração para Track Lite nem transferir o traçado de Design para as quatro ofertas de coloração Design Lite.
+- **Kodak.** Aro vetorial, laterais traçadas manualmente a partir da foto impressa. Na sequência Precise, Precise Next, Network UHD, Unique UHD e Unique Infinite, as áreas amarelas ocuparam 54,28%, 48,68%, 26,88%, 17,66% e 13,52%. A imagem antiga Precise teve divergência de largura de 13,20 pontos frente à Precise atual e 2,08 frente à Next. A Precise UHD teve 12,67 e 1,88 respectivamente. Não vincular por semelhança. Preservar as referências históricas. Conferir também o [material técnico Kodak](https://www.kodaklens.us/pro/products/technology/).
+- **Uso específico.** Roadpilot sem leitura, Sport com perto reduzido e revisão de finalidade no cadastro antigo, Immersia Mid e Room com mesma figura mas alcances distintos. Na Sport, divergência mediana de 8,30 pontos com o gabarito. Manter Digitime separada de Immersia. Não inferir desenhos de uso geral a partir de Interview, Kodak SoftWear ou Easy Sun.
+- **Limites.** G1–G3 a 20%, 50% e 80% da altura normalizada por ausência de legendas localizadas. Os métodos da Hoya, Essilor e Kodak não têm escala óptica comum. Não comparar marcas diretamente por G5. G4 e G8 ilustrativos, G6 e G7 nulos. As duas curvas internas foram posicionadas a 35% e 65% com elevação central de 1,5% da altura. As 36 regiões de 12 propostas passaram pela verificação do motor, com fronteiras compartilhadas, zero sobreposição de área e zero furos internos.
+- **Sensibilidade.** Onze configurações incluindo o controle, 48 cenários por configuração e tolerância de três pontos. Só a principal do B01 mudou em dois mapas. Superior passou de Liberty 3.0 para Liberty, ambas a R$ 2.059. Esquerda passou de Unique Infinite a R$ 2.059 para Haytek Smart a R$ 2.039,88. Os testes isolados reproduziram as trocas alterando somente Liberty 3.0 ou Unique Infinite. A Precise Next sozinha não mudou nenhuma principal. Deslocamentos horizontais opostos de três pixels por lado nos traços Kodak, a cinco pixels por ponto PDF, mantiveram as 48 escolhas do conjunto ajustado. Adicionar Hoya reproduziu três trocas adicionais no B28. Apenas cenários sintéticos, sem inferência de desempenho óptico ou conversão em loja.
+
+<a id="matriz-geometrica"></a>
+### 16/12/2026 · Matriz geométrica compartilhada e primeira aplicação à Hoya
+
+**Escopo** — referência offline para o conhecimento compartilhado. [Dados estruturados da Hoya](MATRIZ_GEOMETRICA_HOYA.json). Nenhuma tabela, pacote distribuído, preço ou tela alterada. A tolerância de 3 pontos percentuais está implementada apenas no motor convencional experimental da Neosmart. Não habilitar as propostas de desenho para pontuação. O carregador atual não lê esta matriz.
+
+**Identidade e procedência.** Resolver edição + família + chave do desenho + variante. Uma ficha de família pode reunir referências ilustrativas. Nunca derivar a geometria individual de uma variante sem referência específica. Preservar arquivo, hash, página, edição, nome original e histórico da geometria anterior. Não usar coincidência de texto como autorização. Exigir classificação independente para cada componente.
+
+| Confiança | Significado e uso previsto |
+|---|---|
+| Confirmada | Fonte técnica identifica desenho, variante, escala, parâmetros e limites. Validar a correspondência antes de usar no mapa |
+| Referenciada | Traçado rastreável a ilustração do fabricante, sem calibração óptica. Comparação visual e estudo |
+| Equivalente | Origem e equivalência de geometria documentadas. Não herdar evidência maior que a da origem. Uma equivalência comercial não basta |
+| Estimada | Construção por convenção gráfica ou síntese de referências. Exibir em revisão com origem clara, sem pontuação |
+| Pendente | Ausência, geração ambígua ou conflito. Manter o dado desconhecido neutro |
+
+| Dimensão | Medição nesta rodada | Limite |
+|---|---|---|
+| G1, G2 e G3 | Larguras do miolo na posição das legendas de longe, intermediário e perto. Mediana de nove cortes, de −2% a +2% da altura ao redor da legenda, dividida pela largura máxima do aro | Não equivale a abertura física, potência, campo em graus ou qualidade |
+| G4 | Transição gráfica compartilhada entre campos, curva central a meia distância entre legendas com elevação ilustrativa de 1,5% da altura | Sem inferência de gradiente óptico |
+| G5 | Fração do aro ocupada pelas áreas laterais azuis | Não converter em distorção em dioptrias |
+| G6 | Comprimento físico do corredor quando documentado para a variante | Nulo neste estudo. Não substituir por altura de montagem |
+| G7 | Inset físico por olho quando documentado | Nulo. O deslocamento do gráfico não comprova inset |
+| G8 | Repartição percentual de área entre zonas ilustrativas | Derivada de G4, sem pontuar duas vezes |
+
+**Normalização.** A unidade comum de comparação é a fração do desenho de referência, com método e fonte. Não converter níveis comerciais ou dimensões D1–D9 em largura. Um eventual nível ordinal requer fontes de escala comparável, pontos de referência e revisão independente. Ausência é nula, nunca nota zero. Manter separadas as áreas visuais, a confiança e os diferenciais documentados de uso.
+
+**Hoya.** Foram lidos sete gabaritos de G:/gabaritos e as páginas 21–31 de F:/downloads/HOYA 2026.pdf. As nove progressivas gerais têm figuras vetoriais, com recortes do aro e preenchimentos laterais. Cada curva cúbica foi amostrada em 64 passos. Alinhar cada lateral ao próprio recorte e preservar a área externa comum ao construir as três regiões. As fotografias foram comparadas pela caixa externa do aro com amostragem manual dos tracejados. O registro é aproximado, sem inferir erro de fabricação. Sete nomes anteriores foram preservados para inspeção. As diferenças mais importantes de identificação atingem Argos/HD, Daynamic/Pro, Balancis/Balansis Pro e Mystile/MyStyle V+. Não sobrescrever Argos da Gamalab ou PRO LIFE VI.
+
+| Desenho | Página | Leitura de referência |
+|---|---:|---|
+| Amplus HD | 31 | Sem foto própria. Nova medição alterou três indicações no ensaio |
+| Argos HD | 30 | Divergência mediana de 21,2 pontos da largura entre foto e figura nas faixas comuns. Confirmar geração |
+| Daynamic Pro | 29 | Divergência mediana de 19,8 pontos. Confirmar geração |
+| Balansis Pro | 28 | Divergência mediana de 13,7 pontos. Preservar estabilidade como diferencial documentado |
+| LifeStyle 4 e 4i | 27 e 26 | Laterais ocupam aproximadamente 7,12% em ambas. Não fabricar diferença fixa entre modelos ou perfis Indoor, Urban e Outdoor |
+| MyStyle V+ | 25 | Conferir geração. Personalização depende do processo de pedido |
+| MySelf e MySelf Profile | 22 e 24 | Aproximadamente 2,62% em ambas. As cinco propostas de uso da página 23 não fornecem cinco gráficos calibrados |
+
+Complementos oficiais sobre [LifeStyle 4](https://www.hoyavision.com/vision-products/progressive-lenses/hoyaluxidlifestyle4/), [MyStyle V+](https://www.hoyavision.com/vision-products/progressive-lenses/hoyalux-id-mystyle/) e [MySelf Profile](https://www.hoyavision.com/vision-products/progressive-lenses/hoyalux-id-myself-profile/). Validar separadamente a disponibilidade brasileira. EnRoute, Sportive e ocupacionais ficam fora deste conjunto de progressivas gerais.
+
+**Validação.** Nove desenhos, 18 vínculos às duas edições Hoya e 17 registros de variante conferidos contra a captura congelada. As 27 regiões propostas passaram por validade geométrica, união sem perda e sem sobreposição. Trocar os quatro nomes coincidentes manteve a principal nos 48 testes. Incluir as nove referências mudou B28 horizontal, direita e dispersa de Amplus HD R$ 899 para Haytek Go! R$ 1.019,88. Adicionar apenas Amplus HD reproduziu as três trocas. O ensaio força a medição apenas em memória e não comprova superioridade da concorrente. Comparar desenhos produzidos por critérios diferentes pode enviesar o desempate.
+
+**Tolerância aplicada.** A faixa é ancorada na maior cobertura restante, inclusiva até 0,03. Não encadear diferenças sucessivas. Manter ordem comercial dentro da faixa, sem deslocar posições não medidas. As 642 seleções coincidiram com a simulação de 3 pontos. Os 236 pares sem mapa mantiveram classificação e apresentação. Arquivos locais de comparação e reprodução em `tmp/matriz-hoya.html` e `tmp/matriz-hoya.zip`.
+
+<a id="tolerancia-mapa"></a>
+### 16/12/2026 · Tolerância do mapa visual e apresentação
+
+Decisões registradas para a evolução do editor existente. Aproveitar desenhos, gerar divisões ajustáveis a partir dos limites laterais, separar o contorno útil das divisões visuais e distinguir geometria confirmada, referenciada, equivalente, estimada ou pendente. O autor ainda procura as imagens originais. Nenhuma dessas alterações foi ativada neste ensaio.
+
+No MB Optical e na Torre, `LensVisualizerView.tsx` usa curvas quadráticas para revelar a imagem nítida sobre a cópia desfocada. Praia usa os três campos, Escritório usa intermediário e perto, Livro usa perto, Cidade usa longe. A detecção de posição no visualizador verifica perto, corredor e longe nessa ordem. O comparativo normal da Torre chama `drawVisualizerLens`. A prévia simulada com polígonos tem caminho próprio. O laboratório de mapa usa contorno e guias suavizadas. Manter divisões curvas compartilhadas e suavização visual. Gerar a máscara de nitidez das regiões ativas em conjunto para evitar a emenda por suavização independente. O cálculo atual de cobertura usa a união das regiões por segmentos retos.
+
+Ensaio sem alteração dos dois aplicativos ou do banco. A troca da divisão reta por curva compartilhada dentro do mesmo contorno deu zero diferenças em 3.321 avaliações, com 123 polígonos válidos. As curvas propostas são ilustrativas. A troca da geometria cadastrada pelo encaixe ajustado também muda o contorno e foi avaliada à parte.
+
+Margem simulada em pontos percentuais dentro de cada grupo medido que já podia desempatar. Ancorar cada faixa na maior cobertura restante, preservando a ordem comercial anterior entre empatadas e as posições sem medição. Sem propagação do empate por pares sucessivos. O controle zero reproduziu todas as principais das duas baterias anteriores.
+
+| Margem | Trocas de geometria em 81 pontos isolados | Trocas em 48 mapas | Principal diferente de sem mapa, atual / ajustada | Mudança com deslocamento de 1%, atual / ajustada, em 192 | Perda máxima de cobertura em 48, atual / ajustada |
+|---|---:|---:|---:|---:|---:|
+| 0 | 29 | 6 | 15 / 18 | 3 / 1 | 0 / 0 |
+| 1 | 19 | 3 | 11 / 11 | 1 / 2 | 0,85 / 0,89 |
+| 2 | 14 | 3 | 10 / 10 | 2 / 1 | 1,97 / 1,38 |
+| 3 | 11 | 2 | 10 / 10 | 2 / 0 | 1,97 / 2,27 |
+| 5 | 9 | 3 | 7 / 10 | 0 / 0 | 4,52 / 2,27 |
+
+Recomenda-se testar 3 pontos percentuais no piloto interno. Houve duas trocas B01, horizontal e direita, de Pro ID para Smart. Os mapas de 49 pontos são sintéticos, com seis casos e oito distribuições. Não inferir precisão clínica, faturamento ou desempenho de lentes. A margem ainda não foi aplicada. Relatório e reprodução locais em `tmp/mapa-tolerancia.html` e `tmp/mapa-tolerancia.zip`.
+
+<a id="estudo-geometrias"></a>
+### 16/12/2026 · Estudo dos encaixes das geometrias
+
+**Origem informada pelo autor.** As ilustrações dos fabricantes mostravam distorções laterais. O usuário traçou as regiões de longe, intermediário e perto no editor, sem critério óptico fornecido para as divisões. Preservar essa distinção em qualquer evolução. As cores são um recurso de comunicação. Não inferir potência, largura em milímetros, adaptação ou qualidade a partir delas.
+
+**Achado de arquitetura.** O editor usa curvas quadráticas independentes em cada zona. A Torre testa segmentos retos na janela x de 0,24 a 0,76 e y de 0,22 a 0,68. O cálculo de cobertura usa a união das regiões até nas métricas agrupadas por altura. Uma sobreposição não dobra a nota. Uma fresta reduz a cobertura e pode mudar a indicação. As linhas A e B são guias visuais, sem indicação de qual limiar de distorção representam.
+
+**Proposta local.** No arquivo de estudo, preservar as guias, o aro e a união dos campos, corrigir polígonos inválidos, preencher furos e simular pontes verticais de até 0,025 da altura normalizada. Usar um contorno compartilhado, recortado por duas fronteiras visuais comuns derivadas dos encontros centrais. A tolerância e as divisões são heurísticas de revisão. Não carregar os pontos diretamente no editor atual. Suavizar novamente os três campos separados pode reintroduzir o defeito. Nenhuma alteração no banco, no código de produção ou no motor.
+
+**Cobertura.** Dos 55 desenhos, 41 progressivos foram trabalhados, três ocupacionais examinados separadamente e 11 Vision adiados. Os 123 polígonos propostos passaram nas verificações de validade, com fronteiras comuns, sem área de interseção e sem furos internos nas 41 uniões. Analisar em ordem:
+
+1. Hoya — conferir variante da LifeStyle 4 e o encaixe da 4i. MySelf teve a maior diferença mediana entre as guias e o preenchimento no recorte.
+2. Essilor e Kodak — priorizar Physio Extensee, XR Pro e as larguras relativas da Precise e Precise UHD. Não inventar área ausente nas ocupacionais.
+3. Haytek — Go! e Light invertem a comparação de largura conforme a altura. Manter os desenhos independentes e verificar a sensibilidade a empates.
+4. Gamalab e Optilab — conferir Quantum A.I., Gamavision 4K e Espace. A proposta remove o ponto repetido na fronteira da Dynamic Pro e a autointerseção da Life. Conferir o resultado com os originais.
+5. OMEGALUX e PRO LIFE — preservar as equivalências confirmadas e a diferença da 4K em relação à PRO LIFE VI. Amplitude sem vínculo seguro na amostra.
+
+**Sensibilidade.** Em 3.321 pares de avaliações com amostras isoladas, 915 variações de cobertura acima de 0,00001 ponto percentual. No B01 houve 29 trocas de principal em 81 posições. Em 26 a antiga e a nova obtiveram 100% após o ajuste. Na segunda simulação, oito distribuições de 49 pontos nos casos B01, B02, B11, B28, B29 e B46, houve seis trocas em 48 pares, todas para Haytek. Os cenários sintéticos não estimam vendas. Antes de liberar, comparar tolerâncias de empate em mapas representativos autorizados e revisar os originais de maior impacto. Não atribuir valor clínico ao desenho.
+
+**Artefatos locais.** Em `tmp/geometrias-estudo.html` e `tmp/geometrias-estudo.zip` ficam o comparativo e o pacote de reprodução, com leitura original, rascunhos, scripts, métricas e testes. São arquivos locais ignorados pelo Git.
+
+<a id="ajustes-piloto"></a>
+### 16/12/2026 · Decisões 1A, 2A e 3A aplicadas antes do piloto
+
+O registro abaixo atualiza as conclusões da primeira auditoria. Sem alteração do motor em uso ou das geometrias publicadas.
+
+- **Perfil.** Na falta de orçamento, preferência de investimento e lente anterior, o desempate comercial respeita o perfil configurado. O econômico conserva a regra de economia. Dentro do grupo empatado, o equilibrado usa a mediana inferior dos preços distintos e o premium o terceiro quartil pelo índice arredondado. São parâmetros iniciais de calibração. Não alteram a nota técnica.
+- **Mapa.** Na seleção convencional, ordenar por maior cobertura só nas posições de candidatas medidas em empate técnico, respeitando status, prioridades não atendidas, faixa, rigidez e economia. Preservar as posições sem medição. Exigir nome normalizado exato e único e polígonos completos e simples. Uma geometria isolada não decide a disputa. Nenhum bônus na nota ou exclusão por falta de desenho.
+- **Faixa.** Sem alternativa dentro do orçamento, permitir até 115% inclusive e informar a diferença ao vendedor. Teto absoluto, modo econômico e orçamento conjunto a esclarecer permanecem protegidos. Com opção dentro do orçamento, o ganho e a reserva da opção continuam exigidos. A extensão opcional até 130% não se aplica à nova exceção.
+
+#### Comparação repetida
+
+Mesmos 46 atendimentos e 13 controles em quatro ordens, sem mapa na bateria original. Nenhuma violação automática nas 236 comparações. As assinaturas do motor atual e do ranking técnico coincidiram com as anteriores. Só três seleções novas mudaram, nas quatro ordens. Nenhum controle mudou em relação à rodada anterior.
+
+| Caso | Antes dos ajustes | Depois |
+|---|---|---|
+| B01 · somente receita | Haytek Go! R$ 719,88 | Varilux Liberty 3.0 R$ 2.059, com Go! mantida entre as alternativas |
+| B21 · desconforto anterior com 1,67 | R$ 120 | HILUX Prontas Esféricas R$ 1.189, com conferência de peso e espessura |
+| B25 · iTop | Sem proposta | R$ 3.576, incluindo R$ 720 de Ultra Light a confirmar. Diferença de R$ 376 para o vendedor |
+
+O atual indicou em 44 casos, o novo em 43. B13 continua fora da margem e B41/42 sem composição técnica. Dos 41 resultados novos com valor informado, 40 têm alternativa dentro do valor. O único acima em todas as opções é B25. O total de opções passou de 109 para 111. Entre os 40 pares com principal identificada, mediana atual de R$ 1.604,44 e nova de R$ 954,44. Trinta preços caíram, nove foram mantidos e um subiu. A nova seleção continuou estável nas quatro ordens.
+
+#### Auditoria de desenhos em leitura
+
+Ler somente `family_name, visual_design_type, pins` em `global_lens_geometry`, ordenar por nome e salvar o vetor JSON localmente. Na Neosmart, executar `node -r tsx/cjs tests/lens-calibration/geometry-report.cjs geometrias.json revisao.html` com saída inédita. O relatório mostra os polígonos originais em escala comum.
+
+- 55 desenhos globais, sendo 50 progressivos e cinco ocupacionais. Entre os 55 nomes multifocais distintos da bateria, 36 têm desenho progressivo utilizável por correspondência exata normalizada. São universos diferentes. Não aproximar gerações ou nomes para ampliar cobertura.
+- Dynamic Pro repete o ponto 2 no ponto 13 do corredor. Life cruza os segmentos 10–11 e 12–13 de perto. Vision Plus HD cruza 2–3 e 13–14 do corredor. Deixar neutros até revisão. A Vision segue sem intervenção.
+- Digitime e Vision Office não têm zona de longe. Roadpilot e Vision Drive não têm perto. Conferir finalidade ocupacional antes de completar qualquer zona. Os seis pares com polígonos idênticos exigem confronto com as equivalências autorizadas, sem presumir erro.
+- No ensaio adicional B01 com os desenhos cadastrados, 16 das 22 famílias empatadas tiveram cobertura. Uma amostra sintética central manteve a Liberty 3.0. Uma lateral em x=0,2 e y=0,5 mudou a principal para Physio Extensee. Antes do piloto, repetir com mapas reais autorizados, avaliar sensibilidade a pequenas diferenças e conferir os desenhos com documentação do fabricante. A auditoria estrutural não certifica precisão óptica.
+
+<a id="comparacao-convencional"></a>
+### 16/12/2026 · Auditoria convencional e preparação do piloto
+
+**Histórico da primeira rodada** — ensaio local reproduzível anterior às [decisões aplicadas](#ajustes-piloto). A comparação ainda não está ligada à rota, ao atendimento ou às telas.
+
+#### Como repetir
+
+Na raiz da Neosmart, com as dependências instaladas, usar nomes de saída inéditos. Os arquivos contêm apenas simulações. Manter os dados de loja fora desta bateria.
+
+```sh
+npm run audit:lens -- auditoria.json
+node tests/lens-calibration/audit-report.cjs auditoria.json auditoria.html
+npm run test:lens-pilot
+npm run test:lens-calibration
+npm run test:lens-conventional
+npm run typecheck
+```
+
+Cada par executa `startRecommendationConversation` e `presentConventional` em cópias independentes do mesmo recorte original. A execução alterna quem começa. A bateria fixa os catálogos, versões, perfis, restrições e preferências. O diagnóstico intermediário `replayWithLegacyRanking` aplica o ranking antigo ao recorte novo e não serve como referência do atendimento atual. O relatório usa oferta e tratamento para correspondência, centavos e posição da principal para detectar mudança. O novo também compara o ranking com identidades completas e a apresentação integral. As 13 variações são controles dos 46 casos, sem aumentar a amostra de balcão.
+
+#### Resultados na captura congelada
+
+Duas execuções de 59 cenários em quatro ordens reproduziram as mesmas assinaturas por cenário e ordem. Nenhuma violação das verificações automatizadas de composição, preço, restrições avaliadas, faixa orçamentária e posição do novo motor. O ensaio não comprova fabricação, aceitação de pedido, margem nem conversão.
+
+| Medida na ordem original | Atual | Novo |
+|---|---:|---:|
+| Atendimentos com indicação | 44 | 42 |
+| Zero / uma / duas / três opções | 2 / 9 / 2 / 33 | 4 / 5 / 7 / 30 |
+| Com orçamento e resultado, ao menos uma opção dentro do valor | 34 de 42 | 40 de 40 |
+| Principal ausente ou fora da posição prevista entre resultados preenchidos | 5 | 0 |
+| Atendimentos que mudam ao reordenar o catálogo | 10 | 0 |
+| Controles que mudam ao reordenar | 2 | 0 |
+| Mediana de preço da principal nos 40 pares identificáveis | R$ 1.604,44 | R$ 899,00 |
+| Mediana / p95 do cálculo em memória, segunda execução, 236 pares | 366,5 / 867 ms | 195,5 / 362 ms |
+
+Tempos locais observacionais, com carga concorrente, sem leitura do SQLite, rede ou renderização. Medir no dispositivo antes de planejar a comparação durante uma venda. Executar ambos em sequência acrescenta latência.
+
+- **Ordem.** No atual variaram B06, 10, 14, 27, 30, 31, 33, 39, 40 e 45 e os controles B10 e B30. B04, 05, 24, 25 e 43 tiveram problema de posição ou principal ausente. A posição é interna, sem selo ao cliente.
+- **Substituições.** De 112 opções anteriores, 17 reapareceram pelo mesmo preço, 60 ficaram elegíveis fora da seleção e 32 elegíveis acima da referência, sem atribuir a troca só ao preço. Em B07 saíram três por finalidade. Queixa intermediária isolada não pede automaticamente uma ocupacional ou Drive. Em 27 dos 42 casos com resultado em ambos, nenhuma combinação coincidiu.
+- **Sem resultado.** B13 exige foto, com R$ 800 e mínimo de R$ 1.399. B25 tem R$ 3.200 e iTop de R$ 2.856 mais R$ 720, total R$ 3.576. Mesmo dentro de 15% de margem, não há opção de referência dentro do valor para justificar o ganho. Manter o vendedor no controle da renegociação. B41 e B42 já não tinham composição técnica. Não relaxar requisitos.
+- **Preferências.** B02, 11 e 36 admitem opção acima do valor com ganho e alternativa dentro dele. Exceções à rigidez em B17 por azul obrigatório, B26 por laboratório solicitado e B37 por ausência de rígido elegível. Os controles que mudaram as opções novas foram B02, 11 e 12 em economia e B14 sem Precise. Nos demais nove, verificar a permanência das opções sem presumir que o parâmetro foi ignorado.
+- **Conferências.** Das 109 opções novas, 81 elegíveis, 24 parciais e quatro a confirmar. Rever B08/09 por adaptação, B20 por material da parafusada, B21 por peso e espessura, B22/43/44 pela grade conservadora, B23/24/31/40 por confirmação de grade e B36 por índice. Preservar alertas internos e impedir que uma pendência vire promessa de fabricação.
+
+#### Duas decisões antes da liberação
+
+1. **Empates.** Em 40 principais comparáveis, 30 caíram, nove mantiveram preço e B15 subiu. B01, só receita e loja equilibrada, tem 222 composições em 22 famílias na mesma primeira posição técnica, de R$ 719,88 a R$ 11.695. Venceu Go! de R$ 719,88 frente à LifeStyle 4 de R$ 5.295 anterior. O preço decide após as prioridades técnicas e comerciais empatadas. Avaliar usar o perfil da loja para desempatar dentro da faixa equivalente sem orçamento, preservando economia explícita, sem premiar preço alto como qualidade. Verificar B10, B21, B22, B24 e B46 antes e depois. Não extrapolar para faturamento real.
+2. **Mapa.** Prova adicional B01 com mapa sintético único da LifeStyle 4. O atual em modo de filtro retornou LifeStyle 4 e 4i. No novo, cobertura só para correspondência inequívoca, sem alterar as opções. Revisar a correspondência 4/4i e decidir se a cobertura deve desempatar famílias comprovadamente comparáveis. Ausência de geometria não prova incompatibilidade. O mapa sintético testa comportamento do código, sem validar precisão óptica.
+
+#### Ensaio e critérios de liberação
+
+A função local `src/lib/server/conventional-pilot.ts` recebe uma sessão previamente verificada. A comparação exige adesão explícita por empresa, loja e dispositivo. Em SQLite em memória, verificar edições autorizadas, configuração, retirada de catálogo, troca de dispositivo, pacote incompleto, inválido ou alterado durante o cálculo e desligamento. Configuração desatualizada ou edição revogada bloqueia a entrega. Se só faltar conhecimento, conservar o atual para todo o conjunto autorizado. O diagnóstico local contém identificadores técnicos, revisão, motivos e tempos. Nunca encaminhar o objeto de retorno inteiro ao cliente ou a logs.
+
+1. Antes de integrar, aprovar os dois pontos, repetir a bateria sem violações e revisar qualquer nova perda de resultado, divergência de preço ou mudança de laboratório rígido. Manter o pedido real sujeito às conferências. T08 continua reservado à Avançada.
+2. Em bancada, validar rota publicada, sessão, sincronização e expiração offline, preços locais, reabertura, troca de atendimento durante o cálculo e revogação. Descartar respostas antigas. Isolar o cálculo comparativo do caminho da venda. Medir p50 e p95 de ponta a ponta com comparação desligada e ligada.
+3. No PC, tablet e monitor físicos, testar três, duas, uma e zero opções, recálculo e comparação manual. Sem destaque de recomendação, orçamento, estrelas, rigidez ou alertas internos no monitor. Conferir com o vendedor os motivos, o preço do pedido e a estabilidade das posições.
+4. Somente após aprovação, começar com uma loja e um dispositivo identificados, em comparação interna. Revisar os primeiros resultados antes de liberar a apresentação nova. Interromper diante de preço incoerente, violação obrigatória, exposição de dados, resposta de outra sessão ou perda de atendimento. Remover adesão, descartar comparações em curso e refazer pelo atual com escopo autorizado. Não apagar atendimentos nem restaurar catálogos revogados. Validar o retorno antes de expandir.
+
+<a id="convencional-f"></a>
+## Motor convencional da Torre · etapa F · 16/12/2026
+
+Em `torre-neosmart/src/lib/server/conventional-eligibility.ts`, `presentConventional` monta a conferência do vendedor sobre a seleção comercial. `replayWithLegacyRanking` mantém também as recomendações anteriores para análise. A camada de apresentação vive em `src/lib/recommendation/conventional-presentation.ts` e os componentes em `src/components/tower/ConventionalPresentation.tsx`. A prévia usa exclusivamente a captura sintética congelada. Nenhuma ativação no fluxo de produção.
+
+1. **Posições.** Conferir identidade, preço integral, teto e presença da alternativa protegida. Com três, manter a principal no centro e a mais cara das outras duas primeiro. Com uma ou duas, principal primeiro. Com zero, remover a apresentação e orientar o profissional.
+2. **Vendedor.** Exibir motivo, alerta, valor de referência e excesso quando aplicável. Deixar a conferência detalhada e a consulta das outras opções elegíveis em segundo plano. A consulta é somente leitura. O botão de apresentar não depende de IA.
+3. **Cliente.** A projeção pública contém produto, variante, material, índice, tratamento, preço em centavos e explicação local. Preservar a mesma hierarquia visual e omitir papéis, estrelas, preferências comerciais, notas, orçamento e alertas financeiros. Quando há empate entre perfis, sinalizar que o perfil ainda será definido. Mostrar a diferença somente se o vendedor escolher duas posições distintas. Retirar a comparação sem recalcular o atendimento.
+4. **Sessão.** `createPresentationSession` invalida a operação anterior ao iniciar outra busca. Vincular atendimento, cliente, revisão de resultado e operação. A restauração de uma conferência serializada exige nova autorização de apresentação. A prévia exercita esse fluxo em memória. A integração com o banco local, IPC, confirmação do monitor e tablet físico permanece para a homologação. Não enviar ao monitor o objeto de conferência do vendedor.
+
+**Validação local.** Em `torre-neosmart`, usar `npm run test:lens-conventional`. Para gerar a demonstração, executar `node -r tsx/cjs tests/lens-calibration/build-presentation-demo.cjs <arquivo-novo.html>`. O HTML reúne as duas superfícies para inspeção interna, contém informações exclusivas do vendedor e não deve ser usado no monitor de atendimento. O ensaio `tests/lens-calibration/check-presentation-demo.cjs` recebe o arquivo como argumento do Electron e verifica nove casos em janela oculta e perfil temporário.
+
+<a id="convencional-e"></a>
+## Motor convencional da Torre · etapa E · 16/12/2026
+
+Em `torre-neosmart/src/lib/server/conventional-eligibility.ts`, `selectConventional` devolve a classificação técnica original e a seleção comercial interna. A política fica em `src/lib/recommendation/commercial-selection.ts`. Usar `commercial.targetIdentity` para reconhecer a principal e consultar a linha técnica da composição pela mesma identidade. As funções de cada item estão em `roles`. Uma composição pode acumular funções. A ordem de reserva é interna. A posição na tela fica para a etapa F.
+
+- **Preço integral por par.** Avaliar em centavos. Com referência flexível, preservar a melhor opção dentro do valor e admitir até 15% a mais por um benefício identificado. A faixa acima de 15% até 30% exige abertura expressa e serve somente como alternativa. Na calibração, quando nenhuma oferta cabe, falta a base de comparação para justificar aumento automático. Nesse caso devolver a opção mais próxima em `nearest` ao profissional. Teto absoluto e economia impedem ultrapassagem. Orçamento conjunto com armação, valor inválido e conflito de teto pedem esclarecimento.
+- **Cliente e loja.** Restringir laboratório ou marca obrigatória, respeitar recusas e diferenciar marca de laboratório. Usar até dois rígidos como conjunto. Preservar a alternativa externa com vantagem decisiva permitida. A preferência de tratamento permite manter o alvo parcial. Um requisito obrigatório passa pela elegibilidade. Entre opções comparáveis, desempatar por preferência do cliente, estrelas da edição e depois da família exata. Três estrelas são neutras e zero deixa a opção disponível. Sem valor, intenção de investimento ou modelo anterior, o perfil econômico da loja pode iniciar a busca por economia. Nenhuma vantagem por preço maior ou margem.
+- **Vagas.** Reservar orçamento e diferencial externo antes das opções livres. Buscar preferência, economia, continuidade e outro laboratório quando acrescentarem uma diferença útil. Limitar a duas composições por família salvo comparação explícita. Evitar duplicar configurações do mesmo desenho e preencher vagas sem motivo. Sem elegíveis, informar a causa. Registrar motivo de saída do rígido, preço, diferença para o valor, ganho e concessão associados à comparação.
+- **Integração pendente.** `commercialPolicy` aceita teto, orçamento incluindo armação, abertura excepcional, preferências e recusas, além de vínculos por edição e família. O leitor local reconhece algumas frases completas de teto. Confirmar entrada estruturada e persistência antes do piloto. A captura atual não identifica todas as marcas de distribuidores. Usar identificação explícita em `familyBrands` nos casos sem correspondência segura. Manter dados internos de preço e política comercial fora do monitor do cliente.
+
+**Controles reproduzíveis.** Executar `npm run test:lens-conventional` e `npm run test:lens-calibration` na Torre. Em B02, Amplus de R$ 899 com alternativa até R$ 800. B12 conserva alternativas incolores e registra o menor preço com foto. B13 exige foto e fica sem proposta automática. B16 preserva a Light e reserva a Amplus. B17 transfere o alvo à Amplus por exigência de filtro. B25 registra R$ 3.576 para revisão diante de R$ 3.200. B26 restringe o laboratório solicitado. O teste comercial também varia os limites por centavo, a ordem dos rígidos, estrelas, orçamento conjunto, marca própria e a reserva simultânea de orçamento e diferencial externo.
+
+<a id="convencional-d"></a>
+## Motor convencional da Torre · etapa D · 16/12/2026
+
+Em `torre-neosmart/src/lib/server/conventional-eligibility.ts`, usar `classifyConventional` para obter a preparação A a C e a lista `technical.candidates`. Cada linha referencia a composição completa e conserva as avaliações das variantes alternativas. `replayWithLegacyRanking` também devolve a apresentação do motor anterior para comparação interna. O fluxo da loja continua inalterado.
+
+**Como interpretar a ordem.** Em `src/lib/recommendation/technical-ranking.ts`, a política de índice em grau alto separa as exclusões em `technical.exclusions`. A primeira distinção entre as candidatas é a necessidade de confirmação por alcance, variante, altura insuficiente, grade conservadora ou ausência do conhecimento. Dentro de cada grupo, a nota considera somente as evidências aplicáveis. Pendências de montagem e coleta continuam visíveis. Não creditar benefício condicionado à personalização antes da confirmação.
+
+| Evidência | Referência interna de calibração |
+|---|---|
+| Prioridade explícita com diferencial documentado | 5 por efeito distinto |
+| Rotina com benefício pertinente na variante | 2 por dimensão |
+| Contexto de telas para filtro azul, material identificado para resistência ou índice na faixa da receita e armação | 1 por efeito. Usar faixas adjacentes perto da transição, com tolerância experimental de 0,55 na escala interna de índice |
+| Total de rotina e contexto | Até 4. Registrar as demais evidências mesmo quando o limite já tiver sido alcançado |
+| Continuidade, nível comercial, preço, estrelas, rigidez e D9 | Nenhum ponto |
+
+Os valores servem à comparação interna e ainda precisam de calibração no balcão. Após a nota, considerar preservação de tarefas, pedidos atendidos, AR completo, continuidade e revisão de repetição, condições de individualização e menor alcance suficiente. As posições técnicas iguais compartilham `rank`. A identidade completa ordena o empate de forma reproduzível. `tiedVariants` indica quando a primeira variante não tem vantagem sobre as demais. A etapa E deve preservar essa distinção, inclusive quando o cliente traz apenas a receita.
+
+**Justificativas.** Consultar `reasons` para origem, benefício, pontos efetivos e texto local, `unresolved` para prioridades sem vantagem demonstrada, `missingPreferences` para desejos não confirmados e `checks` para conferências. Uma característica documentada para a tarefa não comprova evolução sobre o par anterior. A referência direta entre desenhos permanece separada do vínculo comercial. Mesmo com mapa disponível, a cobertura só é registrada quando a geometria da família é inequívoca. A etapa D não dá pontos pelo mapa. A auditoria da geometria e a decisão sobre sua influência continuam pendentes.
+
+**Verificação.** Na Torre, executar `npm run test:lens-conventional` e `npm run test:lens-calibration`. Os controles em `tests/lens-calibration/ranking.test.cjs` incluem Smart para balanço, Top para contraste, empates da LifeStyle 4, telas, personalização, continuidade, índice, tratamentos e mapa. A bateria compara composição, posição técnica e desempate nas quatro ordens de leitura dos 46 casos e das 13 variações. A tela e as três posições comerciais ainda usam a política anterior.
+
+<a id="convencional-c"></a>
+## Motor convencional da Torre · etapa C · 16/12/2026
+
+Em `torre-neosmart/src/lib/recommendation/optical-activation.ts`, a ativação separa cobertura obrigatória, ganho solicitado, preservação e contexto de rotina. A lista de dimensões ativas contém cada efeito uma vez. Os sinais conservam a tarefa e a origem. O perfil não guarda o texto livre. D9 permanece descritiva. Ainda não há pontos por dimensão.
+
+- **Entrada atual.** Usar os sinais do formulário e do atendimento normalizado. A receita sozinha mantém cobertura geral em progressivas. Computador a partir de 3 h ativa D2. Leitura e celular a partir de 2 h cada podem ativar D3 uma única vez. Direção a partir de 2 h ativa D1. Duração, preço, idade, primeira multifocal, dificuldade genérica e preferências de tratamento não provam problemas de estabilidade, lateral, transição, postura ou contraste.
+- **Origem.** Para comparar a partir de um formulário, `conventionalInputFromForm` aceita a lista de atividades editadas. Um zero manual substitui o atalho daquela atividade. Em atendimentos já normalizados, usar as tags disponíveis sem reconstruir horas. O contrato atual não persiste a procedência de cada edição. A integração da interface continua futura.
+- **Relatos.** Regras locais reconhecem uma lista limitada de frases completas. Por exemplo, “vejo bem o monitor, mas preciso levantar o queixo” preserva D2, ativa D7 e pede conferir montagem. A leitura de observações é conservadora, sem serviço de IA novo. Sinais estruturados adicionais, satisfação anterior, variante confirmada e alcance podem ser fornecidos em `opticalContext` na comparação interna. Não há perguntas novas no tablet.
+- **Finalidade.** Pedir escritório separa o histórico de direção das necessidades deste par. Exigir longe no mesmo par conserva cobertura geral e pede revisão. Para 1,8 m, a variante de 1,5 m sai. Uma Haytek Office com 2 m e 4 m mantém ambas com 2 m primeiro. Uma oferta sem alcance documentado exige conferência.
+- **Variante.** Em `src/lib/server/conventional-eligibility.ts`, cada composição recebe evidências aplicáveis à variante, exigência de individualização, índice, material e recursos. O perfil registra contexto de armação, resistência e presença de dados de mapa. Disponibilidade do mapa não comprova geometria compatível. Manter a validação de geometria separada. A ausência de diferencial documentado continua neutra.
+- **Continuidade.** Resolver referência por edição e família disponíveis. A comparação é de desenho, sem inferir tratamento, variante ou satisfação pelo nome. A ligação direta PRO LIFE VI e OMEGALUX 4K funciona nas duas direções. A referência comercial LifeStyle 4 não herda essa continuidade. Mesmo desenho satisfatório pede preservação, repetição após insatisfação pede revisão. Sem uso comparável ou referência segura, a comparação fica em aberto. Recuperar edições históricas fora do conjunto local ainda depende de integração.
+
+Executar `npm run test:lens-conventional` e `npm run test:lens-calibration` na Torre. Os dez testes de `tests/lens-calibration/activation.test.cjs` incluem os gatilhos de rotina, contexto, queixa, altura e postura, alcance, evidência por variante, relações diretas e troca de finalidade. T07 agora usa o comparador interno. T08 continua reservado à Avançada. A apresentação de comparação ainda usa o ranking anterior. Na etapa D, separar evidência pertinente de ganho comprovado sobre o par anterior e impedir a soma repetida de sinônimos ou de níveis comerciais.
+
+<a id="convencional-ab"></a>
+## Motor convencional da Torre · etapas A e B · 16/12/2026
+
+Em `torre-neosmart/src/lib/server/conventional-eligibility.ts`, chamar `prepareConventional` com o catálogo local, as edições selecionadas, o atendimento e o leitor do conhecimento instalado. A função retorna entrada normalizada, catálogo temporário para classificação, composições em centavos, variantes possíveis, conferências e motivos de exclusão. `replayWithLegacyRanking` usa a classificação e a apresentação anteriores sobre esse recorte. Uso interno, sem mudança de tela, IPC, banco ou pedido. O caminho de produção permanece no motor anterior.
+
+1. Manter a idade ausente, distinguir plano de grau ausente, normalizar sinônimos e respeitar recusas. Avaliar a grade publicada de cada olho utilizável, incluindo as faixas segmentadas da Haytek. A faixa conservadora continua identificada quando falta grade multifocal. Filtrar variantes por ADD sem inventar um perfil. Uma queixa intermediária sozinha não autoriza retirar o longe.
+2. Separar disponibilidade de equipamento, credenciamento e medidas pendentes. A altura é uma conferência ligada à armação escolhida. Abaixo do mínimo, apontar o olho e revisar Short sem presumir que existe. Descartar medidas de outra armação. Sem leitor, sinalizar falta de conhecimento e impedir cálculo incompleto de iTop em alta miopia. Não homologar restrições específicas de desenho sem revisão válida.
+3. Respeitar vínculos de edição e tratamento. O preço final substitui a base. O adicional soma uma vez. Rejeitar composições ausentes, preços inválidos ou conflitantes e adicionais avulsos. A iTop Digital usa Ultra Light do mesmo catálogo, família, índice e tipo abaixo de −14,00 no meridiano negativo. Confirmar par assimétrico e restringir eventual dispensa à oferta do atendimento. A interface ainda não coleta essa autorização.
+4. OMEGALUX e PRO LIFE sob demanda. FOTO genérico não comprova marca. AR Blue exige confirmação quando o filtro é obrigatório ou recusado. Distinguir No-Risk simples de BlueControl e Gamavision 4K de Vision.
+
+Executar `npm run test:lens-conventional` na Torre. O leitor local valida as sete revisões congeladas antes dos recortes. Comparar o conjunto de composições em quatro ordenações para os 46 atendimentos e as 13 variações, total de 236 preparações. Conferir a saída do ranking anterior na ordem original dos 46 casos. A estabilidade testada nas quatro ordens é a das composições. A estabilidade das posições será avaliada nas etapas posteriores. Preservar a referência de `npm run test:lens-calibration`.
+
+Resultado sobre a captura de 16/12. B41 e B42 continuam sem solução compatível. Na ordem original, quatro casos mudaram de oferta, preço ou posição em relação a `baseline.json`.
+
+| Caso | Resultado e revisão |
+|---|---|
+| B06 | A Haytek Office permanece elegível e central. Entram Interview e Kodak Softwear. Conferir alcance na etapa C |
+| B07 | As três opções anteriores saíram por finalidade. A queixa intermediária sem pedido de escritório passa a receber multifocais de uso geral |
+| B20 | As três opções anteriores continuam elegíveis e com os mesmos preços. O ranking anterior troca a primeira. Rever a influência do conjunto de candidatas e o material da parafusada na calibração |
+| B25 | Mesma iTop com Trio Easy Clean. R$ 2.856 mais R$ 720 por par, total de R$ 3.576. A diferença de R$ 376 sobre o orçamento ainda precisa de tratamento comercial |
+
+B31 preserva os identificadores e informa No-Risk embutido sem atribuir BlueControl. T07 foi atendido na etapa C e T08 depende da ordenação avançada. Antes do piloto, integrar o leitor local e as condições reais de pedido ao fluxo do dispositivo, validar a comparação completa, os tempos e as telas físicas.
+
+<a id="bateria-torre"></a>
+## Bateria reproduzível da Neosmart · 16/12/2026
+
+Executar **`npm run test:lens-calibration`** no repositório `torre-neosmart` com as dependências instaladas. Execução de referência em Node 22.24.0 e tsx 4.23.1, sobre a árvore local de desenvolvimento da Torre, que incluía mudanças ainda sem commit. Os testes são locais, sem abrir Electron, sem credenciais, rede, IA, dispositivo ou banco operacional. Nenhuma mudança no algoritmo faz parte desta etapa.
+
+| Identificação | O que é verificado |
+|---|---|
+| B01 a B46 | Formulário de política 2 e motor real. Oferta, tratamento, preço em centavos, papel e ordem. Repetir na ordem da captura, em ordem inversa e sem rigidez com estrelas neutras. Registrar quantidade e resumo da lista de candidatas antes da seleção por diversidade |
+| C02, C05, C06, C07, C08, C10 a C14, C22, C24 e C30 | Treze intervenções. Antes e depois em ordem da captura, inversa, ID crescente e ID decrescente. Confirmar que o controle preserva a receita, as exigências e o orçamento |
+| T01 a T16 | [Critérios técnicos](#cenarios) com verificações de formulário, contrato, catálogo e comportamento já observável. Os cenários pendentes aparecem como TODO. O sucesso de uma verificação parcial não comprova a homologação de todas as regras de produto |
+
+O bloco B/C faz **242 chamadas** de atendimento (46 × 3 + 13 × 4 × 2) e 46 consultas de candidatas. Os controles reaproveitam os resultados da execução do bloco e não disparam outro conjunto duplicado. As sondagens T são adicionais. Para executar só um caso, por exemplo B06, usar `node --require tsx/cjs --test --test-name-pattern=B06 tests/lens-calibration/counter.test.cjs`. Para os técnicos, usar `node --require tsx/cjs --test tests/lens-calibration/technical.test.cjs`.
+
+### Como interpretar as referências
+
+Na pasta `tests/lens-calibration`, `reference.json` conserva as descrições e saídas da rodada histórica. `catalog.json.gz` contém os seis conjuntos operacionais da captura de catálogos globais e os sete pacotes ópticos. Os custos foram removidos e o SHA-256 do conteúdo descompactado é conferido na abertura. `capture.cjs` prepara os arquivos a partir do MB Optical, somente para uma nova captura deliberada. Nunca usar dados de clientes. O ensaio normal independe do checkout do MB Optical.
+
+Os formulários originais completos e a ordenação da consulta histórica não estavam disponíveis. `cases.cjs` reconstrói os perfis e recortes descritos. Usa a Hoya sem PRO LIFE no grupo padrão, nenhuma Track ou XR Pro na Essilor, e a edição Hoya com PRO LIFE no B23. Não mistura as duas Hoya. B08 e B09 mantêm Top anterior e o segundo informa duas trocas. A entrada atual pode descartar campos ocultos. B23 compara 1,53 No Risk na VI, 1,56 Easy Clean na 4K e 1,50 No-Risk BlueControl na LifeStyle. B24 usa somente Gamalab, sem rigidez adicional, interpretação compatível com a saída histórica sem papel de alvo. B25 restringe a iTop. B33 preserva eixo desconhecido. B46 mantém rigidez Haytek e quatro estrelas. Esses recortes são hipóteses de reconstrução quando o registro não era explícito.
+
+`baseline.json` congela uma nova observação, separada das decisões desejadas. A comparação histórica usa família, valor, ordem e presença de (P), pois o registro de 2026 não conservava todos os identificadores. **40 de 46** resultados coincidiram na ordem da nova captura. B06, B10, B30, B31 e B39 coincidiram ao inverter as ofertas. B45 conservou a principal de R$ 1.269 mas não reproduziu o trio antigo nas quatro ordenações ensaiadas. Foram 33 trios, duas duplas, nove opções únicas e duas listas vazias. Nove resultados mudaram com inversão e 34 com neutralização comercial. Em C06, retirar a referência anterior e as famílias de direção manteve Office nas quatro ordenações.
+
+### Critérios para evoluir o motor
+
+O teste de repetição identifica mudanças, inclusive correções desejáveis. Revisar cada divergência contra o critério de produto antes de substituir uma referência. Conservar o histórico original. `replay.cjs --capture` cria a referência somente se o arquivo de destino não existir. A comparação neutra continua sendo convencional.
+
+T03 evidencia a entrada de Drive no atendimento de escritório. T11 expõe a pronta entrega das marcas próprias. T12 compara R$ 2.856 e R$ 3.576, incluindo o risco de vender Ultra Light avulso. T13 detecta a identificação de Gamavision 4K como Vision. T05 a T08 contêm verificações dos dados disponíveis e aguardam as funções de pedido, medidas, continuidade e ranking avançado. O futuro adaptador de teste em `LENS_CALIBRATION_ADAPTER` deve expor uma função assíncrona recebendo o número do cenário e a entrada, com as respostas indicadas em `technical.test.cjs`. Não usar um retorno fixo para satisfazer os exemplos. Antes de encerrar a etapa correspondente, substituir cada pendência por uma asserção sobre o comportamento real.
+
 <a id="plano"></a>
 ## Plano de implementação · 16/12/2026
 
-**Estado** — proposta técnica para revisão. As decisões de produto registradas acima orientam o plano. Nenhuma etapa de implementação ou homologação foi executada nesta rodada.
+**Estado** — proposta técnica de 16/12, originalmente sem implementação. O [registro do piloto](#piloto-optico) distingue o que já foi implementado das etapas futuras.
 
 ### 1. Compartilhamento do conhecimento óptico
 
@@ -1467,6 +2123,66 @@ Na Neosmart, começar por `src/lib/server/lens-recommendation.ts`, `src/lib/serv
 
 ### Sequência de trabalho
 
-Seguir os marcos do [plano proposto](#plano). A próxima etapa depende de autorização para iniciar a implementação. Registrar aqui o resultado de cada marco, alterações de direção e pendências reais.
+Seguir os marcos do [plano proposto](#plano). Registrar aqui o resultado de cada marco, alterações de direção e pendências reais.
+
+<a id="piloto-optico"></a>
+### 16/12/2026 · Contrato piloto implementado no MB Optical
+
+A pedido do usuário, começamos pela estrutura compartilhada. O módulo `src/lib/optical-knowledge` separa as descrições dos vínculos por edição. O escopo `pilot` restringe o estudo às famílias abaixo. Oferta fora da amostra devolve conhecimento ausente. Isso não determina inelegibilidade.
+
+| Edição conferida em leitura | Famílias | Ofertas | Composições |
+|---|---|---:|---:|
+| HOYA Novembro 2026 | LifeStyle 4, 4i e WorkSmart Room | 171 | 171 |
+| Essilor Setembro 2026 | Varilux XR Design, incluindo quatro Lite | 70 | 70 |
+| Haytek PVO Novembro 2026 MKP 6 | Easy e Light | 40 | 200 |
+| Total | 6 | 281 | 441 |
+
+**Validação local.** O leitor portátil e o módulo de origem devolveram descrições iguais nas 441 composições com o filtro real `restrictCatalogVersions` da Neosmart, tanto no recorte da carga múltipla quanto na carga individual. A carga individual omite a edição dos tratamentos. O leitor aceita essa lacuna somente com uma origem única, vínculo exato e resumo técnico compatível. A descrição compartilhada não contém preços nem dados de clientes.
+
+- A LifeStyle mantém três alternativas sem atribuir um perfil à oferta. A 4i condiciona o benefício à montagem individual. Em Room, +1,00 nos dois olhos deixa apenas 400.
+- As quatro colorações Lite usam IDs específicos. Verniz HC isolado permanece sem AR.
+- A grade exportada da Easy 1,61 já representa o limite de soma por faixas. Com apoio +1,00, a faixa de −8,00 admite cilindro plano e rejeita −0,25. Passaram também −7,75 com −0,25 e +5,00 com −3,00. Não aplicar uma segunda regra. Light 1,56 com AR Azul manteve preço final de R$ 1.019,88 no catálogo operacional e não recebeu filtro azul pela cor residual.
+
+**Reprodução no MB Optical**
+
+1. `node --require tsx/cjs --test tests/optical-knowledge.test.cjs` executa os testes sintéticos sem credenciais.
+2. `node --env-file=.env.local --require tsx/cjs scripts/optical-pilot.ts` consulta somente os três catálogos globais. Para execução offline, omitir a opção de ambiente e passar o caminho do JSON retornado por `loadRecommendationCatalogMulti` como último argumento. O gerador grava esquema, manifesto, pacotes e leitor local em `tmp/optical-pilot`. O leitor requer Node e Zod 4 e deve acompanhar o aplicativo. Nunca executar código recebido por sincronização.
+3. `node --require tsx/cjs scripts/verify-optical-pilot.cjs ../torre-neosmart tmp/optical-sample-dec16.json tmp` reproduz a comparação com os recortes locais desta rodada. O último diretório é opcional e contém as consultas individuais `optical-single-<fabricante>.json`. As capturas temporárias não são distribuídas.
+
+**Limites.** A revisão é identificada por SHA-256 do JSON canônico com chaves ordenadas. Uma divergência técnica exige revisar o vínculo antes de atualizar o resumo em `pilot.ts`. Preços ficam fora desse resumo. O manifesto ainda é local e precisará de origem autenticada. A evidência inicial é uma síntese por desenho. Faltam a edição por atributo, a cobertura das demais famílias, a persistência na Torre e a validação física. Não houve alteração do banco, do payload v1, do ranking ou das telas.
+
+<a id="distribuicao-optica"></a>
+### 16/12/2026 · Distribuição autenticada e leitura offline
+
+**Implementado nos dois repositórios.** A rota complementar `GET /api/tower/device/optical-knowledge` autentica o dispositivo e verifica se as edições solicitadas ainda estão publicadas. A sessão identifica empresa, loja e dispositivo. A seleção explícita segue a configuração v1. A rota omite o conteúdo das revisões conhecidas. Na primeira implementação, a origem era o código. A etapa seguinte substituiu essa origem pela consulta ao Supabase.
+
+Na Neosmart, `electron/main.cjs` chama `optical-knowledge.cjs` na instalação ou atualização do catálogo operacional. A descoberta não solicita pacotes. O leitor `electron/optical-reader.cjs` acompanha o aplicativo. Para alterá-lo, regenerar `reader.cjs` com o gerador do MB Optical, atualizar a cópia identificada na Neosmart e repetir o ensaio entre os dois projetos. Os downloads contêm somente dados.
+
+A tabela local `tower_local_optical_knowledge` usa a proteção já configurada para o SQLite. A gravação ocorre na mesma transação do snapshot. A leitura interna por `getOpticalKnowledge(scope)` confere a seleção efetiva e os resumos técnicos antes de permitir `describe(edition, offer, treatment)`. Não há envio da base ao tablet. O chamador deve obter o escopo da sessão autorizada. Em falha temporária, só reaproveitar uma cópia compatível. A remoção confirmada de edição impede seu uso. A ausência de conteúdo válido mantém a operação v1.
+
+**Ensaio local.** No MB Optical, executar `node --require tsx/cjs --test tests/optical-*.test.cjs` e `node --require tsx/cjs scripts/verify-optical-distribution.cjs ../torre-neosmart tmp/optical-sample-dec16.json`. O ensaio usa a rota real com serviço Supabase simulado, credencial fictícia, catálogo capturado e SQLite descartável. Foram três pacotes na primeira consulta, zero na segunda e 441 composições iguais após reabrir o banco. Na Neosmart, `node --test tests/optical-knowledge.test.mjs tests/tower-local-database.test.mjs` cobre também proteção simulada, isolamento, corrupção, interrupção de transação e remoção. Não houve conexão à TFT nem publicação. Faltam homologação em rede, proteção nativa do Windows e validação no EXE instalado.
+
+<a id="supabase-optico"></a>
+### 16/12/2026 · Conhecimento óptico no Supabase e distribuição
+
+**Estado confirmado.** A migração `20261216180000_optical_knowledge.sql` foi aplicada e registrada no Supabase. A carga inicial gravou dez publicações. Sete atendem ao leitor ampliado, com 170 vínculos de família entre edições, incluindo a sobreposição Hoya. Três preservam o piloto anterior, com seis vínculos. Há 151 revisões de desenho considerando os dois formatos. Esse número inclui diferenças de evidência e de formato. Não equivale à quantidade de produtos distintos.
+
+| Estrutura privada em `optical_knowledge` | Função |
+|---|---|
+| `design_revisions` | Conteúdo do desenho, variantes e fontes, reutilizado quando o SHA-256 do conteúdo é igual |
+| `publications` | Histórico por edição e leitor, motivo, data, usuário de banco, referências técnicas e tratamentos |
+| `publication_designs` | Revisões exatas dos desenhos de cada publicação e sua ordem |
+| `family_links` | Família comercial, desenho, variantes e exceções por oferta |
+
+O servidor autentica a Torre e chama `read_tower_optical_packages` com as edições solicitadas, o leitor e os hashes conhecidos. A função verifica o estado publicado do catálogo e escolhe a última revisão do formato solicitado. Somente o serviço do servidor tem permissão de execução entre os papéis da aplicação. A rota valida o formato, a edição e o resumo antes de entregar os dados. Sem credenciais no pacote. Se a consulta falhar, o servidor não retorna a antiga carga em código. A Torre segue a política local de compatibilidade e autorização.
+
+**Manutenção editorial.** A ferramenta atual é administrativa por linha de comando. Não há tela de edição. Usar `node --env-file=.env.local --require tsx/cjs scripts/optical-publication.cjs` com as opções abaixo, em ambiente autorizado.
+
+1. Para corrigir uma descrição, exportar a revisão em uso com `--export <id-da-edição> --output tmp/revisao.json`. O leitor padrão é 2. Guardar o hash retornado. Revisar evidência, data e condições do desenho. Manter os identificadores comerciais e o resumo técnico se o catálogo estiver inalterado.
+2. Ensaiar com `--file tmp/revisao.json --expected <hash-anterior> --reason "Motivo da revisão"`. A ferramenta confere os vínculos no catálogo, testa a leitura e reverte a transação. Para publicar, repetir com `--apply`. Uma revisão concorrente divergente impede sobrescrita. Para voltar ao conteúdo anterior, republicar a cópia conferida como nova revisão, preservando o histórico.
+3. Uma revisão fixa seus desenhos. Se o mesmo ajuste for válido em outras edições, revisar e publicar cada uma explicitamente. Um reajuste de preço cria outra edição comercial. Reutilizar os desenhos realmente mantidos, conferir os novos IDs, variantes, grades e tratamentos e recalcular `technicalHash` com o catálogo de destino. Para a primeira publicação da edição, omitir `--expected`. O lojista continua escolhendo quando instalar essa tabela.
+4. `--bootstrap` destina-se à instalação inicial. A repetição não cria duplicatas e não restaura o conteúdo de código sobre revisões posteriores. A publicação administrativa de dados compatíveis independe de novo build após a entrega da rota. Alterações no formato ou nas regras do motor exigem compatibilização de software.
+
+**Validação.** O teste descartável PostgreSQL em `tests/optical-supabase.test.cjs` usa PGlite do ambiente de testes (`npm run test:wallet:setup`). Exercita histórico, permissões, atualização concorrente, vínculo incorreto e arquivamento. Na integração com dados reais, acrescentar `--env-file=.env.local` ao Node e `--read-db` ao fim do comando de integração de cada leitor. A função real no Supabase forneceu sete pacotes e depois zero para o leitor ampliado, com 7.435 leituras conferidas offline. O piloto recebeu três e depois zero, com 441 leituras. A autenticação de dispositivo foi simulada e o SQLite era descartável. Uma revisão Hoya foi ensaiada com rollback e o hash original foi reconferido. A migração e a carga no banco não publicam o aplicativo nem atualizam os dispositivos instalados.
 
 **Frase para retomar em outra conversa** — “Retome o Conhecimento Óptico pelo documento central e continue da próxima ação registrada. Preserve as decisões aprovadas e diferencie as propostas ainda abertas.”

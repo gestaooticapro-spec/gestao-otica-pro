@@ -7,7 +7,7 @@ import type { Json } from '@/lib/database.types'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 
-const TRAY_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{15,119}$/
+import { TRAY_ID_PATTERN } from '@/lib/nfc-login'
 
 type NfcDatabase = {
   public: {
@@ -156,7 +156,7 @@ export type TrayContextResult = {
     | 'CRIAR_BANDEJA'
     | 'PRONTO'
   requireAuth?: boolean
-  canSendWhatsApp?: boolean
+  pickupWhatsApp?: 'login' | 'denied' | 'error' | 'no_phone' | 'ready'
 }
 
 type ActionResult = {
@@ -313,13 +313,13 @@ async function requireAuthenticatedStoreUser(
   return { success: true }
 }
 
-async function canSendStoreWhatsApp(storeId: number): Promise<boolean> {
+async function getPickupAccess(storeId: number): Promise<'login' | 'denied' | 'error' | 'allowed'> {
   const supabase = createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (!user) return false
+  if (!user) return 'login'
 
   const supabaseAdmin = createNfcAdminClient()
   const { data: profile, error: profileError } = await supabaseAdmin
@@ -330,14 +330,14 @@ async function canSendStoreWhatsApp(storeId: number): Promise<boolean> {
 
   if (profileError) {
     console.error('[NFC] Falha ao validar sessão para WhatsApp:', profileError)
-    return false
+    return 'error'
   }
 
-  if (!profile) return false
+  if (!profile) return 'denied'
 
   const isAllowed = NFC_WHATSAPP_ROLES.includes(profile.role ?? '')
   const hasStoreAccess = profile.role === 'admin' || Number(profile.store_id) === storeId
-  return isAllowed && hasStoreAccess
+  return isAllowed && hasStoreAccess ? 'allowed' : 'denied'
 }
 
 async function loadOsContactForWhatsApp(
@@ -381,6 +381,7 @@ async function loadOsContactForWhatsApp(
     return null
   }
 
+  if (!customer) return null
   let dependenteName: string | null = null
   if (osRow.dependente_id) {
     const { data: dependente, error: dependenteError } = await supabaseAdmin
@@ -402,7 +403,7 @@ async function loadOsContactForWhatsApp(
 
   return {
     customer_name: customer?.full_name || null,
-    customer_phone: customer?.fone_movel || customer?.phone || null,
+    customer_phone: customer.fone_movel?.trim() || customer.phone?.trim() || null,
     dependente_name: dependenteName,
   }
 }
@@ -510,14 +511,18 @@ export async function getTrayContext(
   }
 
   const isReadyPickup = Boolean(nextAction && READY_PICKUP_ACTIONS.includes(nextAction))
-  const canSendWhatsApp = isReadyPickup ? await canSendStoreWhatsApp(storeId) : false
-  if (canSendWhatsApp) {
+  const access = isReadyPickup ? await getPickupAccess(storeId) : undefined
+  let pickupWhatsApp: TrayContextResult['pickupWhatsApp']
+  if (access === 'allowed') {
     const contact = await loadOsContactForWhatsApp(osData.id, storeId)
+    pickupWhatsApp = !contact ? 'error' : contact.customer_phone ? 'ready' : 'no_phone'
     if (contact) {
       os.customer_name = contact.customer_name
       os.customer_phone = contact.customer_phone
       os.dependente_name = contact.dependente_name
     }
+  } else {
+    pickupWhatsApp = access
   }
 
   return {
@@ -525,7 +530,7 @@ export async function getTrayContext(
     tray: typedTray,
     os,
     nextAction,
-    canSendWhatsApp,
+    pickupWhatsApp,
   }
 }
 

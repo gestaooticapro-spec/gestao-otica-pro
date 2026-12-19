@@ -145,6 +145,22 @@ export interface Database {
         Relationships: []
       }
 
+      tower_settings_links: {
+        Row: {
+          device_id: string
+          tenant_id: string
+          store_id: number
+          user_id: string
+          token_hash: string
+          revision: string
+          expires_at: string
+          phase: string
+          payload: Json
+        }
+        Insert: Database['public']['Tables']['tower_settings_links']['Row']
+        Update: Partial<Database['public']['Tables']['tower_settings_links']['Row']>
+        Relationships: []
+      }
       tower_devices: {
         Row: {
           id: string
@@ -1477,7 +1493,11 @@ export interface Database {
           created_by_name: string | null
           prescription_snapshot: Json | null
           notes: string | null
-          status: 'queued' | 'downloaded' | 'cancelled'
+          interview: Json | null
+          interview_revision: number
+          revision_pending: boolean
+          revision_receipt: string | null
+          status: 'draft' | 'queued' | 'downloaded' | 'cancelled'
           downloaded_at: string | null
           downloaded_by_device_id: string | null
           claimed_updated_at: string | null
@@ -1494,7 +1514,11 @@ export interface Database {
           created_by_name?: string | null
           prescription_snapshot?: Json | null
           notes?: string | null
-          status?: 'queued' | 'downloaded' | 'cancelled'
+          interview?: Json | null
+          interview_revision?: number
+          revision_pending?: boolean
+          revision_receipt?: string | null
+          status?: 'draft' | 'queued' | 'downloaded' | 'cancelled'
           downloaded_at?: string | null
           downloaded_by_device_id?: string | null
           claimed_updated_at?: string | null
@@ -1511,7 +1535,11 @@ export interface Database {
           created_by_name?: string | null
           prescription_snapshot?: Json | null
           notes?: string | null
-          status?: 'queued' | 'downloaded' | 'cancelled'
+          interview?: Json | null
+          interview_revision?: number
+          revision_pending?: boolean
+          revision_receipt?: string | null
+          status?: 'draft' | 'queued' | 'downloaded' | 'cancelled'
           downloaded_at?: string | null
           downloaded_by_device_id?: string | null
           claimed_updated_at?: string | null
@@ -2613,6 +2641,14 @@ export interface Database {
       [_ in never]: never
     }
     Functions: {
+      read_tower_editorial: {
+        Args: { p_known: string }
+        Returns: Json
+      }
+      read_tower_optical_packages: {
+        Args: { p_editions: string[]; p_reader: number; p_known: string[] }
+        Returns: Json
+      }
       finish_whatsapp_redesign_shadow_turn: {
         Args: { p_turn_id: string; p_metadata: Json }
         Returns: Json

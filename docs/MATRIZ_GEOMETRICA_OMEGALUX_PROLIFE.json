@@ -1,0 +1,237 @@
+{
+  "entries": [
+    {
+      "title": "OMEGALUX IN",
+      "design": "omegalux.in",
+      "variants": [
+        "base"
+      ],
+      "sequence": {
+        "group": "omegalux.general",
+        "level": 1
+      },
+      "bindings": [
+        {
+          "edition": "af321a2b-6850-4d39-a70d-541e4d74a9ce",
+          "family": "a5fa3a98-f005-44a7-8cc9-7933952983a7"
+        }
+      ],
+      "offers": 22,
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "estimated",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "historicalComparison": {
+        "reference": "Varilux Liberty 3.0",
+        "samePins": true,
+        "iou": 100.0,
+        "byZone": [
+          100.0,
+          100.0,
+          100.0
+        ],
+        "oldWidths": [
+          95.189,
+          50.095,
+          39.715
+        ],
+        "addedWindowPP": 0.303,
+        "overlapWindowPP": 0.419
+      },
+      "dimensions": {
+        "G1": 95.189,
+        "G2": 50.095,
+        "G3": 39.715,
+        "G4": "shared-curves",
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          55.0,
+          17.56,
+          27.441
+        ]
+      }
+    },
+    {
+      "title": "OMEGALUX DIGITAL",
+      "design": "omegalux.digital",
+      "variants": [
+        "base"
+      ],
+      "sequence": {
+        "group": "omegalux.general",
+        "level": 2
+      },
+      "bindings": [
+        {
+          "edition": "af321a2b-6850-4d39-a70d-541e4d74a9ce",
+          "family": "c97a2035-12f7-4a1a-aebd-0b1b8752073b"
+        }
+      ],
+      "offers": 21,
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "estimated",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "historicalComparison": {
+        "reference": "Varilux Comfort Max",
+        "samePins": true,
+        "iou": 100.0,
+        "byZone": [
+          100.0,
+          100.0,
+          100.0
+        ],
+        "oldWidths": [
+          95.214,
+          58.65,
+          49.053
+        ],
+        "addedWindowPP": 0.293,
+        "overlapWindowPP": 0.063
+      },
+      "dimensions": {
+        "G1": 95.214,
+        "G2": 59.005,
+        "G3": 49.053,
+        "G4": "shared-curves",
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          50.607,
+          18.677,
+          30.716
+        ]
+      }
+    },
+    {
+      "title": "OMEGALUX 4K",
+      "design": "omegalux.4k",
+      "variants": [
+        "base"
+      ],
+      "relation": {
+        "target": "prolife.vi",
+        "kind": "direct"
+      },
+      "sequence": {
+        "group": "omegalux.general",
+        "level": 3
+      },
+      "bindings": [
+        {
+          "edition": "af321a2b-6850-4d39-a70d-541e4d74a9ce",
+          "family": "ae5c018b-7b78-4a86-b912-01e099646d0c"
+        }
+      ],
+      "offers": 22,
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "estimated",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "historicalComparison": {
+        "reference": "PRO LIFE VI",
+        "samePins": false,
+        "iou": 97.128,
+        "byZone": [
+          100.0,
+          92.162,
+          92.535
+        ],
+        "oldWidths": [
+          100.0,
+          94.92,
+          65.024
+        ],
+        "addedWindowPP": 0.566,
+        "overlapWindowPP": 1.68
+      },
+      "dimensions": {
+        "G1": 100.0,
+        "G2": 98.663,
+        "G3": 65.838,
+        "G4": "shared-curves",
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          47.957,
+          20.529,
+          31.513
+        ]
+      }
+    },
+    {
+      "title": "PRO LIFE VI",
+      "design": "prolife.vi",
+      "variants": [
+        "base"
+      ],
+      "relation": {
+        "target": "hoya.lifestyle.4",
+        "kind": "commercial"
+      },
+      "bindings": [
+        {
+          "edition": "46c7c21c-6fb8-4e8b-b6c7-3350468e05bc",
+          "family": "f249f7c5-b2d3-4d01-89fb-0067ace67b18"
+        }
+      ],
+      "offers": 54,
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "estimated",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "historicalComparison": {
+        "reference": "Hoyalux iD LifeStyle 4",
+        "samePins": true,
+        "iou": 100.0,
+        "byZone": [
+          100.0,
+          100.0,
+          100.0
+        ],
+        "oldWidths": [
+          100.0,
+          98.663,
+          65.838
+        ],
+        "addedWindowPP": 0.675,
+        "overlapWindowPP": 1.073
+      },
+      "dimensions": {
+        "G1": 100.0,
+        "G2": 98.663,
+        "G3": 65.838,
+        "G4": "shared-curves",
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          47.957,
+          20.529,
+          31.513
+        ]
+      }
+    }
+  ],
+  "source": "torre-geometry-audit.json",
+  "sha256": "42eb5736b2473ed95a59009e458d9658f903d9f1662406c6eabfefb58acf8ad9",
+  "policy": "Preservar contornos individuais. Referência direta da 4K é PRO LIFE VI. Relação comercial com LifeStyle 4 sem herança transitiva. G1–G3 na janela da Torre, G5 sem aro de fabricante confirmado.",
+  "comparison4kAfter": 97.295,
+  "illustrationRevision": "A ilustração da 4K usa os mesmos contornos e divisões da PRO LIFE VI. As comparações históricas preservam o desenho anterior."
+}

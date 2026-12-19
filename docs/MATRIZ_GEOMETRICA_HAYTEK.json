@@ -1,0 +1,1197 @@
+{
+  "frame": [
+    [
+      110.0,
+      184.0
+    ],
+    [
+      112.0,
+      150.0
+    ],
+    [
+      118.0,
+      125.0
+    ],
+    [
+      134.0,
+      108.0
+    ],
+    [
+      158.0,
+      94.0
+    ],
+    [
+      200.0,
+      81.0
+    ],
+    [
+      255.0,
+      73.0
+    ],
+    [
+      315.0,
+      70.0
+    ],
+    [
+      380.0,
+      70.0
+    ],
+    [
+      473.0,
+      75.0
+    ],
+    [
+      535.0,
+      81.0
+    ],
+    [
+      578.0,
+      91.0
+    ],
+    [
+      613.0,
+      103.0
+    ],
+    [
+      640.0,
+      120.0
+    ],
+    [
+      658.0,
+      140.0
+    ],
+    [
+      668.0,
+      160.0
+    ],
+    [
+      672.0,
+      185.0
+    ],
+    [
+      670.0,
+      218.0
+    ],
+    [
+      664.0,
+      253.0
+    ],
+    [
+      654.0,
+      287.0
+    ],
+    [
+      637.0,
+      329.0
+    ],
+    [
+      615.0,
+      371.0
+    ],
+    [
+      596.0,
+      400.0
+    ],
+    [
+      575.0,
+      422.0
+    ],
+    [
+      551.0,
+      438.0
+    ],
+    [
+      522.0,
+      451.0
+    ],
+    [
+      483.0,
+      462.0
+    ],
+    [
+      430.0,
+      471.0
+    ],
+    [
+      380.0,
+      474.0
+    ],
+    [
+      324.0,
+      471.0
+    ],
+    [
+      275.0,
+      464.0
+    ],
+    [
+      235.0,
+      454.0
+    ],
+    [
+      206.0,
+      440.0
+    ],
+    [
+      180.0,
+      416.0
+    ],
+    [
+      158.0,
+      382.0
+    ],
+    [
+      136.0,
+      332.0
+    ],
+    [
+      122.0,
+      279.0
+    ],
+    [
+      114.0,
+      235.0
+    ],
+    [
+      110.0,
+      184.0
+    ]
+  ],
+  "entries": [
+    {
+      "title": "Haytek Go!",
+      "design": "haytek.go",
+      "use": "progressive",
+      "sequence": {
+        "group": "haytek.general",
+        "level": 1
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "edition": "48c46dda-9ff1-44ca-8e7d-f7849fa16f33",
+          "family": "0e1925e6-5d02-4d40-9a64-f4d88800b6f5"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "dimensions": {
+        "G1": 98.122,
+        "G2": 69.739,
+        "G3": 38.461,
+        "G4": {
+          "seams": [
+            35,
+            65
+          ],
+          "rise": 1.5
+        },
+        "G5": 22.208,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          46.447,
+          32.618,
+          20.935
+        ]
+      },
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "origin": {
+        "file": "haytek GO.jpg",
+        "sha256": "0042d9f967e7ccab022e1ab83ee57c8a0771b46a312ea9fe962396c09869489d",
+        "offset": [
+          0,
+          0
+        ],
+        "left": [
+          [
+            90,
+            244
+          ],
+          [
+            145,
+            255
+          ],
+          [
+            194,
+            270
+          ],
+          [
+            232,
+            285
+          ],
+          [
+            260,
+            300
+          ],
+          [
+            282,
+            319
+          ],
+          [
+            291,
+            338
+          ],
+          [
+            292,
+            351
+          ],
+          [
+            286,
+            365
+          ],
+          [
+            267,
+            402
+          ],
+          [
+            240,
+            470
+          ]
+        ],
+        "right": [
+          [
+            690,
+            250
+          ],
+          [
+            623,
+            264
+          ],
+          [
+            563,
+            279
+          ],
+          [
+            526,
+            294
+          ],
+          [
+            493,
+            312
+          ],
+          [
+            478,
+            325
+          ],
+          [
+            470,
+            340
+          ],
+          [
+            471,
+            355
+          ],
+          [
+            495,
+            410
+          ],
+          [
+            520,
+            470
+          ]
+        ]
+      },
+      "comparison": {
+        "overlapPct": 1.259,
+        "iou": 91.775,
+        "oldWidths": [
+          100.0,
+          72.5,
+          35.194
+        ],
+        "minWidth": 31.8
+      },
+      "sensitivity": [
+        [
+          98.122,
+          68.671,
+          37.393,
+          22.85
+        ],
+        [
+          98.122,
+          69.739,
+          38.461,
+          22.208
+        ],
+        [
+          98.122,
+          70.807,
+          39.529,
+          21.571
+        ]
+      ]
+    },
+    {
+      "title": "Haytek Light",
+      "design": "haytek.light",
+      "use": "progressive",
+      "sequence": {
+        "group": "haytek.general",
+        "level": 2
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "edition": "48c46dda-9ff1-44ca-8e7d-f7849fa16f33",
+          "family": "286fb31f-3db0-4278-abc5-77c2990ec319"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "dimensions": {
+        "G1": 98.122,
+        "G2": 87.24,
+        "G3": 42.948,
+        "G4": {
+          "seams": [
+            35,
+            65
+          ],
+          "rise": 1.5
+        },
+        "G5": 17.984,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          44.055,
+          33.981,
+          21.964
+        ]
+      },
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "origin": {
+        "file": "haytek Light.jpg",
+        "sha256": "c6e1ffdc487d9716d639260547a0ef7755f9a72fe02d12573a2d7cb75de21d9f",
+        "offset": [
+          -10,
+          94
+        ],
+        "left": [
+          [
+            80,
+            346
+          ],
+          [
+            155,
+            365
+          ],
+          [
+            205,
+            381
+          ],
+          [
+            230,
+            393
+          ],
+          [
+            254,
+            410
+          ],
+          [
+            267,
+            427
+          ],
+          [
+            270,
+            441
+          ],
+          [
+            266,
+            456
+          ],
+          [
+            248,
+            488
+          ],
+          [
+            215,
+            560
+          ]
+        ],
+        "right": [
+          [
+            680,
+            361
+          ],
+          [
+            620,
+            373
+          ],
+          [
+            565,
+            386
+          ],
+          [
+            518,
+            404
+          ],
+          [
+            488,
+            421
+          ],
+          [
+            476,
+            436
+          ],
+          [
+            475,
+            451
+          ],
+          [
+            479,
+            465
+          ],
+          [
+            498,
+            504
+          ],
+          [
+            516,
+            553
+          ]
+        ]
+      },
+      "comparison": {
+        "overlapPct": 0.001,
+        "iou": 87.744,
+        "oldWidths": [
+          100.0,
+          53.849,
+          40.67
+        ],
+        "minWidth": 36.6
+      },
+      "sensitivity": [
+        [
+          98.122,
+          86.706,
+          41.88,
+          18.572
+        ],
+        [
+          98.122,
+          87.24,
+          42.948,
+          17.984
+        ],
+        [
+          98.122,
+          87.773,
+          44.015,
+          17.403
+        ]
+      ]
+    },
+    {
+      "title": "Haytek Smart",
+      "design": "haytek.smart",
+      "use": "progressive",
+      "sequence": {
+        "group": "haytek.general",
+        "level": 3
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "edition": "48c46dda-9ff1-44ca-8e7d-f7849fa16f33",
+          "family": "9d21265f-efdc-40a9-9a9a-03b076737873"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "dimensions": {
+        "G1": 98.122,
+        "G2": 89.219,
+        "G3": 55.325,
+        "G4": {
+          "seams": [
+            35,
+            65
+          ],
+          "rise": 1.5
+        },
+        "G5": 11.994,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          41.056,
+          33.645,
+          25.299
+        ]
+      },
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "origin": {
+        "file": "haytek Smart.jpg",
+        "sha256": "a66af843ba2cb2e5897de7856db89c5e216b24aaf8c14f75043754178c8846e0",
+        "offset": [
+          -20,
+          50
+        ],
+        "left": [
+          [
+            79,
+            306
+          ],
+          [
+            137,
+            322
+          ],
+          [
+            173,
+            335
+          ],
+          [
+            204,
+            352
+          ],
+          [
+            220,
+            366
+          ],
+          [
+            229,
+            382
+          ],
+          [
+            231,
+            397
+          ],
+          [
+            226,
+            413
+          ],
+          [
+            209,
+            440
+          ],
+          [
+            176,
+            502
+          ]
+        ],
+        "right": [
+          [
+            666,
+            325
+          ],
+          [
+            600,
+            341
+          ],
+          [
+            560,
+            354
+          ],
+          [
+            530,
+            369
+          ],
+          [
+            511,
+            385
+          ],
+          [
+            504,
+            399
+          ],
+          [
+            504,
+            411
+          ],
+          [
+            509,
+            425
+          ],
+          [
+            547,
+            500
+          ]
+        ]
+      },
+      "comparison": {
+        "overlapPct": 0.536,
+        "iou": 90.377,
+        "oldWidths": [
+          100.0,
+          85.202,
+          49.761
+        ],
+        "minWidth": 48.7
+      },
+      "sensitivity": [
+        [
+          98.122,
+          88.685,
+          54.257,
+          12.514
+        ],
+        [
+          98.122,
+          89.219,
+          55.325,
+          11.994
+        ],
+        [
+          98.122,
+          89.753,
+          56.392,
+          11.482
+        ]
+      ]
+    },
+    {
+      "title": "Haytek Top",
+      "design": "haytek.top",
+      "use": "progressive",
+      "sequence": {
+        "group": "haytek.general",
+        "level": 4
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "edition": "48c46dda-9ff1-44ca-8e7d-f7849fa16f33",
+          "family": "3856d83b-2379-49f6-a943-84a1be5dac94"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "dimensions": {
+        "G1": 98.122,
+        "G2": 95.673,
+        "G3": 61.217,
+        "G4": {
+          "seams": [
+            35,
+            65
+          ],
+          "rise": 1.5
+        },
+        "G5": 6.784,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          38.761,
+          35.012,
+          26.227
+        ]
+      },
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "origin": {
+        "file": "haytek Top.jpg",
+        "sha256": "aba67a1e67530fcd7eed2bf827845bc17946622021878ef4115533d1ad9e0f7b",
+        "offset": [
+          -53,
+          58
+        ],
+        "left": [
+          [
+            43,
+            346
+          ],
+          [
+            93,
+            358
+          ],
+          [
+            121,
+            369
+          ],
+          [
+            147,
+            381
+          ],
+          [
+            166,
+            395
+          ],
+          [
+            174,
+            410
+          ],
+          [
+            173,
+            422
+          ],
+          [
+            167,
+            435
+          ],
+          [
+            132,
+            494
+          ]
+        ],
+        "right": [
+          [
+            615,
+            357
+          ],
+          [
+            565,
+            368
+          ],
+          [
+            535,
+            380
+          ],
+          [
+            508,
+            395
+          ],
+          [
+            496,
+            408
+          ],
+          [
+            491,
+            421
+          ],
+          [
+            493,
+            435
+          ],
+          [
+            500,
+            449
+          ],
+          [
+            524,
+            486
+          ]
+        ]
+      },
+      "comparison": {
+        "overlapPct": 0.597,
+        "iou": 84.713,
+        "oldWidths": [
+          100.0,
+          69.042,
+          55.556
+        ],
+        "minWidth": 56.57
+      },
+      "sensitivity": [
+        [
+          98.122,
+          95.673,
+          60.149,
+          7.183
+        ],
+        [
+          98.122,
+          95.673,
+          61.217,
+          6.784
+        ],
+        [
+          98.122,
+          95.673,
+          62.284,
+          6.393
+        ]
+      ]
+    },
+    {
+      "title": "Haytek Pro ID",
+      "design": "haytek.pro-id",
+      "use": "progressive",
+      "sequence": {
+        "group": "haytek.general",
+        "level": 5
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "edition": "48c46dda-9ff1-44ca-8e7d-f7849fa16f33",
+          "family": "c6adc896-6b3b-4e2b-bd67-fbb5827c284b"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "dimensions": {
+        "G1": 98.122,
+        "G2": 95.673,
+        "G3": 68.909,
+        "G4": {
+          "seams": [
+            35,
+            65
+          ],
+          "rise": 1.5
+        },
+        "G5": 3.607,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          37.484,
+          34.864,
+          27.653
+        ]
+      },
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "origin": {
+        "file": "haytek pro id.jpg",
+        "sha256": "c9271183203d6d32b5e5791f9bb390541a5ddba6b3e06553455b3d8e47278c44",
+        "offset": [
+          -40,
+          41
+        ],
+        "left": [
+          [
+            62,
+            339
+          ],
+          [
+            105,
+            352
+          ],
+          [
+            130,
+            364
+          ],
+          [
+            148,
+            378
+          ],
+          [
+            157,
+            390
+          ],
+          [
+            159,
+            399
+          ],
+          [
+            154,
+            412
+          ],
+          [
+            124,
+            462
+          ]
+        ],
+        "right": [
+          [
+            627,
+            352
+          ],
+          [
+            583,
+            365
+          ],
+          [
+            556,
+            376
+          ],
+          [
+            538,
+            388
+          ],
+          [
+            525,
+            402
+          ],
+          [
+            523,
+            413
+          ],
+          [
+            525,
+            429
+          ],
+          [
+            546,
+            466
+          ]
+        ]
+      },
+      "comparison": {
+        "overlapPct": 0.796,
+        "iou": 90.486,
+        "oldWidths": [
+          99.884,
+          96.464,
+          65.093
+        ],
+        "minWidth": 65.34
+      },
+      "sensitivity": [
+        [
+          98.122,
+          95.673,
+          67.842,
+          3.922
+        ],
+        [
+          98.122,
+          95.673,
+          68.909,
+          3.607
+        ],
+        [
+          98.122,
+          95.673,
+          69.977,
+          3.301
+        ]
+      ]
+    },
+    {
+      "title": "Haytek Drive",
+      "design": "haytek.drive",
+      "use": "driving",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "edition": "48c46dda-9ff1-44ca-8e7d-f7849fa16f33",
+          "family": "b0a025a1-897b-4727-abe2-40977b94f796"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      }
+    },
+    {
+      "title": "Haytek Easy",
+      "design": "haytek.easy",
+      "use": "support",
+      "variants": [
+        "support-0.5",
+        "support-0.75",
+        "support-1",
+        "support-1.25"
+      ],
+      "bindings": [
+        {
+          "edition": "48c46dda-9ff1-44ca-8e7d-f7849fa16f33",
+          "family": "64c36ee8-9013-4459-a7cf-fd24f5aa9b85"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      }
+    },
+    {
+      "title": "Haytek Office",
+      "design": "haytek.office",
+      "use": "office",
+      "variants": [
+        "reach-1.3",
+        "reach-2",
+        "reach-4",
+        "confirm"
+      ],
+      "bindings": [
+        {
+          "edition": "48c46dda-9ff1-44ca-8e7d-f7849fa16f33",
+          "family": "732e7a5d-427e-4ca9-858e-4ae5d4b3d4bc"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      }
+    },
+    {
+      "title": "Haytek Progressivas Acabadas",
+      "design": "haytek.progressive-stock",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "edition": "48c46dda-9ff1-44ca-8e7d-f7849fa16f33",
+          "family": "02b167d6-61f3-4228-aad6-098ae87c45c6"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      }
+    },
+    {
+      "title": "Haytek Visao Simples",
+      "design": "haytek.single",
+      "use": "single",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "edition": "48c46dda-9ff1-44ca-8e7d-f7849fa16f33",
+          "family": "3d47ca29-0606-4b2c-897d-073f67183181"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      }
+    },
+    {
+      "title": "Haytek Visao Simples Acabadas",
+      "design": "haytek.single-stock",
+      "use": "mixed",
+      "variants": [
+        "single",
+        "plano"
+      ],
+      "bindings": [
+        {
+          "edition": "48c46dda-9ff1-44ca-8e7d-f7849fa16f33",
+          "family": "9afeb726-6224-4b3c-b8fb-73cbcebeff21"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      }
+    },
+    {
+      "title": "Haytek Visao Simples ID",
+      "design": "haytek.single-id",
+      "use": "single",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "edition": "48c46dda-9ff1-44ca-8e7d-f7849fa16f33",
+          "family": "c4708347-a409-444f-948e-8fa09ee81ca6"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      }
+    }
+  ]
+}

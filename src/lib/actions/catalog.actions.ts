@@ -676,7 +676,8 @@ export async function deleteCatalogItem(
 export async function fetchCatalogItems(
   storeId: number,
   category: 'lentes' | 'solar' | 'receituario' | 'tratamentos' | 'oftalmologistas' | 'produtos_gerais' | 'fornecedores',
-  query: string = ''
+  query: string = '',
+  apenasComEstoque = false
 ): Promise<CatalogItemResult[]> {
   const { supabaseAdmin } = await getContext()
 
@@ -714,13 +715,16 @@ export async function fetchCatalogItems(
     .eq('store_id', storeId)
     // Cast as any aqui garante que o TS não reclame do enum se o arquivo de tipos estiver desatualizado
     .eq('tipo_produto', tipoFiltro as any)
-    .limit(50)
+
+  if (apenasComEstoque && category !== 'tratamentos') {
+    q = q.gt('estoque_atual', 0)
+  }
 
   if (query) {
     q = q.or(`nome.ilike.%${query}%,codigo_barras.eq.${query},referencia.ilike.%${query}%,marca.ilike.%${query}%`)
   }
 
-  const { data } = await q.order('created_at', { ascending: false })
+  const { data } = await q.order('created_at', { ascending: false }).limit(50)
   if (!data) return []
 
   return data.map((p: any) => {
@@ -754,7 +758,7 @@ export async function fetchCatalogItems(
 
     // Fallback para Produtos Gerais / Outros
     rawData = { ...rawData, nome_completo: p.nome, descricao: p.nome, ...p }
-    return { id: p.id, title: p.nome, raw: rawData }
+    return { id: p.id, title: p.nome, stock: p.estoque_atual, raw: rawData }
   })
 }
 

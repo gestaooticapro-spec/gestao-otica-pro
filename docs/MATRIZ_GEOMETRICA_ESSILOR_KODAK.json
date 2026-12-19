@@ -1,0 +1,1168 @@
+{
+  "status": "offline-study",
+  "source": "ESSILOR SETEMBRO 2026.pdf",
+  "market": "BR",
+  "sha256": "5aae2eb8f3596a182424fa440e7188fe04606e75e289a58ced98e0af071fc8e3",
+  "method": "Somente estudo visual por marca. G1, G2 e G3 em alturas relativas de 20%, 50% e 80% do aro. G5 fração lateral do desenho. G8 partição visual. Escalas gráficas não calibradas entre marcas. Campos nulos permanecem neutros.",
+  "entries": [
+    {
+      "title": "Varilux Liberty",
+      "use": "progressive",
+      "sequence": {
+        "group": "varilux.general",
+        "level": 1
+      },
+      "variants": [
+        "base"
+      ],
+      "design": "essilor.liberty",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "833c384e-d190-4150-9dd5-113bbf89f744"
+        }
+      ],
+      "origin": {
+        "page": null,
+        "file": "Varilux Liberty.jpg",
+        "sha256": "d45da980c4c499a53c4a69056397cde8f535c4c9b49adb97c575771e899139c1"
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "method": "archive-low-resolution",
+      "existingGeometry": "progressive",
+      "pages": "24",
+      "note": "Gabarito pequeno, sem figura individual na comparação da p. 5. Preservar a referência antiga. Não herdar o desenho da 3.0.",
+      "brand": "Essilor",
+      "variantGeometry": null
+    },
+    {
+      "title": "Varilux Liberty 3.0",
+      "use": "progressive",
+      "sequence": {
+        "group": "varilux.general",
+        "level": 2
+      },
+      "variants": [
+        "base"
+      ],
+      "design": "essilor.liberty-3",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "3c2bdb03-38ed-46bb-84fe-9c4ad56cd723"
+        }
+      ],
+      "origin": {
+        "page": 5,
+        "file": "Varilux liberty 30.jpg",
+        "sha256": "a9d163055ca8c55f9bdb1b9413ade999acecf347257438e895eb2feb99209df3"
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 85.424,
+        "G2": 46.53,
+        "G3": 40.005,
+        "G4": "shared-curve-estimate",
+        "G5": 37.268,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          46.555,
+          26.589,
+          26.856
+        ]
+      },
+      "method": "pdf-vector",
+      "comparison": {
+        "samples": 80,
+        "medianAbsPP": 0.24,
+        "signedPP": 0.24
+      },
+      "previousDeltaPP": 4.696,
+      "existingGeometry": "progressive",
+      "pages": "5, 24",
+      "note": "Digital. A imagem permite separar a versão 3.0 da Liberty tradicional.",
+      "brand": "Essilor",
+      "variantGeometry": null
+    },
+    {
+      "title": "Varilux Comfort",
+      "use": "progressive",
+      "sequence": {
+        "group": "varilux.general",
+        "level": 3
+      },
+      "variants": [
+        "base"
+      ],
+      "design": "essilor.comfort",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "40ebfdfc-d09c-4c49-97c3-dd33713c4f58"
+        }
+      ],
+      "origin": {
+        "page": null,
+        "file": "Varilux Confort.jpg",
+        "sha256": "8390ba83d69072ab58a2ba56a0fb48a2e28119b3e7a9feb6ae3527ed63a9e764"
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "method": "archive-low-resolution",
+      "existingGeometry": "progressive",
+      "pages": "23",
+      "note": "Miniatura antiga insuficiente para substituir o traçado cadastrado. Manter separada da Comfort Max.",
+      "brand": "Essilor",
+      "variantGeometry": null
+    },
+    {
+      "title": "Varilux Comfort Max",
+      "use": "progressive",
+      "sequence": {
+        "group": "varilux.general",
+        "level": 4
+      },
+      "variants": [
+        "base"
+      ],
+      "design": "essilor.comfort-max",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "24889e76-83ae-4606-9574-6d964c5f105b"
+        }
+      ],
+      "origin": {
+        "page": 5,
+        "file": "Varilux confort Max.jpg",
+        "sha256": "7a6b85900ebb59173d59d5ce0ae2739a30849e6cb4d87e4b4f581a8a106cc88e"
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 99.015,
+        "G2": 61.555,
+        "G3": 51.549,
+        "G4": "shared-curve-estimate",
+        "G5": 24.259,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          43.245,
+          28.836,
+          27.919
+        ]
+      },
+      "method": "pdf-vector",
+      "comparison": {
+        "samples": 80,
+        "medianAbsPP": 0.36,
+        "signedPP": 0.36
+      },
+      "previousDeltaPP": 3.067,
+      "existingGeometry": "progressive",
+      "pages": "5, 23",
+      "note": "Flexibilidade postural não determina uma largura física de corredor.",
+      "brand": "Essilor",
+      "variantGeometry": null
+    },
+    {
+      "title": "Varilux Physio Extensee",
+      "use": "progressive",
+      "sequence": {
+        "group": "varilux.general",
+        "level": 5
+      },
+      "variants": [
+        "base"
+      ],
+      "design": "essilor.physio",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "425b7c1e-b466-41d8-9e16-e33a629d09af"
+        }
+      ],
+      "origin": {
+        "page": 4,
+        "file": "Varilux Physio extensee.jpg",
+        "sha256": "e4a86c23851b09219a16eface70a8d7b41b0ebc8d1b831e025128a2929e67fb8"
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 99.023,
+        "G2": 77.845,
+        "G3": 65.464,
+        "G4": "shared-curve-estimate",
+        "G5": 12.226,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          39.111,
+          31.387,
+          29.502
+        ]
+      },
+      "method": "pdf-vector",
+      "comparison": {
+        "samples": 80,
+        "medianAbsPP": 1.4,
+        "signedPP": -1.35
+      },
+      "previousDeltaPP": 3.481,
+      "existingGeometry": "progressive",
+      "pages": "4, 22",
+      "note": "O diferencial de contraste tem avaliação própria. Não pontuar novamente pela área.",
+      "brand": "Essilor",
+      "variantGeometry": null
+    },
+    {
+      "title": "Varilux Physio Extensee Track",
+      "use": "progressive",
+      "sequence": {
+        "group": "varilux.general",
+        "level": 6
+      },
+      "variants": [
+        "base"
+      ],
+      "design": "essilor.physio-track",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "be579b87-d5f1-46e6-8115-8ac22778be75"
+        }
+      ],
+      "origin": {
+        "page": 4,
+        "file": "Varilux Physio extensee track.jpg",
+        "sha256": "e04eaf88affce5dac4fe62377300736db7cb61c15be88661b68543138f57301e"
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 99.016,
+        "G2": 86.394,
+        "G3": 70.598,
+        "G4": "shared-curve-estimate",
+        "G5": 8.175,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          37.394,
+          32.659,
+          29.947
+        ]
+      },
+      "method": "pdf-vector",
+      "comparison": {
+        "samples": 80,
+        "medianAbsPP": 0.32,
+        "signedPP": 0.32
+      },
+      "previousDeltaPP": 2.598,
+      "existingGeometry": "progressive",
+      "pages": "4, 22",
+      "note": "A individualização do perto depende do processo de pedido. A figura representa a família.",
+      "brand": "Essilor",
+      "variantGeometry": null
+    },
+    {
+      "title": "Varilux XR Design",
+      "use": "progressive",
+      "sequence": {
+        "group": "varilux.general",
+        "level": 7
+      },
+      "variants": [
+        "standard",
+        "lite"
+      ],
+      "design": "essilor.varilux.xr-design",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "236845d5-2abb-4285-80b4-825503bd19e9"
+        }
+      ],
+      "origin": {
+        "page": 4,
+        "file": "Varilux XR Design.jpg",
+        "sha256": "dd1a98d76d08043839a4a750a285b5f367963888fc4b7827ebb105e1fbb25c74"
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 99.016,
+        "G2": 95.994,
+        "G3": 74.932,
+        "G4": "shared-curve-estimate",
+        "G5": 4.598,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          35.992,
+          33.624,
+          30.385
+        ]
+      },
+      "method": "pdf-vector",
+      "comparison": {
+        "samples": 80,
+        "medianAbsPP": 0.49,
+        "signedPP": 0.49
+      },
+      "previousDeltaPP": 3.867,
+      "existingGeometry": "progressive",
+      "pages": "4, 20, 21",
+      "note": "A ilustração é de XR Design. As quatro ofertas de coloração XR Design Lite permanecem na família, sem curva Lite individual comprovada.",
+      "brand": "Essilor",
+      "variantGeometry": null,
+      "illustrationScope": [
+        "standard"
+      ]
+    },
+    {
+      "title": "Varilux XR Track Lite",
+      "use": "progressive",
+      "sequence": {
+        "group": "varilux.general",
+        "level": 8
+      },
+      "variants": [
+        "base"
+      ],
+      "design": "essilor.xr-track-lite",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "f2dd3e07-87b8-45a0-9551-d35dca52e8d8"
+        }
+      ],
+      "origin": {
+        "page": null,
+        "file": null,
+        "sha256": null
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "pages": "4, 21",
+      "note": "Há referência escrita a Track Lite sem figura independente. Não interpolar a partir de Design ou Track.",
+      "brand": "Essilor",
+      "variantGeometry": null
+    },
+    {
+      "title": "Varilux XR Track",
+      "use": "progressive",
+      "sequence": {
+        "group": "varilux.general",
+        "level": 9
+      },
+      "variants": [
+        "base"
+      ],
+      "design": "essilor.xr-track",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "ea0a3afc-76c9-4ea7-9aaf-351094ef0e13"
+        }
+      ],
+      "origin": {
+        "page": 4,
+        "file": "Varilux XR Track.jpg",
+        "sha256": "1cfff5f6f679d74f04ae51461a6949624c851856c602376948ecf9a29a1097a0"
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 99.019,
+        "G2": 96.929,
+        "G3": 78.853,
+        "G4": "shared-curve-estimate",
+        "G5": 2.729,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          35.301,
+          33.728,
+          30.971
+        ]
+      },
+      "method": "pdf-vector",
+      "comparison": {
+        "samples": 80,
+        "medianAbsPP": 0.54,
+        "signedPP": 0.54
+      },
+      "previousDeltaPP": 3.844,
+      "existingGeometry": "progressive",
+      "pages": "4, 20",
+      "note": "A arte distingue a versão Track. As condições de medição e de credenciamento continuam separadas.",
+      "brand": "Essilor",
+      "variantGeometry": null
+    },
+    {
+      "title": "Varilux XR Pro",
+      "use": "progressive",
+      "sequence": {
+        "group": "varilux.general",
+        "level": 10
+      },
+      "variants": [
+        "base"
+      ],
+      "design": "essilor.xr-pro",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "a62936ac-6bd5-4ffd-8053-064e20f35cf1"
+        }
+      ],
+      "origin": {
+        "page": 4,
+        "file": "Varilux XR Pro.jpg",
+        "sha256": "fbc9856138f9885e71f8364d53c3661ab26769d466ba7e072ce8f61585f16a2e"
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 99.017,
+        "G2": 96.927,
+        "G3": 82.83,
+        "G4": "shared-curve-estimate",
+        "G5": 1.286,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          34.786,
+          33.655,
+          31.559
+        ]
+      },
+      "method": "pdf-vector",
+      "comparison": {
+        "samples": 80,
+        "medianAbsPP": 0.53,
+        "signedPP": 0.53
+      },
+      "previousDeltaPP": 3.588,
+      "existingGeometry": "progressive",
+      "pages": "4, 20",
+      "note": "A pequena área cinza não é uma medida física. Conferir os requisitos de individualização e olho dominante.",
+      "brand": "Essilor",
+      "variantGeometry": null
+    },
+    {
+      "title": "Interview",
+      "use": "office",
+      "variants": [
+        "low",
+        "high"
+      ],
+      "design": "essilor.interview",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "55498f64-fc47-4f1d-bb7d-bbaf71c8d640"
+        }
+      ],
+      "origin": {
+        "page": null,
+        "file": null,
+        "sha256": null
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "pages": "28",
+      "note": "Preservar as degressões específicas. Sem referência gráfica individual confirmada.",
+      "brand": "Essilor",
+      "variantGeometry": null
+    },
+    {
+      "title": "Kodak Easy Sun",
+      "use": "solar",
+      "variants": [
+        "base"
+      ],
+      "design": "essilor.kodak-easy-sun",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "3e5e08d7-087b-410d-951f-b74d6569ede8"
+        }
+      ],
+      "origin": {
+        "page": null,
+        "file": null,
+        "sha256": null
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "pages": "7, 31",
+      "note": "Solar multifocal. Não usar a imagem de uma progressiva incolor como substituta.",
+      "brand": "Kodak",
+      "variantGeometry": null
+    },
+    {
+      "title": "Kodak Softwear",
+      "use": "office",
+      "variants": [
+        "base"
+      ],
+      "design": "essilor.kodak-softwear",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "e8a4c8d0-1932-45d9-8f6e-187afc12f4c8"
+        }
+      ],
+      "origin": {
+        "page": 6,
+        "file": null,
+        "sha256": null
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "pages": "6, 30",
+      "note": "Ocupacional de perto e intermediário. A foto é ilustrativa. Não inferir alcance em metros.",
+      "brand": "Kodak",
+      "variantGeometry": null
+    },
+    {
+      "title": "Varilux Immersia Mid",
+      "use": "office",
+      "variants": [
+        "reach-1.5"
+      ],
+      "design": "essilor.immersia-mid",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "0b53ae19-a1c5-4ec7-ac10-a8d62df74699"
+        }
+      ],
+      "origin": {
+        "page": 5,
+        "file": null,
+        "sha256": null
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "method": "pdf-vector",
+      "comparison": null,
+      "pages": "5, 9, 25",
+      "note": "Alcance de 1,5 m. Arte comum com Room. Não criar zona de longe.",
+      "brand": "Essilor",
+      "variantGeometry": null
+    },
+    {
+      "title": "Varilux Immersia Room",
+      "use": "office",
+      "variants": [
+        "reach-3"
+      ],
+      "design": "essilor.immersia-room",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "3cd26066-c8f2-4142-9f65-e4110b93835d"
+        }
+      ],
+      "origin": {
+        "page": 5,
+        "file": null,
+        "sha256": null
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "method": "pdf-vector",
+      "comparison": null,
+      "pages": "5, 9, 25",
+      "note": "Alcance de 3 m. A figura comum não discrimina os dois alcances.",
+      "brand": "Essilor",
+      "variantGeometry": null
+    },
+    {
+      "title": "Varilux Roadpilot",
+      "use": "driving",
+      "variants": [
+        "075",
+        "125"
+      ],
+      "design": "essilor.roadpilot",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "dacf04ca-ac92-4307-850a-67c50a193fb2"
+        }
+      ],
+      "origin": {
+        "page": 5,
+        "file": "Varilux Roadpilot.jpg",
+        "sha256": "f0af594c18df191761eae921d245cac30d98fc0dda7ad2ea30b0fdc92a249a6c"
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "method": "pdf-vector",
+      "comparison": {
+        "samples": 80,
+        "medianAbsPP": 0.7,
+        "signedPP": -0.62
+      },
+      "existingGeometry": "occupational",
+      "pages": "5, 25",
+      "note": "Via e painel, sem leitura. As versões 0,75 e 1,25 não têm ilustrações separadas. Manter a finalidade de direção.",
+      "brand": "Essilor",
+      "variantGeometry": null
+    },
+    {
+      "title": "Varilux Sport",
+      "use": "sport",
+      "variants": [
+        "base"
+      ],
+      "design": "essilor.sport",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "2ac57463-d267-41a2-92fd-e531cd093a39"
+        }
+      ],
+      "origin": {
+        "page": 5,
+        "file": "Varilux Sport.jpg",
+        "sha256": "a6d68887bcbed63bdbc7c79b960a5ba21fa98f9e6f339b0c466777a384e99563"
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "method": "pdf-vector",
+      "comparison": {
+        "samples": 80,
+        "medianAbsPP": 8.3,
+        "signedPP": -8.3
+      },
+      "existingGeometry": "occupational",
+      "pages": "5, 25",
+      "note": "Perto reduzido e desenho esportivo. Revisar a divergência com o arquivo, a categoria ocupacional do cadastro antigo e a separação da versão Wrap.",
+      "brand": "Essilor",
+      "variantGeometry": null
+    },
+    {
+      "title": "Kodak Precise",
+      "use": "progressive",
+      "sequence": {
+        "group": "kodak.general",
+        "level": 1
+      },
+      "variants": [
+        "base"
+      ],
+      "design": "essilor.kodak-precise",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "5a21873c-f373-44cd-8a9f-0f3b569cfd68"
+        },
+        {
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "family": "eba137d5-963d-4134-a4c0-08e4618585cb"
+        }
+      ],
+      "origin": {
+        "page": 7,
+        "file": "kodak precise.jpg",
+        "sha256": "c1f885eb8d3493434b4ea8f0a39fd412dbc7a32fab0464597dcceaf4a1f501e9"
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 83.665,
+        "G2": 20.764,
+        "G3": 34.181,
+        "G4": "shared-curve-estimate",
+        "G5": 54.282,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          53.461,
+          15.946,
+          30.594
+        ]
+      },
+      "method": "pdf-raster-traced",
+      "sideSensitivityPP": [
+        52.962,
+        55.589
+      ],
+      "crossCheck": {
+        "Kodak Precise": {
+          "samples": 79,
+          "medianAbsPP": 13.2,
+          "signedPP": -12.31
+        },
+        "Kodak Precise UHD": {
+          "samples": 78,
+          "medianAbsPP": 12.67,
+          "signedPP": -11.89
+        }
+      },
+      "comparison": {
+        "samples": 79,
+        "medianAbsPP": 13.2,
+        "signedPP": -12.31
+      },
+      "previousDeltaPP": 10.119,
+      "existingGeometry": "progressive",
+      "pages": "7, 30",
+      "note": "Tradicional. O gabarito tem região central mais larga que a ilustração atual em parte do desenho. Conservar ambas as referências para revisão.",
+      "brand": "Kodak",
+      "variantGeometry": null
+    },
+    {
+      "title": "Kodak Precise Next",
+      "use": "progressive",
+      "sequence": {
+        "group": "kodak.general",
+        "level": 2
+      },
+      "variants": [
+        "base"
+      ],
+      "design": "essilor.kodak-precise-next",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "48b49511-6d19-4bad-a6c9-32177c953a19"
+        }
+      ],
+      "origin": {
+        "page": 7,
+        "file": null,
+        "sha256": null
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 51.78,
+        "G2": 30.537,
+        "G3": 46.67,
+        "G4": "shared-curve-estimate",
+        "G5": 48.676,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          42.874,
+          20.273,
+          36.853
+        ]
+      },
+      "method": "pdf-raster-traced",
+      "sideSensitivityPP": [
+        47.334,
+        50.008
+      ],
+      "crossCheck": {
+        "Kodak Precise": {
+          "samples": 79,
+          "medianAbsPP": 2.08,
+          "signedPP": -1.97
+        },
+        "Kodak Precise UHD": {
+          "samples": 78,
+          "medianAbsPP": 1.88,
+          "signedPP": -1.81
+        }
+      },
+      "comparison": null,
+      "pages": "7, 30",
+      "note": "Digital, com tecnologia de ampliação da zona próxima. A ilustração foi traçada separadamente. Não herda Precise UHD.",
+      "brand": "Kodak",
+      "variantGeometry": null
+    },
+    {
+      "title": "Kodak Network UHD",
+      "use": "progressive",
+      "sequence": {
+        "group": "kodak.general",
+        "level": 3
+      },
+      "variants": [
+        "base"
+      ],
+      "design": "essilor.kodak-network",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "77dcd5cc-0562-47cf-adaf-e59f16d7e7ef"
+        },
+        {
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "family": "4e07fc86-7880-4189-b81e-c9f5f33590eb"
+        }
+      ],
+      "origin": {
+        "page": 7,
+        "file": "kodak network uhd.jpg",
+        "sha256": "6d7ac197e0d94f27e9a7a7d09020e89de9549e195d3f0e83f286a3cc1c275466"
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 99.312,
+        "G2": 43.84,
+        "G3": 66.077,
+        "G4": "shared-curve-estimate",
+        "G5": 26.878,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          42.772,
+          21.946,
+          35.282
+        ]
+      },
+      "method": "pdf-raster-traced",
+      "sideSensitivityPP": [
+        25.765,
+        27.982
+      ],
+      "comparison": {
+        "samples": 63,
+        "medianAbsPP": 0.54,
+        "signedPP": 0.49
+      },
+      "previousDeltaPP": 4.765,
+      "existingGeometry": "progressive",
+      "pages": "7, 29",
+      "note": "Progressão variável. A imagem e o arquivo do acervo são próximos nas alturas em comum.",
+      "brand": "Kodak",
+      "variantGeometry": null
+    },
+    {
+      "title": "Kodak Unique UHD",
+      "use": "progressive",
+      "sequence": {
+        "group": "kodak.general",
+        "level": 4
+      },
+      "variants": [
+        "base"
+      ],
+      "design": "essilor.kodak-unique",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "e82baff1-a39f-468b-9786-d48635173d36"
+        },
+        {
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "family": "8eaf0663-9a9c-4886-9875-381410ab8fc9"
+        }
+      ],
+      "origin": {
+        "page": 7,
+        "file": "kodak unique uhd.jpg",
+        "sha256": "16a753a2b245f03649d67d1413fe5c3cb6891a9d0655e2bd5b18668af10f8b84"
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 99.318,
+        "G2": 51.402,
+        "G3": 77.854,
+        "G4": "shared-curve-estimate",
+        "G5": 17.656,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          41.542,
+          23.472,
+          34.987
+        ]
+      },
+      "method": "pdf-raster-traced",
+      "sideSensitivityPP": [
+        16.815,
+        18.502
+      ],
+      "comparison": {
+        "samples": 47,
+        "medianAbsPP": 0.61,
+        "signedPP": 0.47
+      },
+      "previousDeltaPP": 3.734,
+      "existingGeometry": "progressive",
+      "pages": "7, 29",
+      "note": "Ilustração associada à leitura ampliada e à redução de distorções periféricas.",
+      "brand": "Kodak",
+      "variantGeometry": null
+    },
+    {
+      "title": "Kodak Unique Infinite",
+      "use": "progressive",
+      "sequence": {
+        "group": "kodak.general",
+        "level": 5
+      },
+      "variants": [
+        "base"
+      ],
+      "design": "essilor.kodak-infinite",
+      "bindings": [
+        {
+          "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+          "family": "33ee7ca0-c0da-496f-938a-49ad9ffa1e9d"
+        },
+        {
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "family": "184083ef-2c81-4004-b2b6-ec10d484fb3c"
+        }
+      ],
+      "origin": {
+        "page": 7,
+        "file": "kodak unique infinity.jpg",
+        "sha256": "d7b4081f3fcc03454e8ccd0c0c85c00991f065256c759670b4c9d69881e6be24"
+      },
+      "allowScoring": false,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 99.323,
+        "G2": 55.348,
+        "G3": 80.24,
+        "G4": "shared-curve-estimate",
+        "G5": 13.521,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          39.645,
+          26.138,
+          34.218
+        ]
+      },
+      "method": "pdf-raster-traced",
+      "sideSensitivityPP": [
+        12.763,
+        14.279
+      ],
+      "comparison": {
+        "samples": 38,
+        "medianAbsPP": 0.33,
+        "signedPP": 0.04
+      },
+      "previousDeltaPP": 5.035,
+      "existingGeometry": "progressive",
+      "pages": "7, 29",
+      "note": "O nome da figura é Unique Infinite. O arquivo “infinity” foi usado apenas como comparação visual.",
+      "brand": "Kodak",
+      "variantGeometry": null
+    }
+  ],
+  "scope": "Somente referências gráficas e identificação das famílias no recorte de um par. A campanha de dois pares fica fora do estudo.",
+  "historicalOnly": [
+    {
+      "title": "Kodak Precise UHD",
+      "file": "kodak precise uhd.jpg",
+      "sha256": "acb9e0fe615a01813074d14a15267bfc96668b5832988c6d8e29f02288afdbc5",
+      "note": "Sem vínculo à edição Essilor auditada. Não equivale automaticamente à Next."
+    },
+    {
+      "title": "Varilux Digitime",
+      "file": "Varilux Digitime.jpg",
+      "sha256": "9626ff30d9f7e1d10e259450022b820cbede2838654e72e677c44e9b729773ab",
+      "note": "Manter histórico independente da linha Immersia."
+    }
+  ]
+}

@@ -43,6 +43,10 @@ export default function CatalogPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [editorMode, setEditorMode] = useState<EditorMode>('empty');
   const [search, setSearch] = useState('');
+  const [apenasComEstoque, setApenasComEstoque] = useState(false);
+  const [listRevision, setListRevision] = useState(0);
+  const temEstoque = ['solar', 'receituario', 'lentes', 'produtos_gerais'].includes(activeTab);
+  const filtrarEstoque = temEstoque && apenasComEstoque;
 
   // Controle de fundo com persistencia em localStorage via hook dedicado
   const { preference: bgPreference } = useBackgroundPreference();
@@ -67,16 +71,26 @@ export default function CatalogPage() {
   const catalogFormRef = useRef<HTMLFormElement | null>(null);
   // --- Carregar Lista ---
   useEffect(() => {
-    const loadItems = async () => {
-      setLoadingList(true);
-      // @ts-ignore - Ignora erro de tipo temporário pois 'fornecedores' ainda não está na assinatura da action original
-      const data = await fetchCatalogItems(storeId, activeTab, search);
-      setItems(data);
-      setLoadingList(false);
+    let cancelled = false;
+    setLoadingList(true);
+    const timer = setTimeout(async () => {
+      try {
+        const data = await fetchCatalogItems(storeId, activeTab, search, filtrarEstoque);
+        if (!cancelled) setItems(data);
+      } catch {
+        if (!cancelled) {
+          setItems([]);
+          toast.error('Não foi possível carregar o catálogo.');
+        }
+      } finally {
+        if (!cancelled) setLoadingList(false);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
     };
-    const timer = setTimeout(loadItems, 300);
-    return () => clearTimeout(timer);
-  }, [storeId, activeTab, search]);
+  }, [storeId, activeTab, search, filtrarEstoque, listRevision]);
 
   // --- Carregar Categorias ---
   useEffect(() => {
@@ -177,9 +191,7 @@ export default function CatalogPage() {
           alert(result.message);
         }
 
-        // @ts-ignore
-        const data = await fetchCatalogItems(storeId, activeTab, search);
-        setItems(data);
+        setListRevision(previous => previous + 1);
         handleCloseEditor();
 
         if (activeTab === 'produtos_gerais') {
@@ -199,9 +211,7 @@ export default function CatalogPage() {
       // @ts-ignore
       const result = await deleteCatalogItem(selectedId, storeId, activeTab);
       if (result.success) {
-        // @ts-ignore
-        const data = await fetchCatalogItems(storeId, activeTab, search);
-        setItems(data);
+        setListRevision(previous => previous + 1);
         handleCloseEditor();
       } else {
         alert(result.message);
@@ -219,9 +229,7 @@ export default function CatalogPage() {
       if (res.success) {
         toast.success(res.message);
         setActiveTab(newType as CategoryType); // Switch to the new tab
-        setSearch(prev => prev + " "); // Force list refresh hack or just reload
-        // Ideally we should reload list. The search trick usually works if it triggers useEffect
-        setTimeout(() => setSearch(search), 100);
+        setListRevision(previous => previous + 1);
       } else {
         toast.error(res.message);
       }
@@ -292,6 +300,17 @@ export default function CatalogPage() {
               />
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-500" />
             </div>
+            {temEstoque && (
+              <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={apenasComEstoque}
+                  onChange={event => setApenasComEstoque(event.target.checked)}
+                  className="h-4 w-4 accent-indigo-500"
+                />
+                Somente produtos com estoque
+              </label>
+            )}
           </div>
 
           {/* Lista */}

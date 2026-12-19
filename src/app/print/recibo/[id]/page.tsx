@@ -1,5 +1,6 @@
 // ARQUIVO: src/app/print/recibo/[id]/page.tsx
 
+import { loadInstallmentHolder } from '@/lib/installment-receipt-holder'
 import { receiptChargesText } from '@/lib/receipt-charges'
 import { notFound, redirect } from 'next/navigation'
 import { createAdminClient, getProfileByAdmin } from '@/lib/supabase/admin'
@@ -60,13 +61,11 @@ export default async function PrintReciboPage(
         .eq('store_id', pagamentos[0].store_id)
         .single()
 
-    if (!vendaRaw) return <div className="p-10">Venda original não encontrada.</div>
+    if (!vendaRaw) return <div className="p-10">Venda original nÃ£o encontrada.</div>
 
     const venda = vendaRaw as any
 
-    // Pagamentos de parcela chegam por este mesmo endpoint de recibo.
-    // Quando todos os pagamentos selecionados pertencem à mesma parcela,
-    // carregamos os dados da duplicata para o layout pré-impresso.
+    let cliente = venda.customers
     let parcelaInfo: {
         numeroParcela: number
         totalParcelas: number
@@ -74,48 +73,37 @@ export default async function PrintReciboPage(
     } | null = null
     let carneSummary: CarneReceiptSummary | null = null
 
-    const parcelaIds = Array.from(new Set(
-        pagamentos.map((pagamento: any) => Number(pagamento.parcela_id)).filter(Number.isFinite)
-    ))
-
-    // O pagamento pode ser dividido em mais de uma alocação quando há
-    // excedente (a parcela atual é recebida e o restante abatido na próxima).
-    // Nesse caso, a parcela do primeiro pagamento é a parcela recebida e deve
-    // continuar aparecendo no recibo.
-    if (pagamentos.length > 0 && parcelaIds.length > 0) {
-        const { data: parcelaRaw } = await (supabase
+    const parcelas = pagamentos.filter((p: any) => p.parcela_id != null)
+    if (parcelas.length) {
+        const receipt = await loadInstallmentHolder(supabase, {
+            installmentIds: parcelas.map((p: any) => p.parcela_id),
+            saleId: vendaId, storeId: venda.store_id, tenantId: profile.tenant_id,
+        })
+        if (!receipt || (parcelas.length !== pagamentos.length && receipt.customer.id !== venda.customer_id)) {
+            return <div className="p-10">Confira o titular do carnê e imprima pagamentos de titulares diferentes separadamente.</div>
+        }
+        cliente = receipt.customer
+        const { installment: parcelaRaw, financing: financiamentoRaw } = receipt
+        const { data: parcelasDoCarne, count: totalParcelasCount, error: parcelasDoCarneError } = await (supabase
             .from('financiamento_parcelas') as any)
-            .select('numero_parcela, data_vencimento, financiamento_id')
-            .eq('id', parcelaIds[0])
-            .maybeSingle()
+            .select('valor_parcela, valor_pago, valor_transferido_entrada, valor_transferido_saida, valor_renegociado_saida, status', { count: 'exact' })
+            .eq('financiamento_id', parcelaRaw.financiamento_id)
+            .eq('store_id', pagamentos[0].store_id)
+            .eq('tenant_id', profile.tenant_id)
+        if (parcelasDoCarneError) throw parcelasDoCarneError
 
-        if (parcelaRaw?.financiamento_id) {
-            const { data: financiamentoRaw } = await (supabase
-                .from('financiamento_loja') as any)
-                .select('quantidade_parcelas, valor_total_financiado')
-                .eq('id', parcelaRaw.financiamento_id)
-                .eq('store_id', pagamentos[0].store_id)
-                .maybeSingle()
-            const { data: parcelasDoCarne, count: totalParcelasCount, error: parcelasDoCarneError } = await (supabase
-                .from('financiamento_parcelas') as any)
-                .select('valor_parcela, valor_pago, valor_transferido_entrada, valor_transferido_saida, valor_renegociado_saida, status', { count: 'exact' })
-                .eq('financiamento_id', parcelaRaw.financiamento_id)
-                .eq('store_id', pagamentos[0].store_id)
-            if (parcelasDoCarneError) throw parcelasDoCarneError
+        if (parcelasDoCarne) {
+            carneSummary = buildCarneReceiptSummary({
+                contractAmount: Number(financiamentoRaw?.valor_total_financiado || 0),
+                installments: parcelasDoCarne,
+            })
+        }
 
-            if (parcelasDoCarne) {
-                carneSummary = buildCarneReceiptSummary({
-                    contractAmount: Number(financiamentoRaw?.valor_total_financiado || 0),
-                    installments: parcelasDoCarne,
-                })
-            }
-
-            if (parcelaRaw.numero_parcela && parcelaRaw.data_vencimento) {
-                parcelaInfo = {
-                    numeroParcela: Number(parcelaRaw.numero_parcela),
-                    totalParcelas: Number(totalParcelasCount || financiamentoRaw?.quantidade_parcelas || 1),
-                    dataVencimento: parcelaRaw.data_vencimento,
-                }
+        if (parcelaRaw.numero_parcela && parcelaRaw.data_vencimento) {
+            parcelaInfo = {
+                numeroParcela: Number(parcelaRaw.numero_parcela),
+                totalParcelas: Number(totalParcelasCount || financiamentoRaw?.quantidade_parcelas || 1),
+                dataVencimento: parcelaRaw.data_vencimento,
             }
         }
     }
@@ -156,27 +144,27 @@ export default async function PrintReciboPage(
     const receiptData = {
         pagamentos,
         venda,
-        cliente: venda.customers,
+        cliente,
         itens: venda.venda_itens || [],
         store,
         isReprint,
         parcelaInfo,
         carneSummary,
         paidAt, charges,
-        // A primeira emissão de uma parcela é um recibo normal. A mensagem
-        // serve apenas para identificar uma segunda via/reimpressão.
+        // A primeira emissÃ£o de uma parcela Ã© um recibo normal. A mensagem
+        // serve apenas para identificar uma segunda via/reimpressÃ£o.
         hasInstallmentAmounts: isExperimentalInstallmentReceipt
             && pagamentos.length > 0
             && pagamentos.every((pagamento: any) => pagamento.parcela_id != null),
     }
 
     return (
-        // REMOVI O padding-top (pt-4) para garantir alinhamento tela/impressão
+        // REMOVI O padding-top (pt-4) para garantir alinhamento tela/impressÃ£o
         <div className="w-full h-screen flex items-start justify-center m-0 p-0">
             <style>{`
                 @page { 
                     size: ${receiptType === 'half_a4' ? 'A4 portrait' : 'A4 landscape'}; 
-                    margin: 0mm; /* FORÇA MARGEM ZERO NA IMPRESSORA */
+                    margin: 0mm; /* FORÃ‡A MARGEM ZERO NA IMPRESSORA */
                 }
                 body { 
                     margin: 0px; 
@@ -207,8 +195,8 @@ function PrintTrigger() {
                 window.print()
             }
 
-            // Aguarda a página terminar de carregar para garantir que o recibo
-            // esteja renderizado antes de abrir a janela de impressão.
+            // Aguarda a pÃ¡gina terminar de carregar para garantir que o recibo
+            // esteja renderizado antes de abrir a janela de impressÃ£o.
             if (document.readyState === 'complete') {
                 window.setTimeout(startPrint, 800)
             } else {

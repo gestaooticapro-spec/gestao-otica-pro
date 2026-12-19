@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import dynamic from 'next/dynamic'
 import {
-  Activity, ArrowRight, Clock3, LogOut, MonitorCog, Plus, RefreshCw, Send, Users,
+  Activity, ArrowRight, Clock3, LogOut, MonitorCog, Plus, RefreshCw, Send, Users, Settings,
 } from 'lucide-react'
 import { logoutAndRedirect } from '@/lib/auth/logout'
 import type {
@@ -17,7 +18,8 @@ import TowerSessionsTab from '@/components/tower-portal/TowerSessionsTab'
 import TowerCustomersMeasurementsTab from '@/components/tower-portal/TowerCustomersMeasurementsTab'
 import TowerPreAttendanceTab from '@/components/tower-portal/TowerPreAttendanceTab'
 
-type TabId = 'sessions' | 'customers' | 'pre-attendance'
+const TowerSettingsTab = dynamic(() => import('./TowerSettingsTab'))
+type TabId = 'sessions' | 'customers' | 'pre-attendance' | 'settings'
 type Props = {
   headerStatus: TowerPortalHeaderStatus
   initialSessions: TowerPortalSessionListItem[]
@@ -40,6 +42,11 @@ const views = {
     label: 'Pré-atendimentos',
     description: 'Prepare um atendimento no PC e acompanhe quando a Torre baixar o envio.',
     icon: Send,
+  },
+  settings: {
+    label: 'Configurações',
+    description: 'Gerencie o menu, as tabelas de preços e as preferências comerciais da Torre.',
+    icon: Settings,
   },
 } satisfies Record<TabId, { label: string; description: string; icon: typeof Activity }>
 
@@ -172,7 +179,7 @@ export default function TowerPortalWorkspace({ headerStatus, initialSessions, in
                 </h1>
                 <p className="mt-2 max-w-[60ch] text-sm leading-relaxed text-slate-400">{views[activeTab].description}</p>
               </div>
-              {activeTab !== 'pre-attendance' && (
+              {activeTab !== 'pre-attendance' && activeTab !== 'settings' && (
                 <button type="button" onClick={() => openView('pre-attendance')} className={`inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-300 px-4 text-sm font-bold text-slate-950 transition-colors hover:bg-cyan-200 ${focusClass}`}>
                   <Plus className="h-[18px] w-[18px]" aria-hidden="true" />
                   Novo pré-atendimento
@@ -201,6 +208,7 @@ export default function TowerPortalWorkspace({ headerStatus, initialSessions, in
                 />
               </div>
             )}
+            {activeTab === 'settings' && <TowerSettingsTab />}
             {visited.includes('pre-attendance') && (
               <div hidden={activeTab !== 'pre-attendance'}>
                 <TowerPreAttendanceTab initialQueue={initialQueue} initialCustomers={initialCustomers} onQueueCountChange={setQueuedCount} />

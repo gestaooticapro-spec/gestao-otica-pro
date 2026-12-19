@@ -15,14 +15,14 @@ type Props = {
 
 type BooleanSection = 'experiences' | 'information' | 'interface' | 'catalog'
 
-const experienceOptions: Array<[keyof TowerRemoteConfig['experiences'], string, string]> = [
+export const experienceOptions: Array<[keyof TowerRemoteConfig['experiences'], string, string]> = [
   ['visagismo', 'Visagismo', 'Estilo, rosto e recomendação de armações.'],
   ['campoVisual', 'Campo Visual', 'Demonstração e comparação de campos das lentes.'],
   ['medidas', 'Medidas', 'Captura técnica guiada para a armação escolhida.'],
   ['informacoesUteis', 'Informações úteis', 'Conteúdos didáticos sobre lentes e tratamentos.'],
 ]
 
-const informationOptions: Array<[keyof TowerRemoteConfig['information'], string]> = [
+export const informationOptions: Array<[keyof TowerRemoteConfig['information'], string]> = [
   ['seuJeitoDeOlhar', 'Seu Jeito de Olhar'],
   ['tratamentoAr', 'Tratamento AR'],
   ['optiFog', 'Opti Fog'],

@@ -1,6 +1,10 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
+import { blankInterview, filterAnswers, pendingInterview, type Interview } from '@/lib/tower/advanced-interview'
+import { loadInterview, saveInterview } from '@/lib/actions/tower-interview.actions'
+import { normalizePrescriptionInput } from '@/lib/tower/pre-attendance-contract'
 import { DegreeInput } from '@/components/ui/DegreeInput'
 import { usePortalRequest } from './usePortalRequest'
 import {
@@ -29,6 +33,9 @@ import {
   type TowerPreAttendanceItem,
 } from '@/lib/actions/tower-portal.actions'
 import type { TowerPrescriptionFormInput } from '@/lib/tower/pre-attendance-contract'
+
+const AdvancedInterview=dynamic(()=>import('./AdvancedInterview'))
+const InterviewSummary=dynamic(()=>import('./AdvancedInterview').then(m=>m.InterviewSummary))
 
 type Props = {
   initialQueue: TowerPreAttendanceItem[]
@@ -101,6 +108,7 @@ function formatDegree(value: number | null | undefined) {
 
 export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, onQueueCountChange }: Props) {
   const [queue, setQueue] = useState<TowerPreAttendanceItem[]>(initialQueue)
+  const [more,setMore]=useState(initialQueue.length===50)
   const [customers, setCustomers] = useState<TowerPortalCustomerSummary[]>(initialCustomers)
   const [customerSearch, setCustomerSearch] = useState('')
   const [selectedCustomer, setSelectedCustomer] = useState<TowerPortalCustomerSummary | null>(null)
@@ -110,6 +118,9 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
   const [quickPhone, setQuickPhone] = useState('')
 
   const [prescription, setPrescription] = useState<PrescriptionDraftState>({ ...EMPTY_PRESCRIPTION })
+  const [advanced,setAdvanced]=useState(false)
+  const [interview,setInterview]=useState<Interview>(blankInterview)
+  const [original,setOriginal]=useState<TowerPreAttendanceItem|null>(null)
   const [notes, setNotes] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string; submission?: boolean } | null>(null)
@@ -125,7 +136,12 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
   const prescriptionDetails = useRef<HTMLDetailsElement>(null)
   const [busyItemId, setBusyItemId] = useState<string | null>(null)
 
-  useEffect(() => setQueue(initialQueue), [initialQueue])
+  const [lastQueue,setLastQueue]=useState(initialQueue)
+  if(lastQueue!==initialQueue){
+    setLastQueue(initialQueue)
+    setQueue(initialQueue)
+    setMore(initialQueue.length===50)
+  }
 
   useEffect(() => {
     if (!editingId) return
@@ -139,14 +155,17 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
 
   function syncQueue(nextQueue: TowerPreAttendanceItem[]) {
     setQueue(nextQueue)
-    onQueueCountChange?.(nextQueue.filter((item) => item.status === 'queued').length)
+    onQueueCountChange?.(nextQueue.filter((item) => item.status === 'queued'||item.revisionPending).length)
   }
 
-  async function refreshQueue() {
+  async function refreshQueue(append=false) {
     setRefreshingQueue(true)
     try {
-      const result = await listTowerPreAttendances()
-      if (result.success && result.data) syncQueue(result.data)
+      const result = await listTowerPreAttendances(append?queue.length:0)
+      if (result.success && result.data) {
+        setMore(result.data.length===50)
+        syncQueue(append ? [...queue,...result.data.filter(next=>!queue.some(row=>row.id===next.id))] : result.data)
+      }
       else setMessage({ type: 'err', text: result.message })
     } catch {
       setMessage({ type: 'err', text: 'Não foi possível atualizar a fila. Tente novamente.' })
@@ -189,8 +208,19 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
     }
   }
 
-  function startEditing(item: TowerPreAttendanceItem) {
-    if (item.status !== 'queued') return
+  async function startEditing(item: TowerPreAttendanceItem) {
+    if (item.status==='cancelled'||(item.status==='downloaded'&&!item.interviewRevision)) return
+    if ((advanced || editingId) && !window.confirm('Descartar o formulário aberto e carregar este atendimento?')) return
+    let value:Interview|null=null
+    if(item.interviewRevision){
+      setBusyItemId(item.id)
+      try {value=await loadInterview(item.id,item.updatedAt)} catch {value=null}
+      finally {setBusyItemId(null)}
+      if(!value){setMessage({type:'err',text:'Não foi possível abrir a entrevista. Atualize a fila e tente novamente.'});return}
+    }
+    setOriginal(item)
+    setInterview(value||blankInterview())
+    setAdvanced(!!value)
     setShowQuickCreate(false)
     setEditingId(item.id)
     setSelectedCustomer({
@@ -206,15 +236,38 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
   }
 
   function resetForm() {
+    setAdvanced(false)
+    setInterview(blankInterview())
+    setOriginal(null)
     setEditingId(null)
     setPrescription({ ...EMPTY_PRESCRIPTION })
     setNotes('')
     if (prescriptionDetails.current) prescriptionDetails.current.open = false
   }
 
+  async function storeAdvanced(draft:boolean){
+    if(!selectedCustomer || submitting || busyItemId || refreshingQueue) return
+    setSubmitting(true)
+    try {
+      const result=await saveInterview({
+        id:editingId,expectedUpdatedAt:original?.updatedAt??null,customerId:selectedCustomer.id,draft,
+        interview,prescription:toPrescriptionInput(prescription),notes,
+      })
+      if(result.success){
+        resetForm()
+        setSelectedCustomer(null)
+        setQueueFilter(draft?'draft':original?.status==='downloaded'?'downloaded':'queued')
+        await refreshQueue()
+      }
+      setMessage({type:result.success?'ok':'err',submission:true,text:result.message})
+    } catch {setMessage({type:'err',submission:true,text:'Falha na conexão. Confira a fila antes de reenviar.'})}
+    finally {setSubmitting(false)}
+  }
+
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     if (submitting || refreshingQueue || busyItemId) return
+    if(advanced) return storeAdvanced(false)
     setMessage(null)
     if (!editingId && !selectedCustomer) {
       setMessage({ submission: true, type: 'err', text: 'Selecione ou cadastre um cliente antes de enviar para a Torre.' })
@@ -291,7 +344,14 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
   const busy = submitting || !!busyItemId || refreshingQueue
   const filteredQueue = queueFilter === 'all' ? queue : queue.filter(item => item.status === queueFilter)
   const hasPrescription = Object.values(prescription).some(hasPrescriptionValue)
+  let pending:string[]=[]
+  if(advanced){
+    try {pending=pendingInterview(interview,normalizePrescriptionInput(toPrescriptionInput(prescription)))}
+    catch {pending=['valores da receita']}
+    if(!selectedCustomer) pending.unshift('cliente')
+  }
   const queueFilters = [
+    { id:'draft',label:'Rascunhos' },
     { id: 'all', label: 'Todos' },
     { id: 'queued', label: 'Na fila' },
     { id: 'downloaded', label: 'Baixados' },
@@ -300,7 +360,7 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]">
-      <section aria-labelledby="tower-composer-title" className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/70">
+      <section aria-labelledby="tower-composer-title" className={'min-w-0 rounded-2xl border border-slate-800 bg-slate-900/70 '+(advanced?'lg:col-span-2':'')}>
         <div className="flex items-center gap-3 border-b border-slate-800 p-4 sm:px-5">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-cyan-300/10 text-cyan-200">
             <ClipboardList className="h-5 w-5" aria-hidden="true" />
@@ -315,6 +375,19 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
 
         <div className="space-y-5 p-4 sm:p-5">
           {!message?.submission && feedback}
+          <div role="group" aria-label="Modalidade" className="flex flex-wrap gap-2">
+            {['Convencional','Indicação avançada'].map((label,i)=><button key={label} type="button" aria-pressed={advanced===(i===1)}
+              className={advanced===(i===1)?primaryButton:secondaryButton} disabled={busy||!!editingId}
+              onClick={()=>{
+                if(!i && advanced){
+                  if(!window.confirm('Descartar apenas a entrevista e manter cliente, receita e observação?'))return
+                  setInterview(blankInterview())
+                }
+                setAdvanced(i===1)
+                if(prescriptionDetails.current) prescriptionDetails.current.open=i===1
+              }}>{label}</button>)}
+          </div>
+          {advanced&&<p className="text-sm text-slate-300">Confirme a receita, o motivo e a finalidade. Explore só o que ajudar a entender este atendimento. O envio exige uma Torre compatível.</p>}
 
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -335,7 +408,7 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
                     <p className="mt-1 text-xs text-slate-300">{selectedCustomer.mobilePhone || selectedCustomer.phone || 'Sem telefone'}</p>
                   </div>
                 </div>
-                {!editingId && <button type="button" disabled={submitting} onClick={() => setSelectedCustomer(null)} className={secondaryButton}>Trocar cliente</button>}
+                {!editingId && <button type="button" disabled={busy} onClick={() => {if(!advanced||window.confirm("Trocar de cliente e limpar os dados preenchidos?")){resetForm();setSelectedCustomer(null)}}} className={secondaryButton}>Trocar cliente</button>}
               </div>
             ) : showQuickCreate ? (
               <form onSubmit={handleQuickCreate} aria-busy={creatingCustomer} className="space-y-3 rounded-xl border border-slate-700 bg-slate-950/50 p-3">
@@ -376,10 +449,12 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
             )}
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4 border-t border-slate-800 pt-4" aria-busy={submitting}>
+          <div className={advanced?'grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,0.48fr)]':''}>
+          <form onKeyDown={e=>{if(advanced&&e.key==='Enter'&&e.target instanceof HTMLInputElement)e.preventDefault()}} onSubmit={handleSubmit} className="space-y-4 border-t border-slate-800 pt-4" aria-busy={submitting}>
+            <fieldset disabled={busy} className="min-w-0 space-y-4">
             <details ref={prescriptionDetails} className="rounded-xl border border-slate-800 bg-slate-950/50">
               <summary className={`cursor-pointer rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-200 hover:text-white ${focusStyle}`}>
-                <span className="ml-1">Receita (opcional)</span>
+                <span className="ml-1">{advanced?'Receita *':'Receita (opcional)'}</span>
                 {hasPrescription && <span className="ml-2 text-xs font-normal text-cyan-200">Preenchida</span>}
               </summary>
               <div className="space-y-4 px-3.5 pb-4">
@@ -400,27 +475,32 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
               </div>
             </details>
 
+            {advanced&&<AdvancedInterview key={editingId||'new'} value={interview} onChange={v=>setInterview(filterAnswers(v))}/>}
             <label className="block text-sm text-slate-300">
               Observação para o consultor <span className="text-slate-400">(opcional)</span>
               <textarea rows={3} maxLength={600} value={notes} onChange={event => setNotes(event.target.value)} placeholder="O que é importante lembrar durante o atendimento?" className={`${fieldStyle} resize-y py-2.5`} />
               <span className="mt-1 block text-right text-xs tabular-nums text-slate-400">{notes.length}/600</span>
             </label>
+            </fieldset>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="submit" disabled={busy || !selectedCustomer} className={primaryButton}>
+              {advanced&&(!editingId||original?.status==='draft')&&<button type="button" disabled={busy||!selectedCustomer} className={secondaryButton} onClick={()=>void storeAdvanced(true)}>Salvar rascunho</button>}
+              <button type="submit" disabled={busy || !selectedCustomer || pending.length>0} className={primaryButton}>
                 {submitting ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
-                {submitting ? 'Salvando…' : editingId ? 'Salvar alterações' : 'Enviar para a Torre'}
+                {submitting ? 'Salvando…' : original?.status==='downloaded'?'Enviar revisão':editingId && original?.status!=='draft' ? 'Salvar alterações' : 'Enviar para a Torre'}
               </button>
-              {editingId && (
+              {(editingId || advanced) && (
                 <button type="button" disabled={submitting} onClick={() => { resetForm(); setSelectedCustomer(null) }} className={secondaryButton}>Cancelar edição</button>
               )}
               {!selectedCustomer && <p className="text-xs text-slate-400">Selecione um cliente para enviar.</p>}
             </div>
           </form>
+          {advanced&&<InterviewSummary v={interview} pending={pending}/>}
+          </div>
           {message?.submission && feedback}
         </div>
       </section>
 
-      <section aria-label="Fila de pré-atendimentos" aria-busy={refreshingQueue} className="min-w-0 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
+      <section aria-label="Fila de pré-atendimentos" aria-busy={refreshingQueue} className={'min-w-0 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70 '+(advanced?'lg:col-span-2':'')}>
         <div className="space-y-3 border-b border-slate-800 p-4 sm:px-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -447,6 +527,8 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
           </div>
         </div>
 
+        {more&&<button type="button" className={secondaryButton+' mx-4 mb-3'} disabled={busy}
+          onClick={()=>void refreshQueue(true)}>Carregar envios anteriores</button>}
         {filteredQueue.length ? (
           <ol className="max-h-[39rem] divide-y divide-slate-800 overflow-y-auto">
             {filteredQueue.map(item => {
@@ -464,9 +546,10 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
                       ? 'bg-amber-300/10 text-amber-200'
                       : downloaded ? 'bg-emerald-300/10 text-emerald-200' : 'bg-slate-800 text-slate-300'}`}>
                       <Icon className="h-3 w-3" aria-hidden="true" />
-                      {queued ? 'Na fila' : downloaded ? 'Baixado' : 'Cancelado'}
+                      {item.status==='draft'?'Rascunho':item.revisionPending?'Revisão pendente':queued ? 'Na fila' : downloaded ? 'Baixado' : 'Cancelado'}
                     </span>
                   </div>
+                  {!!item.interviewRevision&&<p className="mt-2 text-xs font-semibold text-cyan-200">Indicação avançada · Revisão {item.interviewRevision}</p>}
                   {item.prescriptionSnapshot && (
                     <p className="mt-2 text-xs tabular-nums text-cyan-200">
                       OD {formatDegree(item.prescriptionSnapshot.od?.sphere)} / {formatDegree(item.prescriptionSnapshot.od?.cylinder)}
@@ -476,14 +559,14 @@ export default function TowerPreAttendanceTab({ initialQueue, initialCustomers, 
                   )}
                   {item.notes && <p className="mt-2 break-words text-sm text-slate-300">{item.notes}</p>}
                   {downloaded && <p className="mt-2 text-xs text-slate-400">Baixado pela Torre em {formatDateTime(item.downloadedAt)}</p>}
-                  {queued && (
+                  {(queued||item.status==='draft'||(downloaded&&!!item.interviewRevision)) && (
                     <div className="mt-3 flex flex-wrap gap-2">
                       <button type="button" disabled={busy || creatingCustomer} onClick={() => startEditing(item)} className={secondaryButton} aria-label={`Editar envio de ${item.customerName}`}>
-                        <Edit3 className="h-4 w-4" aria-hidden="true" /> Editar
+                        <Edit3 className="h-4 w-4" aria-hidden="true" /> {downloaded?'Revisar entrevista':item.status==='draft'?'Continuar':'Editar'}
                       </button>
-                      <button type="button" disabled={busy} onClick={() => setCancelTarget(item)} className={`${secondaryButton} text-rose-200 hover:border-rose-400/50`} aria-label={`Cancelar envio de ${item.customerName}`}>
+                      {!downloaded&&<button type="button" disabled={busy} onClick={() => setCancelTarget(item)} className={`${secondaryButton} text-rose-200 hover:border-rose-400/50`} aria-label={`Cancelar envio de ${item.customerName}`}>
                         Cancelar envio
-                      </button>
+                      </button>}
                     </div>
                   )}
                 </li>

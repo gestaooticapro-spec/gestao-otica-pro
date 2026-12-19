@@ -72,7 +72,29 @@ export function NfcTrayClient({
   const [successMode, setSuccessMode] = useState<string | null>(null)
   const [offerReadyPickupWhatsApp, setOfferReadyPickupWhatsApp] = useState(false)
   const [osInput, setOsInput] = useState('')
-  const canSendWhatsApp = Boolean(initialResult.canSendWhatsApp)
+  const pickupStatus = initialResult.pickupWhatsApp
+  const pickupNotice = pickupStatus === 'ready' ? (
+    <ReadyPickupWhatsAppButton storeId={storeId} os={initialResult.os} disabled={loading} />
+  ) : pickupStatus === 'login' ? (
+    <Link
+      href={`/login?loja=${storeId}&envelope=${encodeURIComponent(trayId)}`}
+      prefetch={false}
+      className="block w-full rounded-2xl bg-emerald-600 px-4 py-4 text-center font-bold text-white"
+    >
+      Entrar para avisar no WhatsApp
+    </Link>
+  ) : pickupStatus === 'error' ? (
+    <button type="button" disabled={loading} onClick={() => window.location.reload()}
+      className="w-full rounded-xl bg-gray-100 p-4 text-gray-800">
+      WhatsApp indisponível. Toque para tentar novamente.
+    </button>
+  ) : pickupStatus ? (
+    <p className="text-center text-sm text-gray-700">
+      {pickupStatus === 'no_phone'
+        ? 'Cadastre um telefone do cliente e leia o envelope novamente para avisar pelo WhatsApp.'
+        : 'Seu perfil não tem permissão para enviar WhatsApp nesta loja.'}
+    </p>
+  ) : null
 
   const handleAction = async (
     actionFn: () => Promise<{ success: boolean; message?: string }>,
@@ -112,11 +134,7 @@ export function NfcTrayClient({
         <h2 className="text-2xl font-bold text-gray-800 text-center px-4 leading-tight">
           {successMode}
         </h2>
-        {offerReadyPickupWhatsApp && canSendWhatsApp && (
-          <div className="w-full">
-            <ReadyPickupWhatsAppButton storeId={storeId} os={initialResult.os} />
-          </div>
-        )}
+        {offerReadyPickupWhatsApp && pickupNotice}
       </div>
     )
   }
@@ -338,13 +356,7 @@ export function NfcTrayClient({
           </button>
         </div>
 
-        {canSendWhatsApp && (
-          <ReadyPickupWhatsAppButton
-            storeId={storeId}
-            os={osContext}
-            disabled={loading}
-          />
-        )}
+        {pickupNotice}
       </div>
     )
   }
@@ -381,13 +393,7 @@ export function NfcTrayClient({
           </button>
         </div>
 
-        {canSendWhatsApp && (
-          <ReadyPickupWhatsAppButton
-            storeId={storeId}
-            os={osContext}
-            disabled={loading}
-          />
-        )}
+        {pickupNotice}
       </div>
     )
   }
@@ -401,13 +407,7 @@ export function NfcTrayClient({
 
         {errorMsg && <p className="text-red-500 font-medium text-center">{errorMsg}</p>}
 
-        {canSendWhatsApp && (
-          <ReadyPickupWhatsAppButton
-            storeId={storeId}
-            os={osContext}
-            disabled={loading}
-          />
-        )}
+        {pickupNotice}
 
         <button
           disabled={loading}

@@ -1,0 +1,86 @@
+{
+  "Balcão": {
+    "cenarios": 368,
+    "semPrincipal": 24,
+    "trocasNominais": 7,
+    "trocasEstaveis": 7,
+    "aumentosEstaveis": 0,
+    "instaveis": 0,
+    "divergencias": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      4
+    ]
+  },
+  "Controles": {
+    "cenarios": 104,
+    "semPrincipal": 8,
+    "trocasNominais": 0,
+    "trocasEstaveis": 0,
+    "aumentosEstaveis": 0,
+    "instaveis": 0,
+    "divergencias": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "Catálogos": {
+    "cenarios": 104,
+    "semPrincipal": 0,
+    "trocasNominais": 14,
+    "trocasEstaveis": 13,
+    "aumentosEstaveis": 13,
+    "instaveis": 2,
+    "divergencias": [
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      14,
+      1,
+      8
+    ]
+  },
+  "Continuidade": {
+    "cenarios": 96,
+    "semPrincipal": 0,
+    "trocasNominais": 0,
+    "trocasEstaveis": 0,
+    "aumentosEstaveis": 0,
+    "instaveis": 0,
+    "divergencias": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  }
+}

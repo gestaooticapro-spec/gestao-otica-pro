@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef, useEffect } from 'react'
 import {
     useReactTable,
     getCoreRowModel,
     getFilteredRowModel,
+    getPaginationRowModel,
     getSortedRowModel,
     flexRender,
     createColumnHelper,
@@ -13,6 +14,7 @@ import {
 } from '@tanstack/react-table'
 import { EstoqueReportItem } from '@/lib/actions/reports.actions'
 import { ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react'
+import AcoesRelatorio from './AcoesRelatorio'
 
 const formatCurrency = (val: number) => val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -32,7 +34,15 @@ function Filter({ column }: { column: Column<any, unknown> }) {
     )
 }
 
-export default function TabelaEstoque({ data }: { data: EstoqueReportItem[] }) {
+type Props = {
+    data: EstoqueReportItem[]
+    storeId: number
+    loja: string
+    marca: string
+    somentePositivo: boolean
+}
+
+export default function TabelaEstoque({ data, storeId, loja, marca, somentePositivo }: Props) {
     const [sorting, setSorting] = useState<SortingState>([])
 
     const columnHelper = createColumnHelper<EstoqueReportItem>()
@@ -124,9 +134,16 @@ export default function TabelaEstoque({ data }: { data: EstoqueReportItem[] }) {
         getCoreRowModel: getCoreRowModel(),
         getFilteredRowModel: getFilteredRowModel(),
         getSortedRowModel: getSortedRowModel(),
+        getPaginationRowModel: getPaginationRowModel(),
+        initialState: { pagination: { pageSize: 100, pageIndex: 0 } },
     })
 
-    const rows = table.getRowModel().rows
+    const rows = table.getPrePaginationRowModel().rows
+    const scrollArea = useRef<HTMLDivElement>(null)
+    const pageIndex = table.getState().pagination.pageIndex
+    useEffect(() => {
+        if (scrollArea.current) scrollArea.current.scrollTop = 0
+    }, [pageIndex, data])
 
     const totalEstoque = rows.reduce((acc, row) => acc + row.original.estoque_atual, 0)
     const totalCusto = rows.reduce((acc, row) => acc + (row.original.estoque_atual * row.original.preco_custo), 0)
@@ -134,7 +151,18 @@ export default function TabelaEstoque({ data }: { data: EstoqueReportItem[] }) {
 
     return (
         <div className="flex flex-col h-full bg-white/5 border border-white/10 rounded-xl backdrop-blur-md shadow-2xl shadow-black/20 overflow-hidden text-xs">
-            <div className="flex-1 overflow-auto w-full">
+            <AcoesRelatorio
+                quantidade={rows.length} total={data.length} unidade="produtos"
+                arquivo={`estoque-loja-${storeId}.pdf`}
+                gerar={async () => {
+                    const { gerarRelatorioEstoque } = await import('./relatorioEstoquePdf')
+                    return gerarRelatorioEstoque({
+                        loja, marca, somentePositivo, produtos: rows.map(row => row.original),
+                        totalEstoque, totalCusto, totalVendaEstimada,
+                    })
+                }}
+            />
+            <div ref={scrollArea} className="flex-1 overflow-auto w-full">
                 <table className="w-full text-left border-collapse" style={{ width: table.getTotalSize() }}>
 
                     <thead className="bg-[#0f172a] text-slate-300 sticky top-0 z-10 border-b border-white/10 shadow-sm">
@@ -187,7 +215,7 @@ export default function TabelaEstoque({ data }: { data: EstoqueReportItem[] }) {
                                 </td>
                             </tr>
                         ) : (
-                            rows.map((row, i) => (
+                            table.getRowModel().rows.map((row, i) => (
                                 <tr
                                     key={row.id}
                                     className={`hover:bg-white/10 transition-colors ${i % 2 === 0 ? 'bg-transparent' : 'bg-white/[0.02]'}`}
@@ -221,6 +249,13 @@ export default function TabelaEstoque({ data }: { data: EstoqueReportItem[] }) {
                     </tfoot>
                 </table>
             </div>
+            {table.getPageCount() > 1 && (
+                <div className="flex items-center justify-end gap-4 border-t border-white/10 p-2 text-slate-200">
+                    <button type="button" className="rounded bg-white/10 px-3 py-1 disabled:opacity-40" disabled={!table.getCanPreviousPage()} onClick={() => table.previousPage()}>Anterior</button>
+                    <span>Página {pageIndex + 1} de {table.getPageCount()}</span>
+                    <button type="button" className="rounded bg-white/10 px-3 py-1 disabled:opacity-40" disabled={!table.getCanNextPage()} onClick={() => table.nextPage()}>Próxima</button>
+                </div>
+            )}
         </div>
     )
 }

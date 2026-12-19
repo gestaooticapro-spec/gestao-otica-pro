@@ -1,0 +1,3087 @@
+{
+  "sources": [
+    {
+      "file": "Gamalab_TabelaPrecos2025_02Mar2026.pdf",
+      "sha256": "52b9a47a494db2f2eddd0744237bdef7c033ab881e0c413c74741de1134dd449"
+    },
+    {
+      "file": "Tabela Optilab 2026 - PVC - Digital v2.pdf",
+      "sha256": "234f7fa3cf96d738e812b139bbfe5101850422783f56d73933a98677acde053b"
+    }
+  ],
+  "entries": [
+    {
+      "title": "Gama HD",
+      "design": "gamalab.hd",
+      "use": "progressive",
+      "sequence": {
+        "group": "gamalab.general",
+        "level": 1
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "aea06f2a-af4a-4595-882d-ab571747f73a",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Gama HD"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 55.614,
+        "G2": 15.84,
+        "G3": 19.151,
+        "G4": {
+          "seams": [
+            35,
+            65
+          ],
+          "rise": 1.5
+        },
+        "G5": 63.07,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          59.807,
+          17.039,
+          23.153
+        ]
+      },
+      "origin": {
+        "page": 5,
+        "frame": 304,
+        "sides": 308,
+        "file": "Gama Gama HD.jpg",
+        "sha256": "1f02160867eb50b4be53cc7a735dbf8bdc7800c866a72e0cd0a5e75ca9b43e56",
+        "conflict": false
+      },
+      "bars": [
+        45.2,
+        35.2,
+        44.6
+      ],
+      "comparison": {
+        "iou": 80.29,
+        "oldWidths": [
+          63.058,
+          17.547,
+          17.211
+        ],
+        "minWidth": 15.42
+      }
+    },
+    {
+      "title": "Life",
+      "design": "gamalab.life",
+      "use": "progressive",
+      "sequence": {
+        "group": "gamalab.general",
+        "level": 2
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "ff5f5a35-62ce-484a-a986-6fcb7fa02696",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Life"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 57.939,
+        "G2": 20.781,
+        "G3": 23.874,
+        "G4": {
+          "seams": [
+            35,
+            65
+          ],
+          "rise": 1.5
+        },
+        "G5": 58.68,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          55.108,
+          19.433,
+          25.459
+        ]
+      },
+      "origin": {
+        "page": 5,
+        "frame": 245,
+        "sides": 249,
+        "file": "Gama Life.jpg",
+        "sha256": "c1ec16e58a7a6b767a63f355f1f47848578af8f2c739d1d36edd757c4a4c363b",
+        "conflict": true
+      },
+      "bars": [
+        56.4,
+        41.5,
+        51.7
+      ],
+      "comparison": {
+        "iou": 39.18,
+        "oldWidths": [
+          99.998,
+          90.234,
+          62.587
+        ],
+        "minWidth": 20.39
+      }
+    },
+    {
+      "title": "Dynamic Pro",
+      "design": "gamalab.dynamic-pro",
+      "use": "progressive",
+      "sequence": {
+        "group": "gamalab.general",
+        "level": 3
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "16118d88-c026-4527-b1b6-517614aa4b32",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Dynamic Pro"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 95.891,
+        "G2": 25.253,
+        "G3": 32.911,
+        "G4": {
+          "seams": [
+            35,
+            65
+          ],
+          "rise": 1.5
+        },
+        "G5": 43.324,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          56.669,
+          18.63,
+          24.701
+        ]
+      },
+      "origin": {
+        "page": 4,
+        "frame": 510,
+        "sides": 514,
+        "file": "Gama Dynamic pro.jpg",
+        "sha256": "b6997e99e3a3fc6b59d146888adfbb17474ef5f8b3fa6dc23ceec310b67efd1a",
+        "conflict": false
+      },
+      "bars": [
+        63.8,
+        53.0,
+        63.0
+      ],
+      "comparison": {
+        "iou": 86.24,
+        "oldWidths": [
+          100.0,
+          26.581,
+          30.865
+        ],
+        "minWidth": 24.93
+      }
+    },
+    {
+      "title": "Gamavision Freeform",
+      "design": "gamalab.freeform",
+      "use": "progressive",
+      "sequence": {
+        "group": "gamalab.general",
+        "level": 4
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "95683fcb-a9cc-4e6e-9a93-5688fb4dd812",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Gamavision Freeform"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 95.891,
+        "G2": 29.483,
+        "G3": 40.629,
+        "G4": {
+          "seams": [
+            35,
+            65
+          ],
+          "rise": 1.5
+        },
+        "G5": 36.201,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          53.455,
+          19.833,
+          26.712
+        ]
+      },
+      "origin": {
+        "page": 4,
+        "frame": 446,
+        "sides": 450,
+        "file": "Gama Gamavision Freeform.jpg",
+        "sha256": "55026862226f00731d4ff196c94b5a042aa8fac6c05a1fadb26116be33c0069a",
+        "conflict": false
+      },
+      "bars": [
+        74.7,
+        66.0,
+        74.7
+      ],
+      "comparison": {
+        "iou": 86.55,
+        "oldWidths": [
+          100.0,
+          28.372,
+          38.194
+        ],
+        "minWidth": 29.31
+      }
+    },
+    {
+      "title": "Dynamic Premium",
+      "design": "gamalab.dynamic-premium",
+      "use": "progressive",
+      "sequence": {
+        "group": "gamalab.general",
+        "level": 5
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "f378170b-6ae2-4f40-8b64-dc60cc496bcd",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Dynamic Premium"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 95.892,
+        "G2": 30.832,
+        "G3": 43.216,
+        "G4": {
+          "seams": [
+            35,
+            65
+          ],
+          "rise": 1.5
+        },
+        "G5": 33.141,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          51.803,
+          21.361,
+          26.837
+        ]
+      },
+      "origin": {
+        "page": 5,
+        "frame": 431,
+        "sides": 435,
+        "file": "Gama Dynamic premium.jpg",
+        "sha256": "8e3deff5a42eb1b4262642473d51c6d6759b1b5194fb44a438b0217d61b802ff",
+        "conflict": false
+      },
+      "bars": [
+        74.6,
+        65.9,
+        74.6
+      ],
+      "comparison": {
+        "iou": 86.84,
+        "oldWidths": [
+          100.0,
+          31.769,
+          38.7
+        ],
+        "minWidth": 30.6
+      }
+    },
+    {
+      "title": "Gamavision Pro Individual",
+      "design": "gamalab.pro-individual",
+      "use": "progressive",
+      "sequence": {
+        "group": "gamalab.general",
+        "level": 6
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "88352c09-7562-4301-b212-33caf313af79",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Gamavision Pro Individual"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 95.891,
+        "G2": 67.776,
+        "G3": 46.527,
+        "G4": {
+          "seams": [
+            35,
+            65
+          ],
+          "rise": 1.5
+        },
+        "G5": 20.109,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          43.352,
+          32.475,
+          24.173
+        ]
+      },
+      "origin": {
+        "page": 5,
+        "frame": 369,
+        "sides": 371,
+        "file": "Gama Vision Pro Individual.jpg",
+        "sha256": "f610da40e52b1eaf6880d2771ed1d938173bfc240834c2a8934241b1c415abbf",
+        "conflict": false
+      },
+      "bars": [
+        88.6,
+        79.6,
+        88.6
+      ],
+      "comparison": {
+        "iou": 85.06,
+        "oldWidths": [
+          100.0,
+          46.039,
+          47.034
+        ],
+        "minWidth": 41.9
+      }
+    },
+    {
+      "title": "Gamavision 4K",
+      "design": "gamalab.4k",
+      "use": "progressive",
+      "sequence": {
+        "group": "gamalab.general",
+        "level": 7
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "ffce585a-9748-4d4b-951e-4e17fb4afe6a",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Gamavision 4K"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 95.883,
+        "G2": 97.02,
+        "G3": 52.391,
+        "G4": {
+          "seams": [
+            35,
+            65
+          ],
+          "rise": 1.5
+        },
+        "G5": 11.754,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          39.247,
+          36.325,
+          24.427
+        ]
+      },
+      "origin": {
+        "page": 4,
+        "frame": 377,
+        "sides": 379,
+        "file": "Gama Gamavision 4K.jpg",
+        "sha256": "d4c7edd7e91eac3944254204b98fb4cabd854b7dbca6f1dca6e86d96042e43ac",
+        "conflict": false
+      },
+      "bars": [
+        100.0,
+        89.6,
+        100.0
+      ],
+      "comparison": {
+        "iou": 88.32,
+        "oldWidths": [
+          99.783,
+          95.107,
+          51.652
+        ],
+        "minWidth": 48.73
+      }
+    },
+    {
+      "title": "Quantum A.I.",
+      "design": "gamalab.quantum",
+      "use": "progressive",
+      "sequence": {
+        "group": "gamalab.general",
+        "level": 8
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "0b3b9188-dc5a-4b80-bde9-947b4a7853de",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Quantum A.I."
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "referenced",
+        "internal": "estimated",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": 95.891,
+        "G2": 97.025,
+        "G3": 61.919,
+        "G4": {
+          "seams": [
+            35,
+            65
+          ],
+          "rise": 1.5
+        },
+        "G5": 4.567,
+        "G6": null,
+        "G7": null,
+        "G8": [
+          36.291,
+          36.458,
+          27.251
+        ]
+      },
+      "origin": {
+        "page": 4,
+        "frame": 298,
+        "sides": 300,
+        "file": "Gama Quantum.jpg",
+        "sha256": "c1ec16e58a7a6b767a63f355f1f47848578af8f2c739d1d36edd757c4a4c363b",
+        "conflict": false
+      },
+      "bars": [
+        100.0,
+        100.0,
+        100.0
+      ],
+      "comparison": {
+        "iou": 88.17,
+        "oldWidths": [
+          100.0,
+          100.0,
+          59.683
+        ],
+        "minWidth": 59.9
+      }
+    },
+    {
+      "title": "Argos",
+      "design": "gamalab.argos",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "fda9abad-17d3-482d-8182-eab88bea6e9d",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Argos"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Bifocais Digital Freeform",
+      "design": "gamalab.bifocal-digital",
+      "use": "bifocal",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "f136a6e3-6035-4d9b-82aa-b5fe9a72a9b1",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Bifocais Digital Freeform"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Bifocais Tradicionais",
+      "design": "gamalab.bifocal",
+      "use": "bifocal",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "ac820499-789c-401c-bb04-79769f9e127e",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Bifocais Tradicionais"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Crizal Acabadas",
+      "design": "gamalab.crizal-stock",
+      "use": "single",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "2c500fec-e161-4db4-95f8-0258e0c6ad75",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Crizal Acabadas"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Dynamic Relax",
+      "design": "gamalab.relax",
+      "use": "support",
+      "variants": [
+        "support-0.5",
+        "support-0.75",
+        "support-1",
+        "support-1.25"
+      ],
+      "bindings": [
+        {
+          "family": "9e4fb15f-6b3c-472a-beae-86d688a21000",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "support-0.5",
+            "support-0.75",
+            "support-1",
+            "support-1.25"
+          ],
+          "name": "Dynamic Relax"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Dynamic Single",
+      "design": "gamalab.single",
+      "use": "single",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "22a4a1f4-bea5-48e6-91ef-0b091e822e7f",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Dynamic Single"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Dynamic Work",
+      "design": "gamalab.work",
+      "use": "office",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "e9109038-1432-46e5-a666-fd82dec4d2bb",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Dynamic Work"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Easy M",
+      "design": "gamalab.easy",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "d2929328-77b0-4348-a33b-9495bbc16def",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Easy M"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Espace",
+      "design": "gamalab.espace",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "9c24e42c-b437-48a6-bc76-ce4f84bb8b46",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Espace"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Espace Plus",
+      "design": "gamalab.plus",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "01e64305-3f0d-45ea-a176-efc0138df3dc",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Espace Plus"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Espace Short",
+      "design": "gamalab.short",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "afccb6ba-59d0-4986-8cb7-60915803890d",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Espace Short"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Gama Acabadas",
+      "design": "gamalab.gama-stock",
+      "use": "single",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "c82b9637-2b60-4362-a6fe-2c88d15170e9",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Gama Acabadas"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Gama HD Acabadas",
+      "design": "gamalab.hd-stock",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "0b1ae629-5f8d-405e-bf1a-7a3946db9981",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Gama HD Acabadas"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Hoya Acabadas",
+      "design": "gamalab.hoya-stock",
+      "use": "single",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "ab3ad012-9e7d-484a-afbd-3abca882073c",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Hoya Acabadas"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Hoyalux Amplus",
+      "design": "gamalab.amplus",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "a92eaef9-91d2-493d-98bb-ce5c2fd34cde",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Hoyalux Amplus"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Interview",
+      "design": "gamalab.interview",
+      "use": "office",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "e284cf76-c544-443a-8d87-e50f0515b46e",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Interview"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Kodak Acabadas",
+      "design": "gamalab.kodak-stock",
+      "use": "single",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "bfbeba9c-eaeb-4e0a-be6c-68c572df5ce7",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Kodak Acabadas"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Kodak Precise",
+      "design": "gamalab.precise",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "9c9eaf42-ddbf-47d7-b86f-e71cd69e44ae",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Kodak Precise"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Lentes Prontas Lumina",
+      "design": "gamalab.lumina-stock",
+      "use": "single",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "7ceea446-2829-4f46-8d16-ec64c84eb406",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Lentes Prontas Lumina"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "MioKids",
+      "design": "gamalab.miokids",
+      "use": "child",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "6083783b-5eae-47e2-9f48-3b38b9b87e68",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "MioKids"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Solamax Digital",
+      "design": "gamalab.solamax",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "58f84e59-51bf-443e-897b-2cf12b4af0b6",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Solamax Digital"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Solar Espelhado Polarizado Curva 6",
+      "design": "gamalab.mirror",
+      "use": "solar",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "fcaeff4d-2b4e-4755-93c0-ae7e063654ac",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Solar Espelhado Polarizado Curva 6"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Solares 1.59 Curva 6",
+      "design": "gamalab.poly6",
+      "use": "solar",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "c37cbc94-ea0b-4250-bdab-adf64146650d",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Solares 1.59 Curva 6"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Solares 1.59 Curva 8",
+      "design": "gamalab.poly8",
+      "use": "solar",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "8fa2fae6-0517-4f57-8d68-54230a6bcd0f",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Solares 1.59 Curva 8"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Solares CR39 Curva 8",
+      "design": "gamalab.cr39",
+      "use": "solar",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "afea7fdc-e75b-4679-b7db-99fb4f38db40",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Solares CR39 Curva 8"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Solares Curva 6",
+      "design": "gamalab.curve6",
+      "use": "solar",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "44aca97e-2829-4825-be1f-f840b9d14179",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Solares Curva 6"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Solares Polarizado Curva 6",
+      "design": "gamalab.polarized",
+      "use": "solar",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "557ff98a-2953-409a-892b-0c2f8e5cef48",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Solares Polarizado Curva 6"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Varilux Comfort",
+      "design": "gamalab.comfort",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "5911b398-c58f-4b2e-9ef6-0ed5875f4fb1",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Varilux Comfort"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Varilux Liberty",
+      "design": "gamalab.liberty",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "2571c42f-a870-4d03-8215-ef880120715a",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Varilux Liberty"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Visão Simples Surfaçadas Digital",
+      "design": "gamalab.single-rx",
+      "use": "single",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "2ee03985-98ba-4bfa-a16d-6cbcd8ea9378",
+          "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+          "choices": [
+            "base"
+          ],
+          "name": "Visão Simples Surfaçadas Digital"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      }
+    },
+    {
+      "title": "Airwear Kids",
+      "design": "optilab.airwear-kids",
+      "use": "child",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "ba0a6c8c-2d98-4971-9475-365de162f08b",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Airwear Kids"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Espace",
+      "design": "optilab.espace",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "803bde89-0d39-400e-bc8f-fbd724bb91bb",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Espace"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Espace Plus",
+      "design": "optilab.espace-plus",
+      "use": "progressive",
+      "variants": [
+        "traditional",
+        "digital"
+      ],
+      "bindings": [
+        {
+          "family": "ca87a7dc-55ec-4c0e-9d96-457d55e23514",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "traditional"
+          ],
+          "name": "Espace Plus"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Eyezen Start",
+      "design": "essilor.eyezen-start",
+      "use": "single",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "69cdf408-f26f-44c3-910f-ca3c80630835",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "EYEZEN® START STOCK | LENTES PRONTAS CRIZAL®"
+        },
+        {
+          "family": "a20616c8-950c-4013-9090-46a0bbb390e8",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "LENTES EYEZEN START®"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Interview",
+      "design": "optilab.interview",
+      "use": "office",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "c60131bf-cdd9-4ed4-a224-3009d7853e3a",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Interview"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "iTop",
+      "design": "optilab.itop",
+      "use": "mixed",
+      "variants": [
+        "stock",
+        "single",
+        "digital",
+        "multi",
+        "summer-vs",
+        "summer-multi",
+        "ultra"
+      ],
+      "bindings": [
+        {
+          "family": "67ca3a37-8c55-4a54-8365-be8264ba21ad",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "stock",
+            "single",
+            "digital",
+            "multi",
+            "summer-vs",
+            "summer-multi",
+            "ultra"
+          ],
+          "name": "iTop"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Kodak Acabadas",
+      "design": "essilor.kodak-stock",
+      "use": "single",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "c031ec9c-a536-4f03-a4a5-aad00b90113a",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Kodak Acabadas"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Kodak Easy Sun",
+      "design": "essilor.kodak-easy-sun",
+      "use": "solar",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "cb0186c9-f6b7-406e-9baa-ce9e8dd8be01",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Kodak Easy Sun"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Kodak Network UHD",
+      "design": "essilor.kodak-network",
+      "use": "progressive",
+      "sequence": {
+        "group": "kodak.general",
+        "level": 3
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "4e07fc86-7880-4189-b81e-c9f5f33590eb",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Kodak Network UHD"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Kodak Precise",
+      "design": "essilor.kodak-precise",
+      "use": "progressive",
+      "sequence": {
+        "group": "kodak.general",
+        "level": 1
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "eba137d5-963d-4134-a4c0-08e4618585cb",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Kodak Precise"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Kodak Precise UHD",
+      "design": "optilab.precise-uhd",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "cc2cb27e-da74-487f-9e62-f62b750769ef",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Kodak Precise UHD"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Kodak Single",
+      "design": "essilor.kodak-single",
+      "use": "single",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "9db43dd2-6efa-400d-a3f2-1ade81ab559d",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Kodak Single"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Kodak Single Sun",
+      "design": "essilor.kodak-single-sun",
+      "use": "solar",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "38a44d83-c18a-4aac-a02e-3cfeb6d77713",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Kodak Single Sun"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Kodak Softwear",
+      "design": "essilor.kodak-softwear",
+      "use": "office",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "b79ecb3d-c25d-4ac4-9b90-bf0219b4bc0c",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Kodak Softwear"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Kodak Unique Infinite",
+      "design": "essilor.kodak-infinite",
+      "use": "progressive",
+      "sequence": {
+        "group": "kodak.general",
+        "level": 5
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "184083ef-2c81-4004-b2b6-ec10d484fb3c",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Kodak Unique Infinite"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Kodak Unique UHD",
+      "design": "essilor.kodak-unique",
+      "use": "progressive",
+      "sequence": {
+        "group": "kodak.general",
+        "level": 4
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "8eaf0663-9a9c-4886-9875-381410ab8fc9",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Kodak Unique UHD"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "LENTES BIFOCAIS",
+      "design": "optilab.bifocal",
+      "use": "bifocal",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "265ed344-651b-4623-8bf8-ae5384e9d6cf",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "LENTES BIFOCAIS"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Lentes Essilor Prontas",
+      "design": "essilor.stock",
+      "use": "single",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "99c837e0-0b61-4fdf-bb00-c7b2416412f6",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Lentes Essilor Prontas"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Eyezen Boost",
+      "design": "essilor.eyezen-boost",
+      "use": "support",
+      "variants": [
+        "support-0.4",
+        "support-0.6",
+        "support-0.85"
+      ],
+      "bindings": [
+        {
+          "family": "7fb5bf5d-9708-4b72-a0f3-1fc80d13f753",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "support-0.4",
+            "support-0.6",
+            "support-0.85"
+          ],
+          "name": "LENTES EYEZEN BOOST®"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "LENTES VS SOLARES PLANAS ACABADAS",
+      "design": "optilab.sun-stock",
+      "use": "solar",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "6bbd39ea-8bfd-4e5c-9572-6a93cbddc909",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "LENTES VS SOLARES PLANAS ACABADAS"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Stellest",
+      "design": "optilab.stellest",
+      "use": "myopia",
+      "variants": [
+        "clear1",
+        "clear2",
+        "sun1"
+      ],
+      "bindings": [
+        {
+          "family": "2ed2bfbc-f6fd-47bf-8749-26ef0035696a",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "clear1",
+            "clear2",
+            "sun1"
+          ],
+          "name": "Stellest"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Varilux Activities Coloração",
+      "design": "optilab.liberty-color",
+      "use": "progressive",
+      "variants": [
+        "color"
+      ],
+      "bindings": [
+        {
+          "family": "e5f69ea5-a245-4b1d-952b-e1ea9c52bdb1",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "color"
+          ],
+          "name": "Varilux Activities Coloração"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Varilux Comfort",
+      "design": "essilor.comfort",
+      "use": "progressive",
+      "sequence": {
+        "group": "varilux.general",
+        "level": 3
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "048cc81b-a6c0-4d1a-b4e8-3246e6638dc5",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Varilux Comfort"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Varilux Comfort Max",
+      "design": "optilab.comfort-max",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "36d76f0c-9565-4837-a9af-467557218937",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Varilux Comfort Max"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": [
+        "Varilux Comfort Max"
+      ]
+    },
+    {
+      "title": "Varilux Digitime.mid",
+      "design": "optilab.digitime-mid",
+      "use": "office",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "771f3bf2-cba0-4de7-8f2a-a2b91bc23d6d",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Varilux Digitime.mid"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Varilux Digitime.near",
+      "design": "optilab.digitime-near",
+      "use": "office",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "fcc9aab0-1ed4-4843-bcdc-1328c6241522",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Varilux Digitime.near"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Varilux Liberty",
+      "design": "essilor.liberty",
+      "use": "progressive",
+      "sequence": {
+        "group": "varilux.general",
+        "level": 1
+      },
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "55677bd2-db5a-4c34-bbfc-3962421f19a4",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Varilux Liberty"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Varilux Liberty 3.0",
+      "design": "optilab.liberty-3",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "0085258b-b1d5-4f59-8bd1-0e3019bd7e61",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Varilux Liberty 3.0"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": [
+        "Varilux Liberty 3.0"
+      ]
+    },
+    {
+      "title": "Varilux Physio Extensee",
+      "design": "optilab.physio",
+      "use": "progressive",
+      "variants": [
+        "regular",
+        "track"
+      ],
+      "bindings": [
+        {
+          "family": "76915b0e-dbd9-401a-9b2a-546dd275829e",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "regular"
+          ],
+          "name": "Varilux Physio Extensee"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": [
+        "Varilux Physio Extensee",
+        "Varilux Physio Extensee Track"
+      ]
+    },
+    {
+      "title": "Varilux Roadpilot",
+      "design": "optilab.roadpilot",
+      "use": "driving",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "d314e01b-5595-4f65-b032-9455f9f7bfc0",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Varilux Roadpilot"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Varilux Sport",
+      "design": "optilab.sport",
+      "use": "sport",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "e9344287-2034-4de4-b859-086e9236f3ca",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Varilux Sport"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "Varilux XR Design",
+      "design": "optilab.xr-design",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "676cd045-c409-4b3c-a6bd-e8815f6d7fa2",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Varilux XR Design"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": [
+        "Varilux XR Design"
+      ]
+    },
+    {
+      "title": "Varilux XR Pro",
+      "design": "optilab.xr-pro",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "58b652b5-8e41-4aaa-a223-9f17f0c3482f",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Varilux XR Pro"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": [
+        "Varilux XR Pro"
+      ]
+    },
+    {
+      "title": "Varilux XR Track",
+      "design": "optilab.xr-track",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "a351456a-4e98-4a19-9d75-007c55420927",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Varilux XR Track"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": [
+        "Varilux XR Track"
+      ]
+    },
+    {
+      "title": "Varilux XR Track Lite",
+      "design": "optilab.xr-track-lite",
+      "use": "progressive",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "d894e4d6-c55e-4be8-b98b-c06b5f26c075",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "Varilux XR Track Lite"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    },
+    {
+      "title": "VS Essilor Surfaçada",
+      "design": "essilor.rx",
+      "use": "single",
+      "variants": [
+        "base"
+      ],
+      "bindings": [
+        {
+          "family": "1e9801ed-1738-4319-a080-7c01181dc23d",
+          "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+          "choices": [
+            "base"
+          ],
+          "name": "VS Essilor Surfaçada"
+        }
+      ],
+      "allowScoring": false,
+      "variantGeometry": null,
+      "confidence": {
+        "periphery": "pending",
+        "internal": "pending",
+        "opticalCalibration": "pending"
+      },
+      "dimensions": {
+        "G1": null,
+        "G2": null,
+        "G3": null,
+        "G4": null,
+        "G5": null,
+        "G6": null,
+        "G7": null,
+        "G8": null
+      },
+      "references": []
+    }
+  ],
+  "optilab": [
+    {
+      "name": "Varilux Liberty 3.0",
+      "page": 10,
+      "stroke": 49,
+      "grayArea": [
+        38.81,
+        38.04,
+        37.85
+      ],
+      "essilor": 37.268
+    },
+    {
+      "name": "Varilux Comfort Max",
+      "page": 10,
+      "stroke": 15009,
+      "grayArea": [
+        25.8,
+        24.82,
+        24.51
+      ],
+      "essilor": 24.259
+    },
+    {
+      "name": "Varilux Physio Extensee",
+      "page": 10,
+      "stroke": 27,
+      "grayArea": [
+        12.07,
+        10.91,
+        10.55
+      ],
+      "essilor": 12.226
+    },
+    {
+      "name": "Varilux Physio Extensee Track",
+      "page": 9,
+      "stroke": 23,
+      "grayArea": [
+        9.65,
+        8.52,
+        8.23
+      ],
+      "essilor": 8.175
+    },
+    {
+      "name": "Varilux XR Design",
+      "page": 9,
+      "stroke": 337,
+      "grayArea": [
+        6.13,
+        4.91,
+        4.58
+      ],
+      "essilor": 4.598
+    },
+    {
+      "name": "Varilux XR Track",
+      "page": 9,
+      "stroke": 64,
+      "grayArea": [
+        4.21,
+        2.99,
+        2.7
+      ],
+      "essilor": 2.729
+    },
+    {
+      "name": "Varilux XR Pro",
+      "page": 9,
+      "stroke": 90,
+      "grayArea": [
+        2.62,
+        1.4,
+        1.15
+      ],
+      "essilor": 1.286
+    }
+  ],
+  "notes": {
+    "Life": "Gama Life.jpg = Gama Quantum.jpg. Usar página 5, não o JPG. Coincidência do cadastro com Quantum 88,49% após reparo para análise.",
+    "Dynamic Pro": "Corridor inválido na cópia.",
+    "Optilab": "Um registro genérico Kodak sem vínculo no pacote congelado. Eyezen Start agrupa duas famílias. Não transferir por nome.",
+    "iTop": "Separar progressiva e Summer. Sem contorno confirmado.",
+    "Espace": "Separar Espace, Plus tradicional, Plus digital e Short. Arquivo avulso sem edição confirmada."
+  }
+}

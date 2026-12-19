@@ -1,0 +1,533 @@
+[
+  {
+    "manufacturer": "HOYA",
+    "edition": "0ae39b6b-7d9e-4b34-b1ea-f85f254926fe",
+    "technicalHash": "d6d8e43e1f5123b74fe502ced0469c6831c6520aba8212fb8453c4138d8f2bb4",
+    "families": {
+      "Amplus HD": "e9e12706-3121-4d2d-a6e1-f5bddd3182ba",
+      "Argos HD": "17f1d9c1-33a2-4649-828a-1b8b92842a0f",
+      "EnRoute Progressiva": "91eb4137-db28-4961-9f5d-99faf878dffa",
+      "EnRoute Visao Simples": "88ef8655-716c-42e5-87a6-15c065e526a5",
+      "HILUX Esfericas Surfacadas": "85bbf646-f561-490b-8cfc-7f7fcc2d3bdf",
+      "HILUX Prontas Esfericas": "288a2398-f509-4257-a5da-50963297227c",
+      "Hoyalux Balansis Pro": "28f8a6a0-756a-41c5-bf7c-944655e58610",
+      "Hoyalux Daynamic Pro": "a50b33b3-e5b2-478f-897e-eefffc3bb1a0",
+      "Hoyalux iD LifeStyle 4": "8f7ff8a4-15d0-45bd-90f0-5c09844d441d",
+      "Hoyalux iD LifeStyle 4i": "2385363b-0018-472c-91e2-0f59b74bc735",
+      "Hoyalux iD MySelf": "e3cb2e51-5028-4fbf-b1ff-9bae5d9326e5",
+      "Hoyalux iD MySelf Profile": "11c91bf1-fd2a-42ae-bfe7-83f57fea5899",
+      "Hoyalux iD MyStyle V+": "9348829e-5ba2-4f82-a795-56ea27b03a8f",
+      "Hoyalux Sportive Progressiva": "2d3f3c43-73fd-480a-b3a6-25ee5cb6ff13",
+      "MiYOSMART": "a8cfd4de-abf3-46c2-bd34-73cb7ca3730f",
+      "MiYOSMART iQ": "4b9a03af-44a7-4d17-9191-36503bf42295",
+      "NULUX iDENTITY V+": "fd71641e-d438-4b58-8bbb-9cd97644abe1",
+      "NULUX Prontas Asfericas": "c39dbbd6-6b6b-44f4-8024-28c42f2254d6",
+      "NULUX TrueForm": "4915ff8c-f008-4ad6-b2b3-28047a124269",
+      "Pentax": "8b05fe85-5c05-443b-8e46-b82d294c5818",
+      "Sportive Visao Simples": "709c0a73-0812-44dc-b31b-3452f7f45f60",
+      "VisuPro SYNC III": "f65bc679-469f-4b0d-ab68-dd53b4cedf23",
+      "WorkSmart Room": "c0660c5b-75c7-4bce-b03c-f8051a9afdc0",
+      "WorkStyle 3": "a1e43cf6-073e-4258-a7af-fffa713ab273"
+    },
+    "exceptions": {},
+    "treatments": [],
+    "missingGrades": []
+  },
+  {
+    "manufacturer": "Essilor",
+    "edition": "217624df-14ca-4d41-a8f9-0791f9b90f76",
+    "technicalHash": "20246a8703547000f8aaa0da84f9899350c42688b576ec6440c9f1e77b75f68b",
+    "families": {
+      "Eyezen Boost": "1e16ab7b-9aaf-425f-865d-04c53bf9405c",
+      "Eyezen Kids": "c3b80823-05d9-4aee-9ec0-8035a93e2ab4",
+      "Eyezen Start": "a5d4cb86-85b7-4f28-9ee4-f7d8decba1b5",
+      "Interview": "55498f64-fc47-4f1d-bb7d-bbaf71c8d640",
+      "Kodak Acabadas": "8da9ddbd-0cb6-4d9c-9e6a-6bca2aff53ab",
+      "Kodak Easy Sun": "3e5e08d7-087b-410d-951f-b74d6569ede8",
+      "Kodak Network UHD": "77dcd5cc-0562-47cf-adaf-e59f16d7e7ef",
+      "Kodak Precise": "5a21873c-f373-44cd-8a9f-0f3b569cfd68",
+      "Kodak Precise Next": "48b49511-6d19-4bad-a6c9-32177c953a19",
+      "Kodak Single": "c4f35e1e-d2e3-4478-8033-af6e76e2baa0",
+      "Kodak Single Sun": "d9e0192f-6e0f-475b-babe-69b1aa7dca2f",
+      "Kodak Softwear": "e8a4c8d0-1932-45d9-8f6e-187afc12f4c8",
+      "Kodak Unique Infinite": "33ee7ca0-c0da-496f-938a-49ad9ffa1e9d",
+      "Kodak Unique UHD": "e82baff1-a39f-468b-9786-d48635173d36",
+      "Lentes Essilor Prontas": "4da36461-98e2-43e4-8312-52f6dec19624",
+      "Stellest": "cedc8518-ee5b-4cce-a5f9-be29b1a39c7c",
+      "Varilux Comfort": "40ebfdfc-d09c-4c49-97c3-dd33713c4f58",
+      "Varilux Comfort Max": "24889e76-83ae-4606-9574-6d964c5f105b",
+      "Varilux Immersia Mid": "0b53ae19-a1c5-4ec7-ac10-a8d62df74699",
+      "Varilux Immersia Room": "3cd26066-c8f2-4142-9f65-e4110b93835d",
+      "Varilux Liberty": "833c384e-d190-4150-9dd5-113bbf89f744",
+      "Varilux Liberty 3.0": "3c2bdb03-38ed-46bb-84fe-9c4ad56cd723",
+      "Varilux Physio Extensee": "425b7c1e-b466-41d8-9e16-e33a629d09af",
+      "Varilux Physio Extensee Track": "be579b87-d5f1-46e6-8115-8ac22778be75",
+      "Varilux Roadpilot": "dacf04ca-ac92-4307-850a-67c50a193fb2",
+      "Varilux Sport": "2ac57463-d267-41a2-92fd-e531cd093a39",
+      "Varilux XR Design": "236845d5-2abb-4285-80b4-825503bd19e9",
+      "Varilux XR Pro": "a62936ac-6bd5-4ffd-8053-064e20f35cf1",
+      "Varilux XR Track": "ea0a3afc-76c9-4ea7-9aaf-351094ef0e13",
+      "Varilux XR Track Lite": "f2dd3e07-87b8-45a0-9551-d35dca52e8d8",
+      "VS Essilor Surfaçada": "feb80cde-aca5-40b2-abf0-86026a429079"
+    },
+    "exceptions": {
+      "Interview": {
+        "10b814ca-3fbd-43cc-a875-0552f2fda20b": "low",
+        "26524d26-5513-45ed-85e2-d9e32028583a": "high",
+        "2abf123c-35ad-442b-804f-3bafc56fc7d6": "high",
+        "346ffd51-0bc2-4571-83d4-2df7b715ac4a": "high",
+        "40ba8e0e-57ae-4b1e-bf70-88275da5e10a": "low",
+        "410c7ac2-3dd9-456b-99d6-4035082c6566": "low",
+        "6bee6c22-9ca9-4a22-835c-4efc8ba1dfa7": "low",
+        "73b12f38-d2af-4b4d-877d-2c6065786940": "low",
+        "7419c522-510a-4015-9e08-0c59d2ad33f6": "high",
+        "a5a6e232-8068-4eaf-bb6a-18df555664e2": "low",
+        "b7ea089b-370f-4ea8-841d-625dd9e8f3ac": "low",
+        "bbd9175f-383a-4e2d-a80b-30f96c62b088": "high",
+        "d66bb675-f418-43d5-b3c6-ce37416621cd": "high",
+        "e01d6de7-d1a9-4f78-aba1-362eaddf4ee5": "high",
+        "e89a1418-33ca-4eca-9d8b-3334ec6f57b9": "low",
+        "e9b09bf7-63c0-4458-829c-9055c2a4fb14": "high"
+      },
+      "Stellest": {
+        "2b08abb8-e17d-4187-b25c-3f136a73c35d": "clear2",
+        "668adca6-e235-423d-86f3-c06c659b5c66": "sun1",
+        "9f82baca-d260-44f7-a2ba-e7cf3c057f81": "sun2",
+        "b69d7c3f-777d-4e84-8821-ee21ebf3acdb": "clear1"
+      },
+      "Varilux XR Design": {
+        "041816d9-0e56-462d-ae0c-74e8f653fb73": "lite",
+        "96a6fdb0-2bd4-4ff1-a75f-080dff31e8b3": "lite",
+        "dbbae8ca-d112-4eb1-9714-677b99cfbc51": "lite",
+        "e7d881b3-34a6-4eed-a087-b04d344e3f94": "lite"
+      }
+    },
+    "treatments": [],
+    "missingGrades": []
+  },
+  {
+    "manufacturer": "Haytek",
+    "edition": "48c46dda-9ff1-44ca-8e7d-f7849fa16f33",
+    "technicalHash": "69cc9f9683995db061489bc9a07bdc1f81c2313a7e7dc742fd352a421ea89a38",
+    "families": {
+      "Haytek Drive": "b0a025a1-897b-4727-abe2-40977b94f796",
+      "Haytek Easy": "64c36ee8-9013-4459-a7cf-fd24f5aa9b85",
+      "Haytek Go!": "0e1925e6-5d02-4d40-9a64-f4d88800b6f5",
+      "Haytek Light": "286fb31f-3db0-4278-abc5-77c2990ec319",
+      "Haytek Office": "732e7a5d-427e-4ca9-858e-4ae5d4b3d4bc",
+      "Haytek Pro ID": "c6adc896-6b3b-4e2b-bd67-fbb5827c284b",
+      "Haytek Progressivas Acabadas": "02b167d6-61f3-4228-aad6-098ae87c45c6",
+      "Haytek Smart": "9d21265f-efdc-40a9-9a9a-03b076737873",
+      "Haytek Top": "3856d83b-2379-49f6-a943-84a1be5dac94",
+      "Haytek Visao Simples": "3d47ca29-0606-4b2c-897d-073f67183181",
+      "Haytek Visao Simples Acabadas": "9afeb726-6224-4b3c-b8fb-73cbcebeff21",
+      "Haytek Visao Simples ID": "c4708347-a409-444f-948e-8fa09ee81ca6"
+    },
+    "exceptions": {
+      "Haytek Office": {
+        "020bf91d-0a21-49d7-86d7-e6005ac564bc": "confirm",
+        "0ac65d3e-50b0-4c12-a7a0-38c24ba11331": "confirm",
+        "304eff62-8196-4b96-bcf6-6e4796a26533": "confirm",
+        "38d784e7-e7ee-4efe-ac3c-8b3c26784d91": "confirm",
+        "41d65da1-05ea-46d1-93cd-3f7577b98914": "confirm",
+        "62376eae-692d-4477-bfa5-40453fb84771": "confirm",
+        "79081a59-6356-439c-af09-f484f41e923a": "confirm",
+        "7a5d625c-783f-4d2e-8065-94fe266a427d": "confirm",
+        "8bf313a5-e477-4df2-905b-2f2c1eeea2bc": "confirm",
+        "9db43ba7-7cc8-4513-9e5d-3962f4b45d36": "confirm",
+        "a57317fa-e391-46d5-8f41-f9177f9a388f": "confirm",
+        "a5ff28e3-14bd-4746-a4bf-bd2c531bfb4b": "confirm",
+        "b27dab18-4e59-475c-8421-36fdedd05ab7": "confirm",
+        "c351e2f0-78e5-488e-b773-ca3a121b9fa2": "confirm",
+        "c68dfe6f-25a9-4dd4-a90a-f140135688a6": "confirm",
+        "e19a0763-2cdc-451c-8937-6830460be331": "confirm",
+        "ed31c2e0-38e9-4971-977a-7fc75d382307": "confirm",
+        "f9c5ee5b-6fd7-429c-9670-17b5748bc0e3": "confirm"
+      },
+      "Haytek Visao Simples Acabadas": {
+        "3586383c-63ad-422a-a296-2ce07242d56d": "plano",
+        "900f5c45-2867-4ba6-93ad-bd784b13d57b": "plano"
+      }
+    },
+    "treatments": [
+      {
+        "id": "c87e3c8a-aba9-488b-a0c6-788eb24975e2",
+        "name": "Antirrisco Tingível",
+        "residual": null,
+        "ar": false
+      },
+      {
+        "id": "1624ed1b-3b8d-4efd-8d57-3e00adde45a0",
+        "name": "AR Azul",
+        "residual": "blue",
+        "ar": true
+      },
+      {
+        "id": "74576ca5-adaa-444e-adc6-1a43ba31b9f5",
+        "name": "AR Premium Azul",
+        "residual": "blue",
+        "ar": true
+      },
+      {
+        "id": "15163697-9ace-4b94-9f8b-c6f7d7b962ae",
+        "name": "AR Premium Verde",
+        "residual": "green",
+        "ar": true
+      },
+      {
+        "id": "bbba7f9f-b091-41aa-8b4c-bdb482bc8fc1",
+        "name": "AR Verde",
+        "residual": "green",
+        "ar": true
+      }
+    ],
+    "missingGrades": []
+  },
+  {
+    "manufacturer": "Gamalab",
+    "edition": "bcdd6a40-3476-438a-b0cf-b86fc7bb0c03",
+    "technicalHash": "44233218f7dfdd322c738778134ec1d735c0df7653b1ac38f3d47a3a0ce3be3d",
+    "families": {
+      "Argos": "fda9abad-17d3-482d-8182-eab88bea6e9d",
+      "Bifocais Digital Freeform": "f136a6e3-6035-4d9b-82aa-b5fe9a72a9b1",
+      "Bifocais Tradicionais": "ac820499-789c-401c-bb04-79769f9e127e",
+      "Crizal Acabadas": "2c500fec-e161-4db4-95f8-0258e0c6ad75",
+      "Dynamic Premium": "f378170b-6ae2-4f40-8b64-dc60cc496bcd",
+      "Dynamic Pro": "16118d88-c026-4527-b1b6-517614aa4b32",
+      "Dynamic Relax": "9e4fb15f-6b3c-472a-beae-86d688a21000",
+      "Dynamic Single": "22a4a1f4-bea5-48e6-91ef-0b091e822e7f",
+      "Dynamic Work": "e9109038-1432-46e5-a666-fd82dec4d2bb",
+      "Easy M": "d2929328-77b0-4348-a33b-9495bbc16def",
+      "Espace": "9c24e42c-b437-48a6-bc76-ce4f84bb8b46",
+      "Espace Plus": "01e64305-3f0d-45ea-a176-efc0138df3dc",
+      "Espace Short": "afccb6ba-59d0-4986-8cb7-60915803890d",
+      "Gama Acabadas": "c82b9637-2b60-4362-a6fe-2c88d15170e9",
+      "Gama HD": "aea06f2a-af4a-4595-882d-ab571747f73a",
+      "Gama HD Acabadas": "0b1ae629-5f8d-405e-bf1a-7a3946db9981",
+      "Gamavision 4K": "ffce585a-9748-4d4b-951e-4e17fb4afe6a",
+      "Gamavision Freeform": "95683fcb-a9cc-4e6e-9a93-5688fb4dd812",
+      "Gamavision Pro Individual": "88352c09-7562-4301-b212-33caf313af79",
+      "Hoya Acabadas": "ab3ad012-9e7d-484a-afbd-3abca882073c",
+      "Hoyalux Amplus": "a92eaef9-91d2-493d-98bb-ce5c2fd34cde",
+      "Interview": "e284cf76-c544-443a-8d87-e50f0515b46e",
+      "Kodak Acabadas": "bfbeba9c-eaeb-4e0a-be6c-68c572df5ce7",
+      "Kodak Precise": "9c9eaf42-ddbf-47d7-b86f-e71cd69e44ae",
+      "Lentes Prontas Lumina": "7ceea446-2829-4f46-8d16-ec64c84eb406",
+      "Life": "ff5f5a35-62ce-484a-a986-6fcb7fa02696",
+      "MioKids": "6083783b-5eae-47e2-9f48-3b38b9b87e68",
+      "Quantum A.I.": "0b3b9188-dc5a-4b80-bde9-947b4a7853de",
+      "Solamax Digital": "58f84e59-51bf-443e-897b-2cf12b4af0b6",
+      "Solar Espelhado Polarizado Curva 6": "fcaeff4d-2b4e-4755-93c0-ae7e063654ac",
+      "Solares 1.59 Curva 6": "c37cbc94-ea0b-4250-bdab-adf64146650d",
+      "Solares 1.59 Curva 8": "8fa2fae6-0517-4f57-8d68-54230a6bcd0f",
+      "Solares CR39 Curva 8": "afea7fdc-e75b-4679-b7db-99fb4f38db40",
+      "Solares Curva 6": "44aca97e-2829-4825-be1f-f840b9d14179",
+      "Solares Polarizado Curva 6": "557ff98a-2953-409a-892b-0c2f8e5cef48",
+      "Varilux Comfort": "5911b398-c58f-4b2e-9ef6-0ed5875f4fb1",
+      "Varilux Liberty": "2571c42f-a870-4d03-8215-ef880120715a",
+      "Visão Simples Surfaçadas Digital": "2ee03985-98ba-4bfa-a16d-6cbcd8ea9378"
+    },
+    "exceptions": {},
+    "treatments": [
+      {
+        "id": "81a4a772-320e-4754-805b-c3b587ce8536",
+        "name": "Sigma Blue",
+        "residual": null,
+        "ar": true
+      },
+      {
+        "id": "57b5ba62-091b-41d1-91ff-97b099af8edb",
+        "name": "Sigma Light",
+        "residual": null,
+        "ar": true
+      },
+      {
+        "id": "8a06304f-5693-4ff4-960d-39c0e82b895c",
+        "name": "Sigma Premium",
+        "residual": null,
+        "ar": true
+      },
+      {
+        "id": "5b9a8752-d0a1-4175-a77f-597de67dc9f7",
+        "name": "Sigma Supreme",
+        "residual": null,
+        "ar": true
+      }
+    ],
+    "missingGrades": []
+  },
+  {
+    "manufacturer": "Optilab",
+    "edition": "a4886a73-bc92-4b14-9c47-152ef0c78078",
+    "technicalHash": "68cdb005051c5827dcdb0b01265572a0c15c292f4ed4d1e5ccb6e17a7b66bf46",
+    "families": {
+      "Airwear Kids": "ba0a6c8c-2d98-4971-9475-365de162f08b",
+      "Espace": "803bde89-0d39-400e-bc8f-fbd724bb91bb",
+      "Espace Plus": "ca87a7dc-55ec-4c0e-9d96-457d55e23514",
+      "EYEZEN® START STOCK | LENTES PRONTAS CRIZAL®": "69cdf408-f26f-44c3-910f-ca3c80630835",
+      "Interview": "c60131bf-cdd9-4ed4-a224-3009d7853e3a",
+      "iTop": "67ca3a37-8c55-4a54-8365-be8264ba21ad",
+      "Kodak Acabadas": "c031ec9c-a536-4f03-a4a5-aad00b90113a",
+      "Kodak Easy Sun": "cb0186c9-f6b7-406e-9baa-ce9e8dd8be01",
+      "Kodak Network UHD": "4e07fc86-7880-4189-b81e-c9f5f33590eb",
+      "Kodak Precise": "eba137d5-963d-4134-a4c0-08e4618585cb",
+      "Kodak Precise UHD": "cc2cb27e-da74-487f-9e62-f62b750769ef",
+      "Kodak Single": "9db43dd2-6efa-400d-a3f2-1ade81ab559d",
+      "Kodak Single Sun": "38a44d83-c18a-4aac-a02e-3cfeb6d77713",
+      "Kodak Softwear": "b79ecb3d-c25d-4ac4-9b90-bf0219b4bc0c",
+      "Kodak Unique Infinite": "184083ef-2c81-4004-b2b6-ec10d484fb3c",
+      "Kodak Unique UHD": "8eaf0663-9a9c-4886-9875-381410ab8fc9",
+      "LENTES BIFOCAIS": "265ed344-651b-4623-8bf8-ae5384e9d6cf",
+      "Lentes Essilor Prontas": "99c837e0-0b61-4fdf-bb00-c7b2416412f6",
+      "LENTES EYEZEN BOOST®": "7fb5bf5d-9708-4b72-a0f3-1fc80d13f753",
+      "LENTES EYEZEN START®": "a20616c8-950c-4013-9090-46a0bbb390e8",
+      "LENTES VS SOLARES PLANAS ACABADAS": "6bbd39ea-8bfd-4e5c-9572-6a93cbddc909",
+      "Stellest": "2ed2bfbc-f6fd-47bf-8749-26ef0035696a",
+      "Varilux Activities Coloração": "e5f69ea5-a245-4b1d-952b-e1ea9c52bdb1",
+      "Varilux Comfort": "048cc81b-a6c0-4d1a-b4e8-3246e6638dc5",
+      "Varilux Comfort Max": "36d76f0c-9565-4837-a9af-467557218937",
+      "Varilux Digitime.mid": "771f3bf2-cba0-4de7-8f2a-a2b91bc23d6d",
+      "Varilux Digitime.near": "fcc9aab0-1ed4-4843-bcdc-1328c6241522",
+      "Varilux Liberty": "55677bd2-db5a-4c34-bbfc-3962421f19a4",
+      "Varilux Liberty 3.0": "0085258b-b1d5-4f59-8bd1-0e3019bd7e61",
+      "Varilux Physio Extensee": "76915b0e-dbd9-401a-9b2a-546dd275829e",
+      "Varilux Roadpilot": "d314e01b-5595-4f65-b032-9455f9f7bfc0",
+      "Varilux Sport": "e9344287-2034-4de4-b859-086e9236f3ca",
+      "Varilux XR Design": "676cd045-c409-4b3c-a6bd-e8815f6d7fa2",
+      "Varilux XR Pro": "58b652b5-8e41-4aaa-a223-9f17f0c3482f",
+      "Varilux XR Track": "a351456a-4e98-4a19-9d75-007c55420927",
+      "Varilux XR Track Lite": "d894e4d6-c55e-4be8-b98b-c06b5f26c075",
+      "VS Essilor Surfaçada": "1e9801ed-1738-4319-a080-7c01181dc23d"
+    },
+    "exceptions": {
+      "Stellest": {
+        "2b636f34-e57e-47b5-a180-2ca2a8681536": "sun1",
+        "2b9c83c5-2ab9-4d0a-8a6d-3267474dea6a": "clear2",
+        "74bbc47e-5193-4f56-9c5d-a4e351b576c5": "clear1"
+      },
+      "Espace Plus": {
+        "29798e4a-3f04-4f93-9a80-4036e5cd9064": "digital",
+        "398874b0-1feb-4f3b-8c08-67fedf467846": "digital",
+        "3efde111-db31-42c3-8966-e732b78ae6de": "digital",
+        "3f48fbd0-654b-4413-89bd-d0364d9a01c5": "digital",
+        "5be3dc76-d784-431a-a703-a4b68a097735": "digital",
+        "67ef34d0-4eef-4a9e-bd30-4a45143ef281": "digital",
+        "6ac65f90-6911-455a-bcad-76f84c5692c5": "digital",
+        "e30672d4-51d8-4dd6-8c40-8222d3c851a6": "digital",
+        "e42ca74f-d967-48f7-ab6f-3304382fd20b": "digital"
+      },
+      "iTop": {
+        "00c9260b-29bc-4de7-8a93-328ed8e68af2": "stock",
+        "037418fb-7faf-4663-8e22-0ef2a00730c9": "ultra",
+        "1c7a4f7c-ff01-454d-9de8-c0365a8cc96a": "ultra",
+        "2c68d638-aae9-44ba-802e-8a94488b6550": "digital",
+        "3004eef7-0171-46ac-85a3-db87a0872c8f": "stock",
+        "34d1dbd3-bbe9-41e5-a6cc-bd3668ec9234": "summer-multi",
+        "35c83b01-108d-4663-a2c3-721fddeaea1e": "stock",
+        "559ee328-a0d9-4a31-abca-1363b7cd52f3": "multi",
+        "57e00a2e-608f-4bbc-a2b8-0ff827ccf507": "stock",
+        "59354ec6-ecfa-4419-8248-686590c3da3a": "multi",
+        "68abcb50-45d3-4038-8768-f492d18c05c8": "ultra",
+        "73a6ed4a-7461-411e-815a-9f402c1f7b7b": "digital",
+        "77876b18-afad-4e64-9bea-377d8d5df5a0": "multi",
+        "7e300e50-c852-4ac1-b6d5-033f3e16a51c": "multi",
+        "7ec8f468-5f02-4453-9b85-da0607074aa9": "multi",
+        "854e4a03-1442-4ea7-b333-21e8dd95a7da": "multi",
+        "8bd5de83-60c3-43a8-a330-0bd5e72f00d1": "single",
+        "96986c03-db9a-444c-841f-740cc2a8bd8f": "multi",
+        "a7182c2b-df50-41be-885b-c41a3028213f": "multi",
+        "b921abb8-3cb5-479f-be61-092b4d5dffa3": "digital",
+        "b980f17a-0877-40e0-8ded-326770af1245": "multi",
+        "ba6a1f38-24af-4af9-be8e-ede3a7c426d4": "ultra",
+        "c3e55d2e-1fc9-448b-ab4d-30b537b1694d": "multi",
+        "d85ec68c-962e-4a75-8d35-95853ac2b57e": "ultra",
+        "de38b0f8-4c58-4269-8075-d05ab5eeb8f2": "stock",
+        "e0b3a03a-143b-4eb6-9cc4-b5e0aa3eec09": "digital",
+        "e421b93b-ae75-4571-8e0f-3f2f7d1f65d7": "summer-vs",
+        "e8992111-ac6c-4f77-bc58-835819192e08": "multi",
+        "ed226976-39d3-4ab8-a84b-01fc395f8d55": "multi",
+        "f20cc166-17b9-4d43-8e1d-f26de98c7a72": "ultra",
+        "f2daf748-86f3-43d9-9082-1589de165397": "single",
+        "f4b255a1-c264-41e0-a91f-1279fe5c8c63": "digital"
+      },
+      "Varilux Physio Extensee": {
+        "29e1899a-0513-4762-8011-40668432ab0e": "track",
+        "54d8e217-a61d-4d89-b99e-5b1d3cb167a4": "track",
+        "729f82f2-a4a7-4306-9767-d72c45dc0634": "track",
+        "79853dd4-05c0-4b3f-b33b-406b3816874a": "track",
+        "8bd1c20e-426e-4c12-a104-2207940f0778": "track",
+        "931a2e4c-a83d-467b-a7d1-fe53edc248da": "track",
+        "a3eebcf2-c7c5-453f-9950-3c4644283d19": "track",
+        "b7c8eca2-97ea-4630-972b-212b897b948c": "track",
+        "d1ebdf99-d988-4ac1-b996-0e2ea7e3e82a": "track",
+        "d6bb4ffe-e6dc-4499-8801-cdb831321a3b": "track",
+        "d9116d5b-3bac-4a19-9a60-5e61f723adbf": "track",
+        "dc40396b-1bdb-4152-9a97-d13db3cf3f52": "track",
+        "ecb4e3fa-bb3c-4b7e-8556-0bed335ec7b2": "track"
+      }
+    },
+    "treatments": [
+      {
+        "id": "51178d1f-216c-45bf-a554-6dfcb4b430aa",
+        "name": "Surf",
+        "residual": null,
+        "ar": null
+      },
+      {
+        "id": "91f3f46f-b268-42df-a3ac-206a6961c3a6",
+        "name": "Vert Clair",
+        "residual": null,
+        "ar": true
+      },
+      {
+        "id": "427f5bcb-97d3-450a-89a2-d83d3bc45ed9",
+        "name": "No Reflex",
+        "residual": null,
+        "ar": true
+      },
+      {
+        "id": "447c54e3-0dc4-42be-bfe1-23e2dd3b00a5",
+        "name": "Trio Easy Clean",
+        "residual": null,
+        "ar": true
+      },
+      {
+        "id": "ceaaa3df-0f9e-459b-9508-63bdc134f37f",
+        "name": "Optifog",
+        "residual": null,
+        "ar": null
+      },
+      {
+        "id": "f6ee5c70-08fc-4472-be17-1db9c5d7187a",
+        "name": "Crizal Sapphire HR Face Interna",
+        "residual": null,
+        "ar": true
+      },
+      {
+        "id": "f1c0b454-24f9-4f63-bbe5-d3e5bf4748cf",
+        "name": "Crizal Easy Pro",
+        "residual": null,
+        "ar": true
+      },
+      {
+        "id": "7cd5fece-8660-4348-b3f7-a50844c67eb1",
+        "name": "Crizal Prevencia",
+        "residual": null,
+        "ar": true
+      },
+      {
+        "id": "2afbe57f-8d96-410d-a788-8427e0199fcc",
+        "name": "Crizal Rock",
+        "residual": null,
+        "ar": true
+      },
+      {
+        "id": "31426fb6-b977-4ca8-8ca1-3bca4a794a13",
+        "name": "Crizal Sapphire HR",
+        "residual": null,
+        "ar": true
+      },
+      {
+        "id": "64a51cbd-b671-450a-80b7-9c888c31befb",
+        "name": "Verniz Hc",
+        "residual": null,
+        "ar": false
+      }
+    ],
+    "missingGrades": []
+  },
+  {
+    "manufacturer": "OMEGALUX",
+    "edition": "af321a2b-6850-4d39-a70d-541e4d74a9ce",
+    "technicalHash": "544b0742bd0afd97c77e23e835b54793466cf2c27b5e1063991ded94a62ae7f6",
+    "families": {
+      "OMEGALUX 4K": "ae5c018b-7b78-4a86-b912-01e099646d0c",
+      "OMEGALUX DIGITAL": "c97a2035-12f7-4a1a-aebd-0b1b8752073b",
+      "OMEGALUX IN": "a5fa3a98-f005-44a7-8cc9-7933952983a7"
+    },
+    "exceptions": {},
+    "treatments": [],
+    "missingGrades": [
+      "0cb60c59-2f7e-464c-b89c-5cfb391b9de3",
+      "109c22b4-ae0b-4146-87ad-11f2e26684f0",
+      "1238ae2f-d402-4150-ac61-7744e396f392",
+      "14a16480-a116-419a-a150-b5baca6117f6",
+      "238ca663-423e-4a82-8545-ec32b0cdb034",
+      "2d2b5b37-0cdf-45e9-a442-284951752805",
+      "2d92a769-d839-431c-88ab-6aab84a5d78f",
+      "33c4426f-a742-48cc-9186-6df03e910aaf",
+      "431bed96-0bb8-437c-8b75-a9ea1ed8ec51",
+      "4eeb715f-abbd-4d12-aab4-9557a995e52b",
+      "551011fe-ccdb-448e-8eb4-6109b08436dd",
+      "58e2d7e2-d470-432f-b550-e5223b2c0ae0",
+      "5c9f42f7-8a28-4c05-bf60-66fe614c56bf",
+      "6e262599-36ed-4c90-b552-197f546a741b",
+      "89449e1e-25ba-4411-8882-f9e734418cd3",
+      "8cf788aa-d82c-4f7d-ad13-6c482e979880",
+      "950536a6-1932-4893-b656-010f870b5d6c",
+      "97806466-58df-4dcf-9097-f4aa87aceaa0",
+      "a67b6749-2ae4-4d8d-8b21-e5b89b3f5a31",
+      "a899d575-8018-4f6d-b9af-7b171cf514d5",
+      "aded49c4-e03f-41b4-9855-653eabe91cef",
+      "b0833c60-e899-46d7-bc09-4ffbb08a73ae",
+      "bce282d9-d8bc-4b4b-bbaf-f545cb48d63f",
+      "c10f6874-a2fa-466f-b1c2-f20c6169d5af",
+      "c861c17c-cebe-4d16-a366-f33af08e549e",
+      "c909a4f7-200e-4c3e-b6bf-1d78783cee08",
+      "c9950042-7a73-4818-9d34-61896e85115c",
+      "d94da5d0-84b5-4b1e-838d-0ea82125538a",
+      "e6d1faed-21e0-4e2c-8c20-860fdfa7230f",
+      "eaa842f7-8a71-448f-a930-94cde85af223",
+      "efa3aafc-e566-45cc-8eee-a075d342cbe1",
+      "f24f3588-a50b-456d-8157-b8fd1bc2f7c5"
+    ]
+  },
+  {
+    "manufacturer": "HOYA",
+    "edition": "46c7c21c-6fb8-4e8b-b6c7-3350468e05bc",
+    "technicalHash": "e6a62a327659774343496ef2fd576fb55e5c4ac1243c4619af45d7fe5a5bd9a8",
+    "families": {
+      "Amplus HD": "fa9c68b9-7e5d-4158-be93-3683f8752138",
+      "Argos HD": "1b2d9269-3bdc-40d0-9e4c-82dba68b2788",
+      "EnRoute Progressiva": "bb0d2e23-7d95-4e1d-b9b2-fc73e78bc78e",
+      "EnRoute Visao Simples": "9e8a3ea5-4590-4a0b-91ed-5f886e340b13",
+      "HILUX Esfericas Surfacadas": "e606164a-37fa-4f56-864f-068bd63a9359",
+      "HILUX Prontas Esfericas": "96ef1e95-7bf0-4872-8e6e-ef2e7409fa7f",
+      "Hoyalux Balansis Pro": "e8b1f06d-4d7c-4164-9321-fc0261339781",
+      "Hoyalux Daynamic Pro": "10e839c3-6136-40a6-bede-cb7342d64d82",
+      "Hoyalux iD LifeStyle 4": "fcec48be-4550-469e-a67e-d68c8a1541d1",
+      "Hoyalux iD LifeStyle 4i": "fc624af0-8026-4d96-8590-676e53d396c7",
+      "Hoyalux iD MySelf": "76a01b4a-3f52-458e-9e62-44c5b853b451",
+      "Hoyalux iD MySelf Profile": "24cc9169-0117-48db-aadc-8ebce64d88e8",
+      "Hoyalux iD MyStyle V+": "61eb137c-62ad-4631-b0fa-3e5510b70c42",
+      "Hoyalux Sportive Progressiva": "0dde8131-84da-4a7e-a719-74fa4ea988c3",
+      "MiYOSMART": "09473c6a-c1cc-484a-996c-9a191d134c0e",
+      "MiYOSMART iQ": "a15663b2-1cff-4e60-8486-351b8b92f7dd",
+      "NULUX iDENTITY V+": "5f8a6a34-fbcc-483e-a509-015f176b9128",
+      "NULUX Prontas Asfericas": "c0b223ce-9ebb-426e-a580-afe66683a658",
+      "NULUX TrueForm": "a959e162-99fb-4aff-9b58-bcad738d9fcf",
+      "Pentax": "45687230-61bd-4832-8afd-44fd36832c9e",
+      "PRO LIFE VI": "f249f7c5-b2d3-4d01-89fb-0067ace67b18",
+      "Sportive Visao Simples": "f09d63bf-bf31-4bf9-9491-907ea4da70b7",
+      "VisuPro SYNC III": "a594c992-17fa-4c57-9274-25a129e506bb",
+      "WorkSmart Room": "f17c1b5c-47be-4b57-893c-50ebed5253df",
+      "WorkStyle 3": "b79edc79-3171-4c39-9859-0fdb35a26581"
+    },
+    "exceptions": {},
+    "treatments": [],
+    "missingGrades": [
+      "484c6576-315c-4955-a09b-174c9444ca3e",
+      "6453aa59-ead4-4115-8809-16dae48fcedc",
+      "6d467c0f-529d-4a6b-8cbc-6b0cef9f09a9",
+      "6da21545-a936-477c-a162-bb3d1c29f0ab",
+      "8d864549-f794-492d-bb91-0a138b2a8316",
+      "9945e68c-94ec-4419-8f68-bec8ed609fc0",
+      "9ff0350d-b53b-4f8b-84df-1c9cf34edccb",
+      "b09f91d4-96f6-4cec-b681-904799f058a4",
+      "bae30dd1-738b-4aad-832a-6dac4ca334a7",
+      "cc87801c-716a-460e-9b43-532ca190ebce",
+      "d9dd5d51-dee7-419c-a45b-07fab922ce82",
+      "f87facc3-b92f-48dd-9e4d-ece800a5bfae"
+    ]
+  }
+]

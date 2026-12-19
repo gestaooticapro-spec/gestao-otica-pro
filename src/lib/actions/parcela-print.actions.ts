@@ -1,4 +1,5 @@
 'use server'
+import { loadInstallmentHolder } from '@/lib/installment-receipt-holder'
 import { operationalAccess } from '@/lib/server/operational-store'
 
 
@@ -42,46 +43,9 @@ export async function getDadosReciboParcela(parcelaId: number) {
   console.log(`[PRINT_DEBUG] 1. Iniciando busca ADMIN para parcela ID: ${parcelaId}`)
 
   try {
-    // ------------------------------------------------------------------
-    // PASSO 1: Busca a Parcela
-    // ------------------------------------------------------------------
-    const { data: parcelaRaw, error: erroParcela } = await supabase
-      .from('financiamento_parcelas')
-      .select('*')
-      .eq('id', parcelaId)
-      .single()
-
-    if (erroParcela || !parcelaRaw) {
-      throw new Error('Parcela não encontrada ou inacessível.')
-    }
-
-    // CORREÇÃO DE TIPAGEM: Forçamos 'any' para o TS não bloquear o acesso às propriedades
-    const parcela = parcelaRaw as any
-
-    // ------------------------------------------------------------------
-    // PASSO 2: Busca o Financiamento (Pai)
-    // ------------------------------------------------------------------
-    let vendaId = 0
-    let finalCustomerId = parcela.customer_id
-
-    if (parcela.financiamento_id) {
-      const { data: financRaw, error: erroFinanc } = await supabase
-        .from('financiamento_loja')
-        .select('venda_id, customer_id')
-        .eq('id', parcela.financiamento_id).eq('store_id',storeId).eq('tenant_id',tenantId)
-        .single()
-
-      if (financRaw) {
-        const financ = financRaw as any
-
-        vendaId = financ.venda_id
-
-        if (financ.customer_id) {
-          finalCustomerId = financ.customer_id
-        }
-        console.log(`[PRINT_DEBUG] 2. Financiamento OK. Venda: ${vendaId} | ClienteID: ${finalCustomerId}`)
-      }
-    }
+    const receipt = await loadInstallmentHolder(supabase, { installmentIds: [parcelaId], storeId, tenantId })
+    if (!receipt) throw new Error('Não foi possível identificar o titular do carnê.')
+    const { installment: parcela, financing, customer } = receipt
 
     // O valor da parcela pode ser alterado durante a baixa (por exemplo,
     // quando o pagamento inclui multa ou excedente). O recibo deve refletir
@@ -105,32 +69,6 @@ export async function getDadosReciboParcela(parcelaId: number) {
       totalParcelas = count || 1
     }
 
-    // ------------------------------------------------------------------
-    // PASSO 3: Busca o Nome do Cliente (Agora com permissão total e ID garantido)
-    // ------------------------------------------------------------------
-    let nomeCliente = 'Cliente não identificado'
-
-    if (finalCustomerId) {
-      const { data: clienteRaw } = await supabase
-        .from('customers')
-        .select('full_name')
-        .eq('id', finalCustomerId).eq('store_id',storeId).eq('tenant_id',tenantId)
-        .single()
-
-      if (clienteRaw) {
-        // CORREÇÃO DE TIPAGEM
-        const cliente = clienteRaw as any
-
-        nomeCliente = cliente.full_name
-        console.log(`[PRINT_DEBUG] 3. Cliente encontrado: ${nomeCliente}`)
-      } else {
-        console.warn(`[PRINT_DEBUG] Cliente ID ${finalCustomerId} não encontrado mesmo como Admin.`)
-      }
-    }
-
-    // ------------------------------------------------------------------
-    // RETORNO
-    // ------------------------------------------------------------------
     return {
       success: true,
       data: {
@@ -140,8 +78,8 @@ export async function getDadosReciboParcela(parcelaId: number) {
         vencimento: parcela.data_vencimento,
         pagamento: parcela.data_pagamento || new Date().toISOString(),
         is_reimpressao: false,
-        nome_cliente: nomeCliente,
-        venda_id: vendaId
+        nome_cliente: customer.full_name,
+        venda_id: financing.venda_id
       }
     }
 

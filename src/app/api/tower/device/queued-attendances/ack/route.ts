@@ -43,8 +43,9 @@ export async function POST(request: NextRequest) {
   const accepted = new Map<string, string>()
 
   let retryRequired = false
+  const revision = request.nextUrl?.searchParams.get('revisions') === '1'
   for (const item of parsed.data.items) {
-    const { data, error } = await (admin as any).rpc('ack_tower_pre_attendance', {
+    const { data, error } = await (admin as any).rpc(revision?'ack_tower_interview_revision':'ack_tower_pre_attendance', {
       p_device_id: authentication.device.id,
       p_session_id: item.sessionId,
       p_local_customer_id: item.localCustomerId,

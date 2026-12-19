@@ -394,26 +394,39 @@ export default function TowerSessionsTab({ initialSessions, queuedCount, onOpenQ
               </div>
 
               {/* Avaliacao & Indicacoes */}
+              {detail.awaitingRevision && (
+                <p className="text-sm text-amber-300">Aguardando indicação da Torre para a revisão {detail.awaitingRevision}.</p>
+              )}
               {detail.evaluation && (
                 <div className="rounded-2xl border border-white/10 bg-slate-950/50 p-4">
                   <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[.14em] text-emerald-300">
                     <Sparkles className="h-4 w-4" />
-                    Avaliacao e indicacoes ({detail.evaluation.recommendedLensName || 'Em andamento'})
+                    {detail.evaluation.advanced ? 'Indicação avançada · Revisão ' + detail.evaluation.advanced.revision
+                      : 'Avaliação e indicações · ' + (detail.evaluation.recommendedLensName || 'Em andamento')}
                   </p>
+                  {detail.evaluation.advanced?.notices.map((text,i) => <p key={i} className="mt-2 text-xs text-amber-300">{text}</p>)}
                   {detail.evaluation.recommendedItems.length > 0 ? (
                     <div className="mt-3 grid gap-2 sm:grid-cols-2">
                       {detail.evaluation.recommendedItems.slice(0, 4).map((item, idx) => {
                         const row = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>
+                        const technical = detail.evaluation?.advanced?.details.find(d=>d.configKey===row.configKey)
                         return (
                           <div key={idx} className="rounded-xl border border-white/10 bg-slate-900 p-3 text-xs">
                             <p className="font-black text-white">
-                              {String(row.familyName || row.lensName || `Opcao ${idx + 1}`)}
+                              {technical && (idx+1)+' · '}{String(row.familyName || row.lensName || `Opção ${idx + 1}`)}
                             </p>
                             {Boolean(row.offerLabel || row.treatmentName) && (
                               <p className="mt-1 text-slate-400">
                                 {[row.offerLabel, row.treatmentName].filter(Boolean).map(String).join(' · ')}
                               </p>
                             )}
+                            {technical && <>
+                              <p className="my-2 font-bold text-emerald-300">{[row.sourceLaboratorio,
+                                typeof row.finalPrice==='number' && row.finalPrice.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
+                              ].filter(Boolean).map(String).join(' · ')}</p>
+                              {technical.reasons.map((text,i)=><p key={i} className="mt-1 text-slate-200">{text}</p>)}
+                              {technical.checks.map((text,i)=><p key={i} className="mt-1 text-amber-300">{text}</p>)}
+                            </>}
                           </div>
                         )
                       })}
