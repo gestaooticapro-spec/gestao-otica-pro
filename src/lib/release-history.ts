@@ -8,10 +8,11 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
-  'Imprima ou baixe o Estoque Detalhado em PDF no formato A4 paisagem, com todos os produtos filtrados e os totais do relatório.',
+  'No relatório de vendas, Pago soma pagamentos diretos, parcelas recebidas e permutas registradas. Passe o mouse no valor ou no total para ver a composição. Devedor inclui as parcelas em aberto.',
+  'No Estoque Detalhado, imprima diretamente ou baixe o PDF em A4 paisagem e tons de cinza, com todos os produtos filtrados e os totais.',
   'O Estoque Detalhado abre com todas as marcas, incluindo produtos sem marca. Use o filtro Somente estoque positivo com todas as marcas ou com uma marca específica.',
   'Em Produtos e Preços, filtre a busca para mostrar somente produtos com estoque acima de zero.',
-  'Imprima ou baixe o relatório de vendas em PDF no formato A4 paisagem, com cabeçalho em cada página, filtros aplicados e produtos resumidos em uma linha.',
+  'No relatório de vendas, imprima diretamente ou baixe o PDF em A4 paisagem e tons de cinza, com cabeçalho em cada página, filtros aplicados e produtos em uma linha.',
   'No relatório de vendas, listas longas de produtos ficam resumidas sem empurrar as outras colunas. Clique no resumo para ver ou recolher a lista completa.',
   'A Torre atualiza automaticamente as explicações dos desenhos e acabamentos das lentes durante a sincronização e mantém os textos disponíveis sem internet.',
   'Na Venda Experimental, use o botão + ao lado da busca para cadastrar um produto e deixá-lo selecionado para a venda.',

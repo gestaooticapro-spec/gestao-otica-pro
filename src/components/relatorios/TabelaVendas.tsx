@@ -1,6 +1,8 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useId, useEffect } from 'react'
+import { createPortal } from 'react-dom'
+import { somarComposicao, type ComponentePago } from '@/lib/sales-report-receipts'
 import { usePathname, useSearchParams } from 'next/navigation'
 import {
   useReactTable,
@@ -21,6 +23,51 @@ import { currentPathWithSearch, withReturnTo } from '@/lib/return-navigation'
 const formatCurrency = (val: number) => val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const formatDate = (d: string) => new Date(d).toLocaleDateString('pt-BR')
 const columnHelper = createColumnHelper<VendaRelatorioItem>()
+
+function Pago({ valor, partes }: { valor: number; partes: ComponentePago[] }) {
+  const id = useId()
+  const [posicao, setPosicao] = useState<{ left: number; top?: number; bottom?: number } | null>(null)
+  useEffect(() => {
+    if (!posicao) return
+    const fechar = () => setPosicao(null)
+    window.addEventListener('scroll', fechar, true)
+    window.addEventListener('resize', fechar)
+    return () => {
+      window.removeEventListener('scroll', fechar, true)
+      window.removeEventListener('resize', fechar)
+    }
+  }, [posicao])
+  function mostrar(botao: HTMLButtonElement) {
+    const r = botao.getBoundingClientRect()
+    const left = Math.max(8, Math.min(r.right - 300, window.innerWidth - 308))
+    setPosicao(r.top > window.innerHeight / 2
+      ? { left, bottom: window.innerHeight - r.top + 6 }
+      : { left, top: r.bottom + 6 })
+  }
+  return (
+    <button type="button" className="font-bold underline decoration-dotted underline-offset-4 cursor-help"
+      aria-describedby={posicao ? id : undefined}
+      onMouseEnter={e => mostrar(e.currentTarget)} onMouseLeave={() => setPosicao(null)}
+      onFocus={e => mostrar(e.currentTarget)} onBlur={() => setPosicao(null)}
+      onClick={e => mostrar(e.currentTarget)}
+      onKeyDown={e => { if (e.key === 'Escape') setPosicao(null) }}>
+      {formatCurrency(valor)}
+      {posicao && createPortal(
+        <div role="tooltip" id={id} style={posicao}
+          className="pointer-events-none fixed z-[100] w-[300px] max-w-[95vw] rounded-lg border border-slate-600 bg-slate-900 p-3 text-xs font-normal text-slate-200 shadow-xl">
+          {partes.length === 0 && <div>Sem recebimento registrado</div>}
+          {partes.map(p => (
+            <div key={p.origem} className="flex justify-between gap-2 py-0.5">
+              <span>{p.origem}</span><span className="whitespace-nowrap tabular-nums">{formatCurrency(p.valor)}</span>
+            </div>
+          ))}
+          <div className="mt-2 flex justify-between border-t border-slate-600 pt-2 font-bold">
+            <span>Total pago</span><span>{formatCurrency(valor)}</span>
+          </div>
+        </div>, document.body)}
+    </button>
+  )
+}
 
 function Filter({ column }: { column: Column<VendaRelatorioItem, unknown> }) {
   const columnFilterValue = column.getFilterValue()
@@ -161,7 +208,7 @@ export default function TabelaVendas({ data, storeId, loja, inicio, fim }: Props
 
     columnHelper.accessor('valor_pago', {
       header: 'Pago',
-      cell: (info) => <span className="text-blue-400 font-bold">{formatCurrency(info.getValue())}</span>,
+      cell: (info) => <span className="text-blue-400"><Pago valor={info.getValue()} partes={info.row.original.composicao} /></span>,
       filterFn: (row, columnId, filterValue) => {
         const valStr = formatCurrency(row.getValue(columnId))
         const normalizedVal = valStr.replace(/[R$\s.]/g, '')
@@ -222,6 +269,7 @@ export default function TabelaVendas({ data, storeId, loja, inicio, fim }: Props
 
   const totalGeral = rows.reduce((acc, row) => acc + row.original.valor_final, 0)
   const totalPago = rows.reduce((acc, row) => acc + row.original.valor_pago, 0)
+  const composicaoTotal = somarComposicao(rows.flatMap(row => row.original.composicao))
   const totalDevedor = rows.reduce((acc, row) => acc + row.original.saldo_devedor, 0)
 
   return (
@@ -308,7 +356,7 @@ export default function TabelaVendas({ data, storeId, loja, inicio, fim }: Props
           <tfoot className="bg-slate-900/80 text-white sticky bottom-0 z-10 font-bold backdrop-blur-xl border-t border-white/10">
             <tr>
               {visibleColumns.map((column) => {
-                let content: string | null = null
+                let content: React.ReactNode = null
                 let className = 'p-2 border-r border-white/10 last:border-r-0'
 
                 if (column.id === 'id') {
@@ -320,7 +368,7 @@ export default function TabelaVendas({ data, storeId, loja, inicio, fim }: Props
                   content = formatCurrency(totalGeral)
                   className += ' text-right'
                 } else if (column.id === 'valor_pago') {
-                  content = formatCurrency(totalPago)
+                  content = <Pago valor={totalPago} partes={composicaoTotal} />
                   className += ' text-right text-emerald-400'
                 } else if (column.id === 'saldo_devedor') {
                   content = formatCurrency(totalDevedor)

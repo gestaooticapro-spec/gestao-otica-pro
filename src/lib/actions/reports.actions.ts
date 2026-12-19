@@ -1,6 +1,8 @@
 'use server'
 
 import { createAdminClient } from '@/lib/supabase/admin'
+import { operationalAccess } from '@/lib/server/operational-store'
+import { calcularRecebimentos, type BaixaImportada, type ComponentePago } from '@/lib/sales-report-receipts'
 import { getInstallmentOutstanding } from '@/lib/installment-balance'
 import { formatIndicatedByForDisplay } from '@/lib/tenant-features'
 import { format, parseISO, startOfDay, endOfDay, addDays, getDaysInMonth, startOfMonth, endOfMonth, isSameDay } from 'date-fns'
@@ -218,6 +220,7 @@ export interface VendaRelatorioItem {
   valor_total: number
   valor_final: number
   valor_pago: number
+  composicao: ComponentePago[]
   saldo_devedor: number
   nf_emitida: boolean
 }
@@ -227,7 +230,7 @@ export async function getRelatorioVendas(
   dataInicio: string,
   dataFim: string
 ): Promise<VendaRelatorioItem[]> {
-  const supabase = createAdminClient()
+  const { db: supabase, tenantId } = await operationalAccess({ storeId })
   // BRT = UTC-3: midnight local = 03:00 UTC
   const inicioIso = `${dataInicio}T03:00:00.000Z`
   const fimDate = new Date(`${dataFim}T03:00:00.000Z`)
@@ -235,108 +238,115 @@ export async function getRelatorioVendas(
   fimDate.setUTCMilliseconds(fimDate.getUTCMilliseconds() - 1)
   const fimIso = fimDate.toISOString()
 
-  const { data: vendas, error: vendasError } = await (supabase.from('vendas') as any)
-    .select(`
-      id,
-      created_at,
-      data_fechamento,
-      status,
-      valor_total,
-      valor_final,
-      valor_restante,
-      is_historical_import,
-      nf_emitida,
-      indicado_por_status,
-      indicado_por,
-      customers(full_name),
-      employees(full_name)
-    `)
-    .eq('store_id', storeId)
-    .gte('created_at', inicioIso)
-    .lte('created_at', fimIso)
-    .order('id', { ascending: false })
+  const resultado: VendaRelatorioItem[] = []
+  const tamanho = 200
+  for (let inicio = 0; ; inicio += tamanho) {
+    const { data: vendas, error } = await (supabase.from('vendas') as any)
+      .select(`
+        id, created_at, data_fechamento, status, valor_total, valor_final, valor_restante,
+        is_historical_import, historical_entry_amount, import_source_system, import_source_record_key,
+        import_batch_id, nf_emitida, indicado_por_status, indicado_por,
+        customers(full_name), employees(full_name), venda_itens(descricao, quantidade),
+        service_orders(oftalmologistas(nome_completo)),
+        pagamentos(parcela_id, forma_pagamento, valor_pago),
+        financiamento_loja!financiamento_loja_venda_id_fkey(
+          valor_total_financiado, financiamento_parcelas(
+            id, status, valor_parcela, valor_pago, valor_transferido_entrada,
+            valor_transferido_saida, valor_renegociado_saida
+          )
+        )
+      `)
+      .eq('store_id', storeId)
+      .eq('tenant_id', tenantId)
+      .gte('created_at', inicioIso)
+      .lte('created_at', fimIso)
+      .order('id', { ascending: false })
+      .range(inicio, inicio + tamanho - 1)
+    if (error) throw new Error(error.message)
+    if (!vendas?.length) break
 
-  if (vendasError) throw new Error(vendasError.message)
-  if (!vendas || vendas.length === 0) return []
-
-  const vendaIds = vendas.map((v: any) => v.id)
-
-  const [itensRes, pagamentosRes, osRes, financiamentosRes] = await Promise.all([
-    supabase
-      .from('venda_itens')
-      .select('venda_id, descricao, quantidade')
-      .in('venda_id', vendaIds),
-    supabase
-      .from('pagamentos')
-      .select('venda_id, valor_pago')
-      .in('venda_id', vendaIds),
-    (supabase.from('service_orders') as any)
-      .select('venda_id, oftalmologista_id, oftalmologistas(nome_completo)')
-      .in('venda_id', vendaIds),
-    (supabase.from('financiamento_loja') as any)
-      .select('venda_id, financiamento_parcelas(status, valor_parcela, valor_pago, valor_transferido_entrada, valor_transferido_saida)')
-      .in('venda_id', vendaIds),
-  ])
-
-  if (itensRes.error) throw new Error(itensRes.error.message)
-  if (pagamentosRes.error) throw new Error(pagamentosRes.error.message)
-  if (financiamentosRes.error) throw new Error(financiamentosRes.error.message)
-
-  const itensPorVenda = new Map<number, string[]>()
-    ; (itensRes.data || []).forEach((item: any) => {
-      const atual = itensPorVenda.get(item.venda_id) || []
-      const qtd = Number(item.quantidade || 0)
-      const desc = String(item.descricao || '').trim()
-      if (desc) atual.push(`${qtd > 0 ? `${qtd}x ` : ''}${desc}`)
-      itensPorVenda.set(item.venda_id, atual)
-    })
-
-  const pagoPorVenda = new Map<number, number>()
-    ; (pagamentosRes.data || []).forEach((pag: any) => {
-      const atual = pagoPorVenda.get(pag.venda_id) || 0
-      pagoPorVenda.set(pag.venda_id, atual + Number(pag.valor_pago || 0))
-    })
-
-  const saldoParcelasPorVenda = new Map<number, number>()
-    ; (financiamentosRes.data || []).forEach((financiamento: any) => {
-      const saldo = (financiamento.financiamento_parcelas || [])
-        .filter((parcela: any) => String(parcela.status || '').toLowerCase() === 'pendente')
-        .reduce((total: number, parcela: any) => total + getInstallmentOutstanding(parcela), 0)
-      saldoParcelasPorVenda.set(Number(financiamento.venda_id), saldo)
-    })
-
-  // Mapa de médico por venda (pega o primeiro OS com oftalmologista)
-  const medicoPorVenda = new Map<number, string>()
-    ; (osRes.data || []).forEach((os: any) => {
-      if (os.oftalmologista_id && os.oftalmologistas?.nome_completo && !medicoPorVenda.has(os.venda_id)) {
-        medicoPorVenda.set(os.venda_id, os.oftalmologistas.nome_completo)
+    const importadas = vendas.filter((v: any) => v.import_source_system === 'ssotica')
+    const baixas = new Map<number, BaixaImportada[]>()
+    const entradas = new Map<number, ComponentePago[]>()
+    if (importadas.length) {
+      const ids = importadas.map((v: any) => v.id)
+      const porOrigem = new Map<string, number>()
+      for (const v of importadas) {
+        porOrigem.set(v.import_source_record_key, v.id)
+        baixas.set(v.id, [])
       }
-    })
-
-  return vendas.map((v: any) => {
-    const valorPago = pagoPorVenda.get(v.id) || 0
-    const saldoDevedor = String(v.status || '').toLowerCase() === 'cancelada'
-      ? 0
-      : v.is_historical_import === true
-        ? saldoParcelasPorVenda.get(Number(v.id)) || 0
-        : Math.max(0, Number(v.valor_restante ?? (v.valor_final || 0) - valorPago))
-    return {
-      id: v.id,
-      data: v.created_at,
-      data_fechamento: v.data_fechamento || null,
-      cliente: v.customers?.full_name || 'Consumidor Final',
-      vendedor: v.employees?.full_name || '-',
-      indicado_por: formatIndicatedByForDisplay(v.indicado_por_status, v.indicado_por, 'report'),
-      medico: medicoPorVenda.get(v.id) || '-',
-      itens_resumo: (itensPorVenda.get(v.id) || []).join(' | ') || '-',
-      status: v.status,
-      valor_total: Number(v.valor_total || 0),
-      valor_final: Number(v.valor_final || 0),
-      valor_pago: valorPago,
-      saldo_devedor: saldoDevedor,
-      nf_emitida: v.nf_emitida || false,
+      const consulta = (tabela: string, campos: string) => (supabase.from(tabela as never) as any)
+        .select(campos).eq('tenant_id', tenantId).eq('store_id', storeId)
+      // Um lote de vendas pode ter mais de mil baixas. Não cortar o histórico no limite da API.
+      const todas = async (query: any) => {
+        const registros = []
+        for (let offset = 0; ; offset += 500) {
+          const { data, error } = await query.range(offset, offset + 499)
+          if (error) throw new Error(error.message)
+          registros.push(...data)
+          if (data.length < 500) return registros
+        }
+      }
+      const [recebidas, historico, composicoes, conferidas] = await Promise.all([
+        todas(consulta('ssotica_recebimentos_importados', 'venda_id, parcela_id, titulo_origem, recebido, forma')
+          .in('venda_id', ids).order('parcela_id')),
+        todas(consulta('ssotica_historico', 'venda_origem, chave, recebido, meio')
+          .eq('tipo', 'Parcela').in('situacao', ['Pago Parcial', 'Pago']).gt('recebido', 0)
+          .in('venda_origem', [...porOrigem.keys()]).order('chave')),
+        todas(consulta('ssotica_composicao_venda', 'venda_id, origem, lote, meio, valor, carne, entrada')
+          .in('venda_id', ids).eq('entrada', true).order('venda_id')),
+        todas(consulta('ssotica_entradas_conferidas', 'venda_id, origem, lote, forma, recebido')
+          .in('venda_id', ids).order('venda_id').order('forma')),
+      ])
+      for (const item of recebidas) {
+        baixas.get(item.venda_id)?.push({ titulo: item.titulo_origem, parcelaId: item.parcela_id, valor: item.recebido, forma: item.forma })
+      }
+      for (const item of historico) {
+        const vendaId = porOrigem.get(item.venda_origem)
+        if (vendaId) baixas.get(vendaId)?.push({ titulo: item.chave, valor: item.recebido, forma: item.meio })
+      }
+      for (const item of composicoes) {
+        const venda = importadas.find((v: any) => v.id === item.venda_id)
+        if (venda && venda.import_batch_id === item.lote && venda.import_source_record_key === item.origem
+          && Math.round((item.valor + item.carne) * 100) === Math.round(venda.valor_final * 100)) {
+          entradas.set(venda.id, [{ origem: 'Entrada importada · ' + item.meio, valor: item.valor }])
+        }
+      }
+      // O extrato conferido tem prioridade sobre a composição da mesma venda.
+      for (const venda of importadas) {
+        const registros = conferidas.filter(item => item.venda_id === venda.id
+          && item.lote === venda.import_batch_id && item.origem === venda.import_source_record_key)
+        if (registros.length) entradas.set(venda.id, registros.map(item => ({
+          origem: 'Entrada importada · ' + item.forma, valor: item.recebido,
+        })))
+      }
     }
-  })
+
+    for (const v of vendas) {
+      const produtos = v.venda_itens.map((item: any) => {
+        const desc = String(item.descricao || '').trim()
+        return desc && (item.quantidade > 0 ? `${item.quantidade}x ${desc}` : desc)
+      }).filter(Boolean)
+      const medico = v.service_orders.find((os: any) => os.oftalmologistas?.nome_completo)
+      resultado.push({
+        id: v.id,
+        data: v.created_at,
+        data_fechamento: v.data_fechamento || null,
+        cliente: v.customers?.full_name || 'Consumidor Final',
+        vendedor: v.employees?.full_name || '-',
+        indicado_por: formatIndicatedByForDisplay(v.indicado_por_status, v.indicado_por, 'report'),
+        medico: medico?.oftalmologistas?.nome_completo || '-',
+        itens_resumo: produtos.join(' | ') || '-',
+        status: v.status,
+        valor_total: Number(v.valor_total || 0),
+        valor_final: Number(v.valor_final || 0),
+        ...calcularRecebimentos(v, baixas.get(v.id), entradas.get(v.id)),
+        nf_emitida: v.nf_emitida || false,
+      })
+    }
+    if (vendas.length < tamanho) break
+  }
+  return resultado
 }
 
 export interface DailyFlowRow {

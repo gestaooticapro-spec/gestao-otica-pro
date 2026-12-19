@@ -2,38 +2,30 @@
 
 import { useState } from 'react'
 import { FileDown, Printer } from 'lucide-react'
-import type { jsPDF } from 'jspdf'
+import { imprimirRelatorio, type ModeloRelatorio } from './modeloRelatorio'
 
 type Props = {
   quantidade: number
   total: number
   unidade: 'produtos' | 'vendas'
   arquivo: string
-  gerar: () => Promise<jsPDF>
+  gerar: () => Promise<ModeloRelatorio>
 }
 
 export default function AcoesRelatorio({ quantidade, total, unidade, arquivo, gerar }: Props) {
   const [gerando, setGerando] = useState(false)
 
   async function exportar(imprimir: boolean) {
-    const janela = imprimir ? window.open('', '_blank') : null
-    if (imprimir && !janela) {
-      window.alert('Permita abrir uma nova aba para imprimir ou baixe o PDF.')
-      return
-    }
     setGerando(true)
     try {
-      const pdf = await gerar()
-      if (janela) {
-        pdf.autoPrint()
-        const url = URL.createObjectURL(pdf.output('blob'))
-        janela.location.replace(url)
-        window.setTimeout(() => URL.revokeObjectURL(url), 120000)
+      const modelo = await gerar()
+      if (imprimir) {
+        await imprimirRelatorio(modelo)
       } else {
-        pdf.save(arquivo)
+        const { gerarPdf } = await import('./gerarPdf')
+        gerarPdf(modelo).save(arquivo)
       }
     } catch (error) {
-      janela?.close()
       console.error('Falha ao gerar relatório', error)
       window.alert('Não foi possível gerar o relatório. Tente novamente.')
     } finally {
