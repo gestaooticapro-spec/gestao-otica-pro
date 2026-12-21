@@ -64,6 +64,13 @@ function parseOrder(form:FormData, previous:PreSaleOrder|undefined, key:string, 
         const value = String(form.get(name) ?? '').trim()
         fields[name] = !value || value==='-' || value==='+' ? null : value
     }
+    const laboratory = Number(form.get('laboratorio_id'))
+    if (Number.isSafeInteger(laboratory) && laboratory>0) fields.laboratorio_id=laboratory
+    if (form.has('lab_nome')) fields.lab_nome = String(form.get('lab_nome') ?? '').trim() || null
+    if (!form.has('lab_nome') && !form.has('laboratorio_id')) {
+        fields.lab_nome = previous?.fields.lab_nome
+        fields.laboratorio_id = previous?.fields.laboratorio_id
+    }
     if (fields.dt_prometido_para) fields.dt_prometido_para += 'T12:00:00-03:00'
     const dependent = Number(form.get('dependente_id')) || undefined
     return {key, fields, protocol:String(form.get('protocolo_fisico') || '').trim() || undefined,

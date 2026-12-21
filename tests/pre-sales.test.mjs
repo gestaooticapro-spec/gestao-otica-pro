@@ -191,6 +191,9 @@ test('instala extensão de promoção e mantém a mesma identidade da venda', as
     await db.exec('alter table vendas add column is_historical_import boolean default false')
     await db.exec('create or replace function public.cancel_sale_with_event('+read('20261207110000_sales_indicated_by_and_events.sql').split('create or replace function public.cancel_sale_with_event(')[1].split('revoke all on function public.cancel_sale_with_event')[0])
     await db.exec(read('20261215160000_promote_pre_sale.sql'))
+    await db.exec('alter table service_orders add column lab_nome text, add column dt_entregue_em timestamptz, add column lab_encerrada_em timestamptz, add column dt_pedido_em timestamptz')
+    await db.exec(read('20261221120000_laboratory_board.sql'))
+    await db.exec(read('20261221121000_laboratory_pre_sale.sql'))
 })
 
 const promote = async (d,actor=2,store=1) => (await query('select promote_pre_sale($1,$2,$3,$4,$5,$6) result',
@@ -270,4 +273,43 @@ test('avaliação fica pendente até promover e não permite dois pré-atendimen
 if (process.env.PLAYWRIGHT_CORE) test('Chromium: produtos, grau, PIN, retomada, promoção e cancelamento',async()=>{
     const {exercise}=await import('./pre-sales-browser.mjs')
     await exercise({db,query,write,tenant,user,stock})
+})
+
+test('Kanban por laboratório: preferência, promoção, concorrência e histórico atômico',async()=>{
+    const enable = "update stores set settings=settings||'{\"lab_board\":true}' where id=1"
+    await assert.rejects(db.exec(enable),/ativo/)
+    await db.exec(`insert into store_laboratories(store_id,name,preference) values
+        (1,'Índio','multi'),(1,'Hoya','vs'),(2,'Outra','multi')`)
+    await assert.rejects(db.exec("insert into store_laboratories(store_id,name,preference) values(1,'Teste','multi')"),/unique/)
+    await db.exec(`insert into service_orders(id,store_id,tenant_id,venda_id,lab_nome)
+        select 9001,1,'${tenant}',id,' índio ' from vendas where store_id=1 and status='Em Aberto' limit 1`)
+    await db.exec(enable)
+    const link=()=>query('select link_legacy_laboratories(1,$1,$2) n',[tenant,JSON.stringify([{id:9001,revision:0,destination:1}])])
+    assert.equal((await link()).n,1)
+    assert.equal((await link()).n,0)
+    await assert.rejects(db.exec(`insert into service_orders(store_id,tenant_id) values(1,'${tenant}')`),/laboratório ativo/)
+    const data = {...draft,items:[frame],orders:[{key:'os',fields:{laboratorio_id:1}}]}
+    const d = await write(data)
+    await promote(d)
+    const os = await query('select * from service_orders where venda_id=$1',[d.id])
+    assert.equal(os.lab_nome,'Índio')
+    await db.query('update service_orders set dt_pedido_em=now() where id=$1',[os.id])
+    const move=(target,rev)=>query('update service_orders set laboratorio_id=$1 where id=$2 and lab_revision=$3 returning *',[target,os.id,rev])
+    await assert.rejects(move(3,0),/indisponível/)
+    const [first,stale]=await Promise.all([move(2,0),move(1,0)])
+    assert.equal(first.lab_nome,'Hoya')
+    assert.ok(first.dt_pedido_em)
+    assert.equal(stale,undefined)
+    await move(2,1)
+    const history=async()=> (await db.query('select origin,destination from lab_transfers where os_id=$1',[os.id])).rows
+    assert.deepEqual(await history(),[{origin:'Índio',destination:'Hoya'}])
+    await db.exec("alter table lab_transfers add constraint fail_history check (destination <> 'Índio')")
+    await assert.rejects(move(1,1),/fail_history/)
+    assert.equal((await query('select lab_nome from service_orders where id=$1',[os.id])).lab_nome,'Hoya')
+    await db.exec('alter table lab_transfers drop constraint fail_history; update store_laboratories set active=false where id=2')
+    await assert.rejects(db.exec('update store_laboratories set active=false where id=1'),/ativo/)
+    await move(1,1)
+    await assert.rejects(move(2,2),/indisponível/)
+    assert.equal((await history()).length,2)
+    await db.exec("update stores set settings=settings-'lab_board' where id=1")
 })

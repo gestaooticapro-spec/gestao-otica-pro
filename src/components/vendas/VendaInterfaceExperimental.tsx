@@ -1,4 +1,5 @@
 'use client'
+import LabField from '@/components/laboratorio/LabField'
 import { useExternalAssembly } from '@/lib/contexts/StoreModulesContext'
 
 import { NearPrescription } from '@/components/NearPrescription'
@@ -766,6 +767,18 @@ export function SingleServiceOrderCard({
                                 <Briefcase className="h-4 w-4 text-cyan-300" />
                                 Laboratório
                             </h3>
+                            <fieldset disabled={disabled} className="mb-3 min-w-0">
+                                <LabField draft={!!draftAction} storeId={venda.store_id} order={serviceOrder} addition={adicao}>
+                                    <input
+                                        type="text"
+                                        name="lab_nome"
+                                        aria-label="Laboratório"
+                                        placeholder="Nome do laboratório"
+                                        defaultValue={serviceOrder?.lab_nome ?? ''}
+                                        className={osInputStyle}
+                                    />
+                                </LabField>
+                            </fieldset>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 {!externalAssembly && <label className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300">
                                     <input type="checkbox" name="armacao_com_cliente" checked={armacaoComCliente} onChange={(e) => setArmacaoComCliente(e.target.checked)} disabled={disabled} className="h-4 w-4 rounded border-white/20 bg-slate-900 text-cyan-500 focus:ring-cyan-500" />

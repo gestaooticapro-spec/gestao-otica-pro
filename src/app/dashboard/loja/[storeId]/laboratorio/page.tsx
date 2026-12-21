@@ -1,4 +1,8 @@
 'use client'
+import LabBoard from '@/components/laboratorio/LabBoard'
+import { labDirectory } from '@/lib/actions/laboratories.actions'
+import type { LabDirectory } from '@/lib/laboratories'
+import LabField from '@/components/laboratorio/LabField'
 import { useExternalAssembly } from '@/lib/contexts/StoreModulesContext'
 
 import { serializeLabDates } from '@/lib/lab-input-date'
@@ -133,6 +137,9 @@ export default function LaboratorioPage() {
     const storeId = parseInt(params.storeId as string, 10)
     const { preference } = useBackgroundPreference()
 
+    const [directory,setDirectory] = useState<LabDirectory>({enabled:false,labs:[]})
+    const [byLab, setByLab] = useState(true)
+    const showLabs = byLab && directory.enabled
     const [items, setItems] = useState<LabOSResult[]>([])
     const [employees, setEmployees] = useState<EmployeeSimple[]>([])
     const [selectedOS, setSelectedOS] = useState<LabOSResult | null>(null)
@@ -149,20 +156,27 @@ export default function LaboratorioPage() {
 
     async function loadData() {
         setLoading(true)
-        const [labItems, employeeList, tagList] = await Promise.all([
-            getOpenLabOS(storeId),
-            getEmployees(storeId),
-            getNfcTagsForLab(storeId)
-        ])
+        try {
+            const [labItems, employeeList, tagList, labs] = await Promise.all([
+                getOpenLabOS(storeId),
+                getEmployees(storeId),
+                getNfcTagsForLab(storeId),
+                labDirectory(storeId).catch(()=>{toast.error("Cadastro de laboratórios indisponível.");return {enabled:false,labs:[]}})
+            ])
 
-        setItems(labItems)
-        setEmployees(employeeList)
-        setNfcTags(tagList)
-        setSelectedOS((current) => {
-            if (!current) return null
-            return labItems.find((item) => item.id === current.id) || null
-        })
-        setLoading(false)
+            setDirectory(labs)
+            setItems(labItems)
+            setEmployees(employeeList)
+            setNfcTags(tagList)
+            setSelectedOS((current) => {
+                if (!current) return null
+                return labItems.find((item) => item.id === current.id) || null
+            })
+        } catch {
+            toast.error('Não foi possível atualizar o laboratório.')
+        } finally {
+            setLoading(false)
+        }
     }
 
     useEffect(() => {
@@ -179,8 +193,8 @@ export default function LaboratorioPage() {
             if (document.hidden || refreshing || selectedOS || isPending) return
             refreshing = true
             try {
-                const updated = await getOpenLabOS(storeId)
-                if (active) setItems(updated)
+                const [updated,labs] = await Promise.all([getOpenLabOS(storeId),labDirectory(storeId)])
+                if (active) {setItems(updated);setDirectory(labs)}
             } catch (error) {
                 console.error('Erro ao atualizar cartões da loja:', error)
             } finally {
@@ -489,16 +503,26 @@ export default function LaboratorioPage() {
                             />
                         </div>
                         <div className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 px-1">
-                            Arraste para avançar ou voltar uma coluna
+                            {showLabs ? 'Arraste para transferir ou abra o cartão para ver o histórico' : 'Arraste para avançar ou voltar uma coluna'}
                         </div>
                     </div>
                 </div>
 
+                {directory.enabled && <nav aria-label="Visualização do laboratório" className="mb-4 flex w-fit gap-1 rounded-xl border border-white/10 bg-black/25 p-1">
+                    {[{title:'Por laboratório', labs:true}, {title:'Produção', labs:false}].map(({title, labs}) => <button key={title} type="button"
+                        aria-pressed={showLabs === labs} onClick={() => setByLab(labs)}
+                        className="rounded-lg px-4 py-2 text-sm font-bold text-slate-300 aria-pressed:bg-sky-400 aria-pressed:text-slate-950">
+                        {title}
+                    </button>)}
+                </nav>}
                 {loading ? (
                     <div className="flex-1 flex flex-col items-center justify-center text-slate-500 gap-4">
                         <Loader2 className="h-10 w-10 animate-spin text-sky-300" />
                         <p className="font-bold uppercase tracking-widest text-xs">Carregando laboratório...</p>
                     </div>
+                ) : showLabs ? (
+                    <LabBoard storeId={storeId} labs={directory.labs} items={items} visible={filteredItems}
+                        external={externalAssembly} stages={stageMeta} open={setSelectedOS} reload={loadData}/>
                 ) : items.length === 0 ? (
                     <div className="flex-1 flex flex-col items-center justify-center text-slate-500 border-2 border-dashed border-white/10 rounded-3xl bg-white/5 backdrop-blur-sm px-6 py-16">
                         <PackageCheck className="h-16 w-16 mb-4 opacity-20" />
@@ -794,12 +818,12 @@ export default function LaboratorioPage() {
                                                 <label className="text-[10px] font-bold uppercase text-sky-300/70 flex items-center gap-1.5 mb-1.5">
                                                     <Microscope className="h-3 w-3" /> Laboratório
                                                 </label>
-                                                <input
+                                                <LabField storeId={storeId} order={selectedOS}><input
                                                     type="text"
                                                     name="lab_nome"
                                                     defaultValue={selectedOS.lab_nome || ''}
                                                     className="w-full bg-sky-950/40 border border-sky-500/20 rounded-xl px-3 py-2 text-sm font-bold text-sky-100 shadow-sm focus:border-sky-400/50 outline-none"
-                                                />
+                                                /></LabField>
                                             </div>
 
                                             {!externalAssembly && <div>

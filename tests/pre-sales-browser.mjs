@@ -25,6 +25,7 @@ async function bundle() {
             b.onResolve({filter:/^(next\/(navigation|link)|sonner|@\/lib\/(actions|contexts|return-navigation|tenant-features)|@\/components\/(modals|ui\/BackgroundToggle|vendas))/},a=>a.path.endsWith('AddItemFormExperimental')?undefined:{path:a.path,namespace:'stub'})
             b.onLoad({filter:/.*/,namespace:'stub'},()=>({contents:`
                 export default ()=>null
+                export const labDirectory=async()=>({enabled:false,labs:[]}),labHistory=async()=>[]
                 export const useExternalAssembly=()=>false
                 export const useRouter=()=>({refresh:window.draw,replace:url=>window.target=url,push:url=>window.target=url})
                 export const toast={error:console.error,success:console.log}
@@ -33,7 +34,7 @@ async function bundle() {
                 export const searchProductCatalog=async term=>({success:true,data:[term==='arma'?
                     {id:10,tipo:'Armacao',descricao:'Modelo teste',preco_venda:450}:
                     {id:20,tipo:'Lente',descricao:'Par teste',preco_venda:200}]})
-                export const addVendaItem=()=>{},saveServiceOrder=()=>{},getPixSaleCharge=()=>{},updateVendaExperimentalFields=()=>{},
+                export const createSaleProduct=()=>{},addVendaItem=()=>{},saveServiceOrder=()=>{},getPixSaleCharge=()=>{},updateVendaExperimentalFields=()=>{},
                     useSearchParams=()=>{},usePathname=()=>{},useBackgroundPreference=()=>{},BackgroundToggle=()=>{},useStoreModules=()=>{},
                     currentPathWithSearch=()=>{},withReturnTo=()=>{},formatIndicatedByForDisplay=()=>{}
             `}))
@@ -118,6 +119,7 @@ export async function exercise({db,query,write,tenant,user,stock}) {
         await add('arma','Modelo teste')
         await add('lente','Par teste')
         await button('Novo').last().click()
+        await field('lab_nome').fill('Laboratório Índio')
         await field('receita_longe_od_esferico').fill('-200')
         await field('receita_longe_oe_esferico').fill('-200')
         await field('receita_adicao').fill('150')
@@ -130,6 +132,8 @@ export async function exercise({db,query,write,tenant,user,stock}) {
         await page.getByText(/OS 1 ·/).waitFor()
         assert.deepEqual(await stock(),{frames:0,lenses:0})
         await page.getByText(/OS 1 ·/).click()
+        assert.equal(await field('lab_nome').inputValue(),'Laboratório Índio')
+        await field('lab_nome').fill('Hoya')
         await field('obs_os').fill('Ajuste')
         await button('Salvar OS').click()
         await confirm()
@@ -142,6 +146,7 @@ export async function exercise({db,query,write,tenant,user,stock}) {
         await page.waitForFunction(()=>window.target?.endsWith('/experimental'))
         assert.equal((await read()).status,'converted')
         assert.deepEqual(await stock(),{frames:0,lenses:0})
+        assert.equal((await query('select lab_nome from service_orders where venda_id=$1',[draft.id])).lab_nome,'Hoya')
         assert.equal((await query('select receita_perto_od_esferico grau from service_orders where venda_id=$1',[draft.id])).grau,'-0,50')
         draft=await open()
         await page.reload()

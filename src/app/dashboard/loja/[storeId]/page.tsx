@@ -54,9 +54,7 @@ async function CatalogNotices({ storeId, userId }: { storeId: number; userId: st
     try {
         const { updates } = await readCatalogs(storeId)
         if (!updates.length) return null
-        return <div className="mb-4 space-y-2">{updates.map(update =>
-            <CatalogNotice key={update.latest.id} storeId={storeId} userId={userId} update={update} />
-        )}</div>
+        return <CatalogNotice storeId={storeId} userId={userId} updates={updates} />
     } catch (error) {
         console.error('Erro ao carregar avisos de tabelas', error)
         return null
@@ -97,8 +95,7 @@ export default async function StoreHomePage(props: { params: Promise<{ storeId: 
     const isWhatsAppConnected = whatsAppChannel?.connection_status === 'connected' && whatsAppChannel?.is_active === true
 
     const modules = getStoreModules(store?.settings ?? null)
-    const notices = modules.globalTables && (profile.role === 'admin' || (profile.store_id === storeId &&
-        ['manager', 'store_operator', 'vendedor', 'tecnico'].includes(profile.role))) ? (
+    const notices = modules.globalTables && (profile.role === 'admin' || (profile.store_id === storeId && profile.role === 'manager')) ? (
         <Suspense fallback={null}><CatalogNotices storeId={storeId} userId={user.id} /></Suspense>
     ) : null
 

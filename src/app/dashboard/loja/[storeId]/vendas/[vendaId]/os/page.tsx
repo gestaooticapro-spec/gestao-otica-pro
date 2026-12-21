@@ -1,5 +1,6 @@
 
 "use client"
+import LabField from '@/components/laboratorio/LabField'
 import { useExternalAssembly } from '@/lib/contexts/StoreModulesContext'
 
 import { NearPrescription } from '@/components/NearPrescription'
@@ -1293,7 +1294,7 @@ ${tokenLab ? `\nFoto das medidas:\nhttps://gestao-otica-pro.vercel.app/lab/${tok
                                             {employees.map(emp => <option key={emp.id} value={emp.id} className="bg-slate-800">{emp.full_name}</option>)}
                                         </select>
                                     </div>
-                                    <div><label className={labelAmber}>Laboratório</label><input type="text" name="lab_nome" value={labNome} onChange={e => setLabNome(e.target.value)} className={inputStyle} placeholder="Ex: Hoya" /></div>
+                                    <div><label className={labelAmber}>Laboratório</label><LabField storeId={storeId} order={currentOrder} addition={adicao}><input type="text" name="lab_nome" value={labNome} onChange={e => setLabNome(e.target.value)} className={inputStyle} placeholder="Ex: Hoya" /></LabField></div>
 
                                     {!externalAssembly && <div className="col-span-2 flex gap-6 pt-1">
                                         <label className="flex items-center gap-2 cursor-pointer select-none">

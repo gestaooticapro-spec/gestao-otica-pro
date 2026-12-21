@@ -1,5 +1,6 @@
 'use client';
 
+import LabSettings from '@/components/laboratorio/LabSettings'
 import { useState, useEffect, useId, useTransition } from 'react';
 import {
     Users, Plus, Save, Power, Loader2, Lock, User, KeyRound, Eye, EyeOff, Mail,
@@ -1148,6 +1149,9 @@ function ResourcesForm({ storeId }: { storeId: number }) {
                         )}
                     </div>
                 </div>
+
+                <LabSettings key={storeId} storeId={storeId} enabled={data.settings?.lab_board === true}
+                    defaults={data.settings ?? {}} change={handleSettingChange} saving={isSaving} toggle={value=>handleSettingChange('lab_board',value)} />
 
                 <label className="flex items-start gap-4 rounded-xl border border-sky-400/20 bg-black/20 p-4 cursor-pointer hover:bg-white/5">
                     <input type="checkbox" checked={data?.settings?.has_own_lab !== false}

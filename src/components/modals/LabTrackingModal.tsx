@@ -1,4 +1,5 @@
 'use client'
+import LabField from '@/components/laboratorio/LabField'
 import { useExternalAssembly } from '@/lib/contexts/StoreModulesContext'
 
 import { formatLabDate, serializeLabDates } from '@/lib/lab-input-date'
@@ -249,13 +250,13 @@ export default function LabTrackingModal({ isOpen, onClose, storeId }: Props) {
                                         <label className="text-[10px] font-bold uppercase opacity-80 text-orange-200">Laboratório</label>
                                         <div className="relative text-white">
                                             <Microscope className="absolute left-2.5 top-2 h-4 w-4 text-orange-300" />
-                                            <input
+                                            <LabField storeId={storeId} order={selectedOS}><input
                                                 type="text"
                                                 name="lab_nome"
                                                 placeholder="Ex: Hoya"
                                                 defaultValue={selectedOS.lab_nome || ''}
                                                 className="w-full rounded-lg pl-9 pr-3 py-2 text-xs font-bold bg-black/20 border border-orange-500/20 text-white shadow-inner focus:ring-1 focus:ring-orange-500/50 outline-none placeholder:text-orange-500/30"
-                                            />
+                                            /></LabField>
                                         </div>
                                     </div>
                                 </div>

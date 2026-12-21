@@ -266,6 +266,7 @@ const SaveEvaluationSchema = z
   })
 
 const CreateSaleFromEvaluationSchema = z.object({
+  laboratoryId: z.number().int().positive().optional(),
   storeId: z.coerce.number(),
   evaluationId: z.coerce.number(),
   employeeId: z.coerce.number().nullable().optional(),
@@ -1130,6 +1131,13 @@ export async function createSaleAndServiceOrderFromEvaluation(
     const {data:ownerStore,error:storeError} = await (supabaseAdmin.from('stores') as any)
       .select('settings').eq('id',data.storeId).eq('tenant_id',auth.tenantId).single()
     if (storeError || !ownerStore) throw Error('Confira a configuração da loja.')
+    const laboratoryId = ownerStore.settings?.lab_board === true ? data.laboratoryId : undefined
+    if (ownerStore.settings?.lab_board === true) {
+      if (!laboratoryId) throw Error('Escolha o laboratório para a OS.')
+      const {data:lab} = await (supabaseAdmin.from('store_laboratories') as any)
+        .select('id').eq('store_id',data.storeId).eq('active',true).eq('id',laboratoryId).maybeSingle()
+      if (!lab) throw Error('Escolha um laboratório ativo da loja.')
+    }
     if (ownerStore.settings?.pre_attendance_enabled === true) {
       if (!auth.userId) throw Error('Abra a avaliação na loja para iniciar o pré-atendimento.')
       const deferred = data.source==='deferred'
@@ -1140,7 +1148,7 @@ export async function createSaleAndServiceOrderFromEvaluation(
         evaluation_id:evaluation.id,
         items:deferred ? [] : [{key:'1',kind:'Lente',description:itemDescription,unit_price:resolvedPrice,quantity:1,unit:'Par',
           details:{original_price:resolvedPrice,selected_recommendation:snapshot}}],
-        orders:[{key:'1',dependent_id:evaluation.evaluated_dependente_id ?? undefined,fields:{...fields,
+        orders:[{key:'1',dependent_id:evaluation.evaluated_dependente_id ?? undefined,fields:{...fields,laboratorio_id:laboratoryId,
           evaluation_id:evaluation.id,obs_os:obsParts.join('\n\n'),
           links:deferred ? [] : [{item_id:'1',uso:'lente_od'},{item_id:'1',uso:'lente_oe'}]}}]
       })
@@ -1222,6 +1230,7 @@ export async function createSaleAndServiceOrderFromEvaluation(
         medida_dnp_oe: evaluation.medida_dnp_oe,
         medida_altura_od: evaluation.medida_altura_od,
         medida_altura_oe: evaluation.medida_altura_oe,
+        laboratorio_id: laboratoryId,
         lab_pedido_por_id: data.employeeId ?? evaluation.employee_id ?? null,
         source_optical_evaluation_id: evaluation.id,
         obs_os: obsParts.join('\n\n'),

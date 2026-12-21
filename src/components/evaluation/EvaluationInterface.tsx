@@ -1,5 +1,7 @@
 'use client'
 
+import { labDirectory } from '@/lib/actions/laboratories.actions'
+import { preferredLab, type Laboratory } from '@/lib/laboratories'
 import React, { useEffect, useId, useMemo, useRef, useState, useTransition } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -2959,6 +2961,7 @@ export default function EvaluationInterface({
   const [exportedVendaId, setExportedVendaId] = useState<number | null>(null)
   const evaluationIdRef = useRef<number | null>(null)
   const restoredHeatmapSessionRef = useRef<string | null>(null)
+  const [labPrompt,setLabPrompt] = useState<{labs:Laboratory[];resolve:(id?:number)=>void}|null>(null)
   const isCreatingSaleRef = useRef(false)
   const [syncStatus, setSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [searchError, setSearchError] = useState<string | null>(null)
@@ -3731,6 +3734,14 @@ export default function EvaluationInterface({
 
     startCreateVendaTransition(async () => {
       try {
+        const directory = await labDirectory(storeId).catch(()=>null)
+        if (!directory) {setFormError('Falha ao consultar laboratórios. Tente novamente.');return}
+        let laboratoryId:number|undefined
+        if (directory.enabled) {
+          laboratoryId = await new Promise<number|undefined>(resolve=>
+            setLabPrompt({labs:directory.labs.filter(l=>l.active),resolve}))
+          if (!laboratoryId) {setFeedback(null);return}
+        }
         const evaluationIdForSale = await persistEvaluationForSale({
           displayName: isDeferredLens ? (form.recommendedLensName || recommendation.displayName) : recommendation.displayName,
           commercialSummary: recommendation.commercialSummary || null,
@@ -3744,6 +3755,7 @@ export default function EvaluationInterface({
         const result = await createSaleAndServiceOrderFromEvaluation({
           storeId,
           evaluationId: evaluationIdForSale,
+          laboratoryId,
           employeeId: authenticatedEmployee?.id ?? null,
           source: recommendation.source,
           displayName: recommendation.displayName,
@@ -4281,6 +4293,25 @@ export default function EvaluationInterface({
 
   return (
     <div className="relative flex h-[calc(100vh-64px)] overflow-hidden bg-slate-950">
+      {labPrompt && <dialog ref={el=>{if(el&&!el.open)el.showModal()}}
+          onCancel={()=>{labPrompt.resolve();setLabPrompt(null)}}
+          className="rounded-2xl border border-white/15 bg-slate-900 p-6 text-white backdrop:bg-black/70">
+        <form onSubmit={event=>{
+          event.preventDefault()
+          labPrompt.resolve(Number(new FormData(event.currentTarget).get('lab')))
+          setLabPrompt(null)
+        }}>
+          <label className="block font-bold">Laboratório da OS
+            <select required name="lab" defaultValue={preferredLab(labPrompt.labs,form.receitaAdicao)??''}
+              className="my-4 block w-full rounded-lg bg-slate-800 p-3">
+              <option disabled value="">Escolha o laboratório</option>
+              {labPrompt.labs.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+          </label>
+          <button type="button" className="mr-5" onClick={()=>{labPrompt.resolve();setLabPrompt(null)}}>Cancelar</button>
+          <button type="submit" className="rounded-lg bg-sky-400 px-4 py-2 font-bold text-slate-950">Confirmar</button>
+        </form>
+      </dialog>}
       <div className={`absolute inset-0 z-0 transition-opacity duration-1000 ${preference === 'image' ? 'opacity-100' : 'opacity-0'}`}>
         <div className="absolute inset-0 bg-[url('/atendimento.jpg')] bg-cover bg-center opacity-40 blur-[2px]" />
         <div className="absolute inset-0 bg-gradient-to-b from-slate-950/60 via-slate-950/80 to-slate-950" />

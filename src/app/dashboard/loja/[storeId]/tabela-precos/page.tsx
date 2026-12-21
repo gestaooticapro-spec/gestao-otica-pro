@@ -141,6 +141,7 @@ export default async function StorePriceTablePage(
           versions={versions}
           activeCatalogs={activeCatalogs}
           canManage={canManage}
+          updates={canManage ? updates : []}
           preview={preview}
         />
 
@@ -148,7 +149,9 @@ export default async function StorePriceTablePage(
           <Suspense key={preview.latest.id} fallback={<p role="status">Carregando preços…</p>}>
             <CatalogPreview update={preview} />
           </Suspense>
-        ) : updates.map(update => <CatalogNotice key={update.latest.id} storeId={storeId} update={update} />)}
+        ) : canManage && updates.length > 0 && (
+          <CatalogNotice storeId={storeId} userId={user.id} updates={updates} />
+        )}
 
         {!preview && scope === 'laboratorio' && !selected ? (
           <div className="flex items-center justify-center px-2 py-4 text-white">

@@ -4,7 +4,7 @@ import { useState, useEffect, useTransition, useRef } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
-  Search, Plus, Save, Trash2, Loader2, UploadCloud,
+  Microscope, Search, Plus, Save, Trash2, Loader2, UploadCloud,
   Glasses, Eye, Sparkles, Stethoscope, ShoppingBag, ScanBarcode,
   ArrowRightLeft, Lock, Truck, ChevronRight, Grid3X3, Sun, Printer, ArrowLeft
 } from 'lucide-react';
@@ -17,6 +17,9 @@ import {
   type CatalogItemResult,
   type CatalogActionResult
 } from '@/lib/actions/catalog.actions';
+import LegacyLabs from '@/components/laboratorio/LegacyLabs';
+import { labDirectory, saveLaboratory } from '@/lib/actions/laboratories.actions';
+import type { LabDirectory } from '@/lib/laboratories';
 import LensGridEditor from '@/components/cadastros/LensGridEditor';
 import MedicoComissaoModal from '@/components/modals/MedicoComissaoModal';
 import { toast } from 'sonner';
@@ -29,7 +32,7 @@ const labelStyle = "block text-[10px] font-bold text-slate-400 uppercase mb-1 tr
 const inputStyle = "block w-full rounded-xl border border-white/10 bg-black/20 shadow-sm text-slate-200 h-9 text-xs px-3 focus:ring-1 focus:ring-indigo-500/50 focus:border-indigo-500/50 font-bold placeholder:font-normal placeholder:text-slate-600 disabled:opacity-50 transition-all outline-none";
 const cardStyle = "bg-white/5 p-5 rounded-2xl shadow-lg border border-white/10 backdrop-blur-md mb-3";
 
-type CategoryType = 'solar' | 'receituario' | 'lentes' | 'tratamentos' | 'oftalmologistas' | 'fornecedores' | 'produtos_gerais';
+type CategoryType = 'laboratorios' | 'solar' | 'receituario' | 'lentes' | 'tratamentos' | 'oftalmologistas' | 'fornecedores' | 'produtos_gerais';
 type EditorMode = 'empty' | 'create' | 'edit';
 
 export default function CatalogPage() {
@@ -39,6 +42,7 @@ export default function CatalogPage() {
 
   // --- Estados ---
   const [activeTab, setActiveTab] = useState<CategoryType>('solar'); // Padrão solicitado
+  const [directory, setDirectory] = useState<LabDirectory | null>(null);
   const [items, setItems] = useState<CatalogItemResult[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [editorMode, setEditorMode] = useState<EditorMode>('empty');
@@ -75,12 +79,24 @@ export default function CatalogPage() {
     setLoadingList(true);
     const timer = setTimeout(async () => {
       try {
+        if (activeTab === 'laboratorios') {
+          const directory = await labDirectory(storeId, true);
+          if (!cancelled) {
+            setDirectory(directory);
+            setItems(directory.labs.filter(l => l.name.toLowerCase().includes(search.trim().toLowerCase()))
+              .map(l => ({id:l.id, title:l.name, subtitle:l.active ? 'Ativo' : 'Desativado', raw:l})));
+          }
+          return;
+        }
         const data = await fetchCatalogItems(storeId, activeTab, search, filtrarEstoque);
         if (!cancelled) setItems(data);
       } catch {
         if (!cancelled) {
           setItems([]);
-          toast.error('Não foi possível carregar o catálogo.');
+          if (activeTab === 'laboratorios') {
+            setDirectory(null);
+            toast.error('Consulte o acesso de gerente ou administrador e a disponibilidade do cadastro.');
+          } else toast.error('Não foi possível carregar o catálogo.');
         }
       } finally {
         if (!cancelled) setLoadingList(false);
@@ -102,6 +118,8 @@ export default function CatalogPage() {
   // --- Handlers ---
   const handleTabChange = (tab: CategoryType) => {
     setActiveTab(tab);
+    setItems([]);
+    setDirectory(null);
     setSearch('');
     handleCloseEditor();
   };
@@ -165,6 +183,17 @@ export default function CatalogPage() {
       let result: CatalogActionResult;
 
       switch (activeTab) {
+        case 'laboratorios': {
+          try {
+            const error = await saveLaboratory(storeId, {
+              id: selectedId ?? 0, name: formData.name ?? '', active: formData.active !== false,
+            });
+            result = {success: !error, message: error || 'Laboratório salvo.'};
+          } catch {
+            result = {success:false, message:'Não foi possível salvar o laboratório. Confira o acesso à loja.'};
+          }
+          break;
+        }
         case 'lentes': result = await saveLente({ success: false, message: '' }, formPayload); break;
         case 'solar':
           formPayload.append('tipo_produto', 'Solar');
@@ -357,7 +386,7 @@ export default function CatalogPage() {
         <div className="flex-1 flex flex-col bg-transparent relative overflow-hidden">
 
           {/* Abas */}
-          <div className="bg-slate-900/30 backdrop-blur-md border-b border-white/5 px-4 pt-3 flex gap-4 shadow-sm flex-shrink-0 overflow-x-auto">
+          <div className="bg-slate-900/30 backdrop-blur-md border-b border-white/5 px-4 pt-3 pr-16 flex flex-wrap gap-x-4 gap-y-1 shadow-sm flex-shrink-0">
             <TabButton
               label="Solar" icon={Sun}
               active={activeTab === 'solar'} onClick={() => handleTabChange('solar')}
@@ -383,7 +412,11 @@ export default function CatalogPage() {
               active={activeTab === 'fornecedores'} onClick={() => handleTabChange('fornecedores')}
             />
             <TabButton
-              label="Oftalmologistas" icon={Stethoscope}
+              label="Laboratórios" icon={Microscope}
+              active={activeTab === 'laboratorios'} onClick={() => handleTabChange('laboratorios')}
+            />
+            <TabButton
+              label="Oftalmologistas"  icon={Stethoscope}
               active={activeTab === 'oftalmologistas'} onClick={() => handleTabChange('oftalmologistas')}
             />
           </div>
@@ -438,10 +471,31 @@ export default function CatalogPage() {
                   {activeTab === 'oftalmologistas' && (
                     <FormOftalmos data={formData} onChange={handleInputChange} disabled={isSaving} showComissao={showComissao} setShowComissao={setShowComissao} />
                   )}
+                  {activeTab === 'laboratorios' && (
+                    <fieldset disabled={isSaving} className="space-y-4">
+                      <h3 className="flex items-center gap-2 text-sm font-bold text-indigo-200">
+                        <Microscope className="h-4 w-4" />{selectedId ? 'Editar laboratório' : 'Novo laboratório'}
+                      </h3>
+                      <label className="block">
+                        <span className={labelStyle}>Nome do laboratório</span>
+                        <input required maxLength={100} className={inputStyle} value={formData.name ?? ''}
+                          onChange={e => handleInputChange('name', e.target.value)} />
+                      </label>
+                      <label className="flex items-center gap-2 text-sm font-bold text-slate-200">
+                        <input type="checkbox" className="accent-indigo-400" checked={formData.active !== false}
+                          onChange={e => handleInputChange('active', e.target.checked)} />
+                        Laboratório ativo
+                      </label>
+                      <p className="text-xs text-slate-400">Ao desativar, o laboratório deixa de receber novas OS. A coluna permanece até sair o último envelope.</p>
+                    </fieldset>
+                  )}
                   {activeTab === 'fornecedores' && (
                     <FormFornecedores data={formData} onChange={handleInputChange} disabled={isSaving} />
                   )}
                 </div>
+              )}
+              {activeTab === 'laboratorios' && directory?.enabled && editorMode === 'empty' && (
+                <LegacyLabs storeId={storeId} labs={directory.labs} />
               )}
             </div>
           </form>
@@ -450,6 +504,7 @@ export default function CatalogPage() {
           <div className="bg-slate-900/60 backdrop-blur-xl border-t border-white/5 p-3 shadow-[0_-5px_20px_rgba(0,0,0,0.2)] flex justify-end gap-2 z-20 shrink-0">
             <button
               type="button"
+              disabled={activeTab === 'laboratorios' && !directory}
               onClick={handleNew}
               className="px-4 py-2 text-xs font-bold text-slate-300 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg transition-colors flex items-center gap-2"
             >
@@ -469,7 +524,7 @@ export default function CatalogPage() {
             )}
 
             {/* TIPO DROP: Apenas se não for oftalmo/fornecedor */}
-            {selectedId && activeTab !== 'oftalmologistas' && activeTab !== 'fornecedores' && (
+            {selectedId && activeTab !== 'oftalmologistas' && activeTab !== 'laboratorios' && activeTab !== 'fornecedores' && (
               <select
                 className="bg-transparent hover:bg-white/5 border border-white/10 text-slate-300 text-[10px] font-bold rounded-lg px-2 py-2 outline-none transition-colors cursor-pointer"
                 onChange={(e) => {
@@ -487,7 +542,7 @@ export default function CatalogPage() {
               </select>
             )}
 
-            {selectedId && (
+            {selectedId && activeTab !== 'laboratorios' && (
               <button
                 type="button"
                 onClick={handleDelete}

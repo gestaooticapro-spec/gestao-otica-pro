@@ -2431,6 +2431,18 @@ export interface Database {
         }
       }
 
+      store_laboratories: {
+        Row: { id:number; store_id:number; name:string; active:boolean; preference:'vs'|'multi'|null }
+        Insert: { store_id:number; name:string; active?:boolean; preference?:'vs'|'multi'|null }
+        Update: { name?:string; active?:boolean; preference?:'vs'|'multi'|null }
+        Relationships: []
+      }
+      lab_transfers: {
+        Row: { id:number; store_id:number; os_id:number; origin:string; destination:string; moved_at:string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       service_orders: {
         Row: {
           id: number
@@ -2469,6 +2481,8 @@ export interface Database {
           foto_medicao_url: string | null
           token_lab: string | null
           lab_nome: string | null
+          laboratorio_id: number | null
+          lab_revision: number
           lab_pedido_por_id: number | null
           dt_pedido_em: string | null
           dt_lente_chegou: string | null
@@ -2641,6 +2655,10 @@ export interface Database {
       [_ in never]: never
     }
     Functions: {
+      link_legacy_laboratories: {
+        Args: {p_store:number; p_tenant:string; p_rows:Json}
+        Returns: number
+      }
       read_tower_editorial: {
         Args: { p_known: string }
         Returns: Json

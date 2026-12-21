@@ -1,6 +1,7 @@
 // ARQUIVO: src/lib/actions/lab.actions.ts
 'use server'
 import { getLabDropDestinations, getAutoAdvanceField, getRegressField, externalTrackingPatch } from '@/lib/lab-stages'
+import { assignmentInput } from '@/lib/laboratories'
 import { operationalAccess } from '@/lib/server/operational-store'
 
 
@@ -25,6 +26,8 @@ export type LabOSResult = {
     dt_montado_no_lab: string | null
     dt_recebido_na_loja: string | null
     dt_entregue_em: string | null
+    laboratorio_id?: number | null
+    lab_revision?: number
     lab_nome: string | null
     lab_pedido_por_id: number | null
     // Flags booleanas
@@ -87,7 +90,7 @@ export async function searchOSForLab(storeId: number, query: string): Promise<La
             .from('service_orders')
             .select(`
                 id, venda_id, customer_id, created_at, protocolo_fisico,
-                dt_pedido_em, dt_lente_chegou, dt_montado_em, dt_montado_no_lab, dt_recebido_na_loja, dt_entregue_em, lab_nome, lab_pedido_por_id,
+                dt_pedido_em, dt_lente_chegou, dt_montado_em, dt_montado_no_lab, dt_recebido_na_loja, dt_entregue_em, laboratorio_id, lab_revision, lab_nome, lab_pedido_por_id,
                 armacao_com_cliente, os_enviada_ao_lab,
                 customers ( full_name, fone_movel, phone ),
                 dependentes ( full_name ),
@@ -105,7 +108,7 @@ export async function searchOSForLab(storeId: number, query: string): Promise<La
             .from('service_orders')
             .select(`
                 id, venda_id, customer_id, created_at, protocolo_fisico,
-                dt_pedido_em, dt_lente_chegou, dt_montado_em, dt_montado_no_lab, dt_recebido_na_loja, dt_entregue_em, lab_nome, lab_pedido_por_id,
+                dt_pedido_em, dt_lente_chegou, dt_montado_em, dt_montado_no_lab, dt_recebido_na_loja, dt_entregue_em, laboratorio_id, lab_revision, lab_nome, lab_pedido_por_id,
                 armacao_com_cliente, os_enviada_ao_lab,
                 customers ( full_name, fone_movel, phone ),
                 dependentes ( full_name ),
@@ -124,7 +127,7 @@ export async function searchOSForLab(storeId: number, query: string): Promise<La
         .from('service_orders')
         .select(`
             id, venda_id, customer_id, created_at,
-            dt_pedido_em, dt_lente_chegou, dt_montado_em, dt_montado_no_lab, dt_recebido_na_loja, dt_entregue_em, lab_nome, lab_pedido_por_id,
+            dt_pedido_em, dt_lente_chegou, dt_montado_em, dt_montado_no_lab, dt_recebido_na_loja, dt_entregue_em, laboratorio_id, lab_revision, lab_nome, lab_pedido_por_id,
             armacao_com_cliente, os_enviada_ao_lab,
             customers!inner ( full_name, fone_movel, phone ),
             dependentes ( full_name ),
@@ -143,7 +146,7 @@ export async function searchOSForLab(storeId: number, query: string): Promise<La
             .from('service_orders')
             .select(`
                 id, venda_id, customer_id, created_at,
-                dt_pedido_em, dt_lente_chegou, dt_montado_em, dt_montado_no_lab, dt_recebido_na_loja, dt_entregue_em, lab_nome, lab_pedido_por_id,
+                dt_pedido_em, dt_lente_chegou, dt_montado_em, dt_montado_no_lab, dt_recebido_na_loja, dt_entregue_em, laboratorio_id, lab_revision, lab_nome, lab_pedido_por_id,
                 armacao_com_cliente, os_enviada_ao_lab,
                 customers ( full_name, fone_movel, phone ),
                 dependentes!inner ( full_name ),
@@ -180,6 +183,8 @@ export async function searchOSForLab(storeId: number, query: string): Promise<La
         dt_montado_no_lab: os.dt_montado_no_lab,
         dt_recebido_na_loja: os.dt_recebido_na_loja,
         dt_entregue_em: os.dt_entregue_em,
+        laboratorio_id: os.laboratorio_id,
+        lab_revision: os.lab_revision,
         lab_nome: os.lab_nome,
         lab_pedido_por_id: os.lab_pedido_por_id,
         armacao_com_cliente: os.armacao_com_cliente ?? false,
@@ -204,7 +209,7 @@ export async function getReadyOSForDelivery(storeId: number): Promise<LabOSResul
             dt_montado_no_lab,
             dt_recebido_na_loja,
             dt_entregue_em,
-            os_enviada_ao_lab, armacao_com_cliente, lab_nome,
+            os_enviada_ao_lab, armacao_com_cliente, laboratorio_id, lab_revision, lab_nome,
             lab_pedido_por_id,
             customers ( full_name, fone_movel, phone ),
             dependentes ( full_name ),
@@ -239,6 +244,8 @@ export async function getReadyOSForDelivery(storeId: number): Promise<LabOSResul
         dt_recebido_na_loja: os.dt_recebido_na_loja,
         dt_entregue_em: os.dt_entregue_em,
         os_enviada_ao_lab: os.os_enviada_ao_lab, armacao_com_cliente: os.armacao_com_cliente,
+        laboratorio_id: os.laboratorio_id,
+        lab_revision: os.lab_revision,
         lab_nome: os.lab_nome,
         lab_pedido_por_id: os.lab_pedido_por_id
     }))
@@ -246,41 +253,41 @@ export async function getReadyOSForDelivery(storeId: number): Promise<LabOSResul
 
 // 3. LISTAR TODAS AS OS ABERTAS DO LABORATORIO
 export async function getOpenLabOS(storeId: number): Promise<LabOSResult[]> {
-    const { db: supabase } = await operationalAccess({storeId})
-
-    const { data, error } = await (supabase.from('service_orders') as any)
-        .select(`
-            id,
-            venda_id,
-            customer_id,
-            created_at,
-            protocolo_fisico,
-            dt_pedido_em,
-            dt_lente_chegou,
-            dt_montado_em,
-            dt_montado_no_lab,
-            dt_recebido_na_loja,
-            dt_entregue_em,
-            lab_nome,
-            lab_pedido_por_id,
-            armacao_com_cliente,
-            os_enviada_ao_lab,
-            customers ( full_name, fone_movel, phone ),
-            dependentes ( full_name ),
-            vendas!inner ( status )
-        `)
-        .eq('store_id', storeId)
-        .is('dt_entregue_em', null)
-        .is('lab_encerrada_em', null)
-        .not('vendas.status', 'in', '("Cancelada","Devolvida")')
-        .order('created_at', { ascending: true })
-
-    if (error) {
-        console.error("Erro ao buscar OS abertas do laboratório:", error)
-        return []
+    const { db: supabase, tenantId } = await operationalAccess({storeId})
+    const data = []
+    for(let offset=0;;offset+=500){
+        const { data: page, error } = await (supabase.from('service_orders') as any)
+            .select(`
+                id,
+                venda_id,
+                customer_id,
+                created_at,
+                protocolo_fisico,
+                dt_pedido_em,
+                dt_lente_chegou,
+                dt_montado_em,
+                dt_montado_no_lab,
+                dt_recebido_na_loja,
+                dt_entregue_em,
+                laboratorio_id, lab_revision, lab_nome,
+                lab_pedido_por_id,
+                armacao_com_cliente,
+                os_enviada_ao_lab,
+                customers ( full_name, fone_movel, phone ),
+                dependentes ( full_name ),
+                vendas!inner ( status )
+            `)
+            .eq('store_id', storeId).eq('tenant_id',tenantId)
+            .is('dt_entregue_em', null)
+            .is('lab_encerrada_em', null)
+            .not('vendas.status', 'in', '("Cancelada","Devolvida")')
+            .order('created_at', { ascending: true }).order('id').range(offset,offset+499)
+        if (error) throw new Error('Não foi possível carregar as OS abertas.')
+        data.push(...page)
+        if(page.length<500) break
     }
 
-    return (data || []).map((os: any) => ({
+    return data.map((os: any) => ({
         id: os.id,
         venda_id: os.venda_id,
         customer_id: os.customer_id,
@@ -296,6 +303,8 @@ export async function getOpenLabOS(storeId: number): Promise<LabOSResult[]> {
         dt_montado_no_lab: os.dt_montado_no_lab,
         dt_recebido_na_loja: os.dt_recebido_na_loja,
         dt_entregue_em: os.dt_entregue_em,
+        laboratorio_id: os.laboratorio_id,
+        lab_revision: os.lab_revision,
         lab_nome: os.lab_nome,
         lab_pedido_por_id: os.lab_pedido_por_id,
         armacao_com_cliente: os.armacao_com_cliente ?? false,
@@ -335,13 +344,13 @@ async function moveLabStage(osId: number, storeId: number, field: TrackingDate, 
     if (!store) return {success:false,message:'Loja indisponível.'}
     const simplified = store.settings?.has_own_lab === false
     let snapshot
-    if (simplified) {
+    if (simplified || store.settings?.lab_board === true) {
         const {data:os} = await (supabase.from('service_orders') as any)
             .select('dt_pedido_em,dt_lente_chegou,dt_montado_no_lab,dt_montado_em,dt_recebido_na_loja,os_enviada_ao_lab')
             .eq('id',osId).eq('store_id',storeId).eq('tenant_id',profile.tenant_id).maybeSingle()
         if (!os) return {success:false,message:'OS indisponível.'}
-        const {current,previous} = getLabDropDestinations(os,true)
-        const expected = value ? getAutoAdvanceField(current,true) : previous ? getRegressField(current,os,true) : null
+        const {current,previous} = getLabDropDestinations(os,simplified)
+        const expected = value ? getAutoAdvanceField(current,simplified) : previous ? getRegressField(current,os,simplified) : null
         if (field!==expected) return {success:false,message:'Atualize a OS e confira a etapa atual.'}
         snapshot = os
     }
@@ -475,9 +484,12 @@ export async function updateLabTracking(osId: number, storeId: number, formData:
             return {success:false,message:err instanceof Error ? err.message : 'Datas inválidas.'}
         }
     }
+    const board = store.settings?.lab_board === true
+    const assignment = board ? assignmentInput(formData) : null
     const updates = {
         dt_pedido_em: toIsoOrNull('dt_pedido_em'),
-        lab_nome: formData.get('lab_nome')?.toString() || null,
+        ...(board ? (assignment ? {laboratorio_id:assignment.id} : {}) :
+            formData.has('lab_nome') ? {lab_nome:formData.get('lab_nome')?.toString() || null} : {}),
         ...(tracking ?? {
             dt_lente_chegou: toIsoOrNull('dt_lente_chegou'),
             dt_montado_em: current.os_enviada_ao_lab ? returned : toIsoOrNull('dt_montado_em'),
@@ -489,20 +501,20 @@ export async function updateLabTracking(osId: number, storeId: number, formData:
     }
 
     // O trigger confirma data, liberacao do NFC e evento na mesma transacao.
-    const { data: savedOrder, error } = await (supabase.from('service_orders') as any)
+    let trackingQuery = (supabase.from('service_orders') as any)
         .update(updates)
         .eq('id', osId)
         .eq('store_id', storeId)
         .eq('tenant_id', profile.tenant_id)
-        .select('id')
-        .maybeSingle()
+    if (assignment) trackingQuery = trackingQuery.eq('lab_revision',assignment.revision)
+    const { data: savedOrder, error } = await trackingQuery.select('id').maybeSingle()
 
     if (error) {
         console.error("Erro update lab:", error)
         return { success: false, message: 'Não foi possível confirmar o rastreio e a liberação do envelope. Atualize a OS e confira antes de repetir.' }
     }
 
-    if (!savedOrder) return { success: false, message: 'OS não encontrada nesta loja.' }
+    if (!savedOrder) return { success: false, message: 'OS indisponível ou modificada. Reabra e confira o laboratório.' }
 
     revalidatePath(`/dashboard/loja/${storeId}`)
     revalidatePath(`/nfc/${storeId}`)

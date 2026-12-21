@@ -1,5 +1,6 @@
 // ARQUIVO: src/app/dashboard/loja/[storeId]/vendas/[vendaId]/os/ServiceOrderForm.tsx
 'use client'
+import LabField from '@/components/laboratorio/LabField'
 import { useExternalAssembly } from '@/lib/contexts/StoreModulesContext'
 
 import { NearPrescription } from '@/components/NearPrescription'
@@ -898,7 +899,7 @@ Obs.: ${obsOs}`.trim();
                                             {employees.map(emp => <option key={emp.id} value={emp.id} className="bg-slate-800">{emp.full_name}</option>)}
                                         </select>
                                     </div>
-                                    <div><label className={labelStyle}>Laboratório</label><input type="text" name="lab_nome" value={labNome} onChange={e => setLabNome(e.target.value)} className={inputStyle} placeholder="Ex: Hoya" /></div>
+                                    <div><label className={labelStyle}>Laboratório</label><LabField storeId={storeId} order={currentOrder} addition={adicao}><input type="text" name="lab_nome" value={labNome} onChange={e => setLabNome(e.target.value)} className={inputStyle} placeholder="Ex: Hoya" /></LabField></div>
 
                                     {!externalAssembly && <div><label className={labelStyle}>Lente Chegou</label><input type="datetime-local" name="dt_lente_chegou" value={dtChegou} onChange={e => setDtChegou(e.target.value)} className={inputStyle} /></div>}
                                     <div><label className={labelStyle}>{externalAssembly ? 'Chegou' : 'Montado Em'}</label><input type="datetime-local" name="dt_montado_em" value={dtMontado} onChange={e => setDtMontado(e.target.value)} className={inputStyle} /></div>

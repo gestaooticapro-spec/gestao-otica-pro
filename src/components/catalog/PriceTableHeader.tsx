@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { CatalogUpdateList } from './CatalogNotice'
 import type { CatalogUpdate } from '@/lib/catalog-updates'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -26,6 +27,7 @@ export default function PriceTableHeader({
   versions,
   activeCatalogs,
   canManage,
+  updates,
   preview,
 }: {
   storeId: number
@@ -33,6 +35,7 @@ export default function PriceTableHeader({
   versions: { id: string; laboratorio: string; versao: string }[]
   activeCatalogs: { versionId: string; laboratorio: string }[]
   canManage: boolean
+  updates: CatalogUpdate[]
   preview?: CatalogUpdate
 }) {
   const router = useRouter()
@@ -208,6 +211,13 @@ export default function PriceTableHeader({
                 <X className="h-4 w-4" />
               </button>
             </div>
+
+            {canManage && updates.length > 0 && (
+              <div className="mb-5">
+                <h3 className="text-sm font-bold text-cyan-300">Atualizações disponíveis</h3>
+                <CatalogUpdateList storeId={storeId} updates={updates} onPreview={() => setModalOpen(false)} />
+              </div>
+            )}
 
             {/* Cards */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

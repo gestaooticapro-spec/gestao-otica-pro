@@ -1,4 +1,5 @@
 'use client'
+import LabField from '@/components/laboratorio/LabField'
 import { useExternalAssembly } from '@/lib/contexts/StoreModulesContext'
 
 import { formatLabDate, serializeLabDates } from '@/lib/lab-input-date'
@@ -253,12 +254,12 @@ export default function EntregaModal({ isOpen, onClose, storeId }: Props) {
                                         <label className="text-[10px] font-bold uppercase text-emerald-500/70 flex items-center gap-1.5">
                                             <Microscope className="h-3 w-3" /> Laboratório
                                         </label>
-                                        <input
+                                        <LabField storeId={storeId} order={selectedOS}><input
                                             type="text"
                                             name="lab_nome"
                                             defaultValue={selectedOS.lab_nome || ''}
                                             className="w-full bg-emerald-950/40 border border-emerald-500/20 rounded-lg px-3 py-2 text-xs font-bold text-emerald-100 shadow-sm focus:border-emerald-400/50 outline-none"
-                                        />
+                                        /></LabField>
                                     </div>
                                 </div>
 

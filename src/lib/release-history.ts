@@ -8,6 +8,8 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
+  'Na venda com uma OS, informe ou altere o laboratório diretamente na ficha da ordem de serviço.',
+  'Ao ativar o novo Kanban, a tela de Laboratório abre na aba Por laboratório, com transferência de envelopes e histórico na OS. Registre os laboratórios em Cadastros e escolha os padrões de VS e multifocal em Configurações.',
   'Em Loja Vazia, o botão Tabelas Globais abre a consulta de lentes e preços para os funcionários da loja.',
   'No relatório de vendas, Pago soma pagamentos diretos, parcelas recebidas e permutas registradas. Passe o mouse no valor ou no total para ver a composição. Devedor inclui as parcelas em aberto.',
   'No Estoque Detalhado, imprima diretamente ou baixe o PDF em A4 paisagem e tons de cinza, com todos os produtos filtrados e os totais.',
@@ -37,7 +39,7 @@ export const PENDING_RELEASE_CHANGES: readonly string[] = [
   'Em Contratos quitados, é possível buscar pelo número da duplicata em qualquer data.',
   'A tabela de preços identifica lentes vendidas somente por par. A venda impede pedidos avulsos dessas ofertas.',
   'A Torre carrega ofertas e grades de grau em ordem estável para evitar omissões ou repetições em tabelas grandes.',
-  'A Central de Operações e as tabelas de preços avisam quando há uma nova tabela de um laboratório ativo. A loja pode conferir os preços antes de trocar a tabela. O painel da Torre também destaca as novidades.',
+  'Na Central de Operações e na consulta de preços, apenas gerentes e administradores recebem um aviso compacto de novas tabelas. Ao fechar o aviso, ele só volta neste navegador quando houver outra novidade. As prévias continuam em Tabelas Disponíveis. O painel da Torre também destaca as novidades.',
   'Nas consultas por lente e laboratório, os filtros agrupam nomes equivalentes, indicam quantas ofertas atendem à seleção e mostram as tecnologias fotossensíveis disponíveis.',
   'As tabelas de preços carregam os detalhes ao abrir cada família. A pesquisa por lente prepara os dados ao digitar ou abrir os filtros e mostra os resultados em etapas.',
   'O histórico da Discovery detalha o acréscimo e a forma de pagamento das vendas conferidas no SSÓtica, sem lançar novos recebimentos.',

@@ -320,6 +320,17 @@ export async function updateStoreSettings(storeId: number, newSettings: Partial<
             return { success: false, message: 'Loja não encontrada.' }
         }
 
+        for (const key of ['lab_default_vs','lab_default_multi'] as const) {
+            const id = newSettings[key]
+            if (id === undefined || id === null) continue
+            if (!Number.isSafeInteger(id) || id <= 0) return {success:false,message:'Laboratório inválido.'}
+            const {data:lab} = await (createAdminClient().from('store_laboratories') as any)
+                .select('id').eq('store_id',storeId).eq('id',id).eq('active',true).maybeSingle()
+            if (!lab) return {success:false,message:'Escolha um laboratório ativo desta loja.'}
+        }
+        if ('lab_board' in newSettings && typeof newSettings.lab_board !== 'boolean') {
+            return {success:false, message:'Opção de quadro inválida.'}
+        }
         if ('has_own_lab' in newSettings && typeof newSettings.has_own_lab !== 'boolean') {
             return {success:false, message:'Opção de laboratório inválida.'}
         }

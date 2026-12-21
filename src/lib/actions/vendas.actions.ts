@@ -1,5 +1,6 @@
 
 'use server'
+import { assignmentInput } from '@/lib/laboratories'
 import { customerSearchName } from '@/lib/customer-search-name'
 import { externalTrackingPatch, type StageDates } from '@/lib/lab-stages'
 import { startPreSale } from '@/lib/server/pre-sales'
@@ -373,6 +374,11 @@ export async function saveServiceOrder(
     }
   }
 
+  const boardEnabled = authorizedStore.settings?.lab_board === true
+  const assignment = boardEnabled ? assignmentInput(formData) : null
+  if (boardEnabled && !id && !assignment) {
+    return {success:false,message:'Escolha um laboratório ativo para salvar a OS.',timestamp:Date.now()}
+  }
   let previousTracking: StageDates | null = null
   let previousSourceEvaluationId: number | null = null
   let sameOrderPatient = false
@@ -564,7 +570,11 @@ export async function saveServiceOrder(
       ...orderDataWithoutEvaluationLink
     } = osData
     const payload: any = { ...orderDataWithoutEvaluationLink, tenant_id }
-    // A ficha compacta da venda não envia os campos de rastreio.
+    if (boardEnabled) {
+      delete payload.lab_nome
+      if (assignment) payload.laboratorio_id = assignment.id
+    }
+    // Preserve os campos de rastreio omitidos pela ficha compacta.
     if (id) {
       for (const key of ['lab_nome','dt_pedido_em','dt_lente_chegou','dt_montado_em','dt_entregue_em','dt_prometido_para']) {
         if (!formData.has(key)) delete payload[key]
@@ -629,13 +639,14 @@ export async function saveServiceOrder(
 
     if (id) {
       if (!payload.protocolo_fisico) payload.protocolo_fisico = id.toString();
-      const { error } = await (supabaseAdmin.from('service_orders') as any)
+      let updateOrder = (supabaseAdmin.from('service_orders') as any)
         .update(payload)
         .eq('id', id)
         .eq('store_id', osData.store_id)
         .eq('tenant_id', tenant_id)
-        .select()
-        .single()
+      if (assignment) updateOrder = updateOrder.eq('lab_revision',assignment.revision)
+      const { error } = await updateOrder.select().single()
+      if (assignment && error?.code === 'PGRST116') throw new Error('O laboratório foi alterado. Reabra a OS.')
       if (error?.code === '23505') {
         throw new Error('Este protocolo ja esta sendo usado por outra OS desta loja.')
       }
