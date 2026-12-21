@@ -194,6 +194,7 @@ test('instala extensão de promoção e mantém a mesma identidade da venda', as
     await db.exec('alter table service_orders add column lab_nome text, add column dt_entregue_em timestamptz, add column lab_encerrada_em timestamptz, add column dt_pedido_em timestamptz')
     await db.exec(read('20261221120000_laboratory_board.sql'))
     await db.exec(read('20261221121000_laboratory_pre_sale.sql'))
+    await db.exec(read('20261221122000_optional_os_laboratory.sql'))
 })
 
 const promote = async (d,actor=2,store=1) => (await query('select promote_pre_sale($1,$2,$3,$4,$5,$6) result',
@@ -287,7 +288,14 @@ test('Kanban por laboratório: preferência, promoção, concorrência e histór
     const link=()=>query('select link_legacy_laboratories(1,$1,$2) n',[tenant,JSON.stringify([{id:9001,revision:0,destination:1}])])
     assert.equal((await link()).n,1)
     assert.equal((await link()).n,0)
-    await assert.rejects(db.exec(`insert into service_orders(store_id,tenant_id) values(1,'${tenant}')`),/laboratório ativo/)
+    const unassigned = await query('insert into service_orders(store_id,tenant_id) values(1,$1) returning laboratorio_id',[tenant])
+    assert.equal(unassigned.laboratorio_id,null)
+    const cleared = await query('update service_orders set laboratorio_id=null where id=9001 returning laboratorio_id,lab_nome,lab_revision')
+    assert.deepEqual(cleared,{laboratorio_id:null,lab_nome:null,lab_revision:2})
+    const optional = await write({...draft,items:[{key:'s',kind:'Lente',description:'Avulsa',quantity:1,unit_price:100}],orders:[{key:'os',fields:{laboratorio_id:null}}]})
+    await promote(optional)
+    const saved = await query('select laboratorio_id,lab_nome from service_orders where venda_id=$1',[optional.id])
+    assert.deepEqual(saved,{laboratorio_id:null,lab_nome:null})
     const data = {...draft,items:[frame],orders:[{key:'os',fields:{laboratorio_id:1}}]}
     const d = await write(data)
     await promote(d)

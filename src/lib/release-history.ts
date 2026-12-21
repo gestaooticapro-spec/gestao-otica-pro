@@ -8,7 +8,7 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
-  'Na venda com uma OS, informe ou altere o laboratório diretamente na ficha da ordem de serviço.',
+  'O laboratório é opcional na OS, inclusive na venda com uma única OS. No Kanban por laboratório, os envelopes sem destino ficam em A definir.',
   'Ao ativar o novo Kanban, a tela de Laboratório abre na aba Por laboratório, com transferência de envelopes e histórico na OS. Registre os laboratórios em Cadastros e escolha os padrões de VS e multifocal em Configurações.',
   'Em Loja Vazia, o botão Tabelas Globais abre a consulta de lentes e preços para os funcionários da loja.',
   'No relatório de vendas, Pago soma pagamentos diretos, parcelas recebidas e permutas registradas. Passe o mouse no valor ou no total para ver a composição. Devedor inclui as parcelas em aberto.',

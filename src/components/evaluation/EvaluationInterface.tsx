@@ -3740,7 +3740,8 @@ export default function EvaluationInterface({
         if (directory.enabled) {
           laboratoryId = await new Promise<number|undefined>(resolve=>
             setLabPrompt({labs:directory.labs.filter(l=>l.active),resolve}))
-          if (!laboratoryId) {setFeedback(null);return}
+          if (laboratoryId === undefined) {setFeedback(null);return}
+          if (laboratoryId === 0) laboratoryId = undefined
         }
         const evaluationIdForSale = await persistEvaluationForSale({
           displayName: isDeferredLens ? (form.recommendedLensName || recommendation.displayName) : recommendation.displayName,
@@ -4302,9 +4303,9 @@ export default function EvaluationInterface({
           setLabPrompt(null)
         }}>
           <label className="block font-bold">Laboratório da OS
-            <select required name="lab" defaultValue={preferredLab(labPrompt.labs,form.receitaAdicao)??''}
+            <select name="lab" defaultValue={preferredLab(labPrompt.labs,form.receitaAdicao)??''}
               className="my-4 block w-full rounded-lg bg-slate-800 p-3">
-              <option disabled value="">Escolha o laboratório</option>
+              <option value="">A definir</option>
               {labPrompt.labs.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
           </label>

@@ -50,7 +50,7 @@ export default function LabSettings({ storeId, enabled, saving, toggle, defaults
                 Kanban por laboratório
             </label>
             <p className="text-xs text-slate-400">
-                Ao habilitar, novas OS exigem laboratório. O quadro de produção continua disponível.
+                As OS sem laboratório ficam na coluna A definir. O quadro de produção continua disponível.
             </p>
             {failed ? (
                 <p className="text-xs text-amber-300">Não foi possível consultar os laboratórios.</p>

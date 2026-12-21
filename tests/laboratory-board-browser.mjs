@@ -75,6 +75,9 @@ test(
             await page.addScriptTag({ content: js.outputFiles[0].text })
             const field = page.locator('select[name=laboratorio_id]')
             assert.equal(await field.inputValue(), '1')
+            await field.selectOption('')
+            assert.equal(await field.inputValue(), '')
+            assert.equal(await field.evaluate(el => el.checkValidity()), true)
             await field.selectOption('2')
             await page.evaluate(() => {
                 window.addition = '+1,25'

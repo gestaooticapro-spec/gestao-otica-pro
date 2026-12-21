@@ -49,3 +49,11 @@ test('Um laboratório ativo pode ser padrão dos dois tipos', () => {
     assert.equal(preferredLab(both, '+2,00'), 2)
     assert.equal(preferredLab(both, ''), 2)
 })
+
+test('A definir remove o vínculo somente quando a escolha vazia foi enviada', () => {
+    const form = new FormData()
+    form.set('lab_revision', '2')
+    assert.equal(assignmentInput(form), null)
+    form.set('laboratorio_id', '')
+    assert.deepEqual(assignmentInput(form), { id: null, revision: 2 })
+})

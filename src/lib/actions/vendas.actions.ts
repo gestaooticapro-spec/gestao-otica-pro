@@ -376,9 +376,6 @@ export async function saveServiceOrder(
 
   const boardEnabled = authorizedStore.settings?.lab_board === true
   const assignment = boardEnabled ? assignmentInput(formData) : null
-  if (boardEnabled && !id && !assignment) {
-    return {success:false,message:'Escolha um laboratório ativo para salvar a OS.',timestamp:Date.now()}
-  }
   let previousTracking: StageDates | null = null
   let previousSourceEvaluationId: number | null = null
   let sameOrderPatient = false

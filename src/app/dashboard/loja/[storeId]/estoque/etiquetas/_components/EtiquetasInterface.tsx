@@ -32,14 +32,29 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions 
     const queue = initialQueue
     const [templateCode, setTemplateCode] = useState(LABEL_TEMPLATES[0].code)
     const [startPosition, setStartPosition] = useState(1)
-    const [codeType, setCodeType] = useState<'barcode' | 'qrcode'>('qrcode')
+    const [codeType, setCodeType] = useState<'barcode' | 'qrcode'>(
+        LABEL_TEMPLATES[0].layoutMode === 'thermal-optical-double' ? 'barcode' : 'qrcode'
+    )
+    const [offsetX, setOffsetX] = useState(0)
+    const [offsetY, setOffsetY] = useState(0)
+    const [labelHeightMm, setLabelHeightMm] = useState(12)
     const [generating, setGenerating] = useState(false)
     const [showSuggestions, setShowSuggestions] = useState(true)
     const [showSettings, setShowSettings] = useState(false)
 
     const selectedTemplate = LABEL_TEMPLATES.find(t => t.code === templateCode)!
+    const isThermalRoll = selectedTemplate.layoutMode === 'thermal-optical-double'
     const labelsPerPage = selectedTemplate.columns * selectedTemplate.rows
     const totalLabels = queue.reduce((sum, item) => sum + item.quantity, 0)
+
+    const handleTemplateChange = (nextCode: string) => {
+        setTemplateCode(nextCode)
+        const nextTemplate = LABEL_TEMPLATES.find(t => t.code === nextCode)
+        if (nextTemplate?.layoutMode === 'thermal-optical-double') {
+            setCodeType('barcode')
+            setLabelHeightMm(nextTemplate.labelHeight || 12)
+        }
+    }
 
     const handleAddSuggestion = async (sug: Suggestion) => {
         startTransition(async () => {
@@ -79,39 +94,66 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions 
         })
     }
 
-    const handleGenerate = async () => {
-        if (queue.length === 0) return
+    const mapQueueItems = () => queue.map(item => ({
+        productName: item.product_name,
+        barcode: item.product_barcode,
+        price: item.product_price,
+        ref: item.product_ref,
+        quantity: item.quantity
+    }))
+
+    const requestLabels = async (options?: { useTestItems?: boolean; format?: 'pdf' | 'zpl' }) => {
+        const useTestItems = options?.useTestItems === true
+        const format = options?.format ?? 'pdf'
+        if (!useTestItems && queue.length === 0) return
+
         setGenerating(true)
-
         try {
-            const items = queue.map(item => ({
-                productName: item.product_name,
-                barcode: item.product_barcode,
-                price: item.product_price,
-                ref: item.product_ref,
-                quantity: item.quantity
-            }))
-
             const response = await fetch('/api/labels/generate', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ items, templateCode, startPosition, codeType })
+                body: JSON.stringify({
+                    items: useTestItems ? [] : mapQueueItems(),
+                    templateCode,
+                    startPosition,
+                    codeType,
+                    offsetX,
+                    offsetY,
+                    labelHeightMm,
+                    format,
+                    useTestItems
+                })
             })
 
             if (!response.ok) {
                 const err = await response.json()
-                throw new Error(err.error || 'Erro ao gerar PDF')
+                throw new Error(err.error || 'Erro ao gerar etiquetas')
             }
 
             const blob = await response.blob()
             const url = URL.createObjectURL(blob)
-            window.open(url, '_blank')
+
+            if (format === 'zpl') {
+                const link = document.createElement('a')
+                link.href = url
+                link.download = useTestItems ? 'teste-zebra-gc420t.zpl' : 'etiquetas-zebra.zpl'
+                document.body.appendChild(link)
+                link.click()
+                link.remove()
+                setTimeout(() => URL.revokeObjectURL(url), 1000)
+            } else {
+                window.open(url, '_blank')
+            }
         } catch (err: any) {
             alert(err.message)
         } finally {
             setGenerating(false)
         }
     }
+
+    const handleGenerate = () => requestLabels({ format: 'pdf' })
+    const handleGenerateTest = () => requestLabels({ useTestItems: true, format: 'pdf' })
+    const handleDownloadZpl = () => requestLabels({ useTestItems: queue.length === 0, format: 'zpl' })
 
     return (
         <div className="flex h-full bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 overflow-hidden">
@@ -147,8 +189,10 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions 
                         <div className="flex items-center gap-2 text-[10px] text-slate-400">
                             <FileDown className="h-3 w-3" />
                             <span>
-                                ~{Math.ceil((totalLabels + startPosition - 1) / labelsPerPage)} página(s) A4 necessária(s)
-                                {startPosition > 1 && ` (iniciando na posição ${startPosition})`}
+                                {isThermalRoll
+                                    ? `${totalLabels} etiqueta${totalLabels !== 1 ? 's' : ''} no rolo térmico (${selectedTemplate.pageWidth}×${labelHeightMm}mm)`
+                                    : `~${Math.ceil((totalLabels + startPosition - 1) / labelsPerPage)} página(s) A4 necessária(s)${startPosition > 1 ? ` (iniciando na posição ${startPosition})` : ''}`
+                                }
                             </span>
                         </div>
                     )}
@@ -261,7 +305,7 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions 
                                 </label>
                                 <select
                                     value={templateCode}
-                                    onChange={e => setTemplateCode(e.target.value)}
+                                    onChange={e => handleTemplateChange(e.target.value)}
                                     className="w-full bg-slate-800/80 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-teal-500/50 focus:ring-1 focus:ring-teal-500/20"
                                 >
                                     {LABEL_TEMPLATES.map(t => (
@@ -269,7 +313,10 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions 
                                     ))}
                                 </select>
                                 <p className="text-[9px] text-slate-600 mt-1">
-                                    {selectedTemplate.columns} colunas × {selectedTemplate.rows} linhas = {labelsPerPage} etiquetas/folha
+                                    {isThermalRoll
+                                        ? `Rolo térmico · 1 coluna · ${selectedTemplate.pageWidth}×${labelHeightMm}mm`
+                                        : `${selectedTemplate.columns} colunas × ${selectedTemplate.rows} linhas = ${labelsPerPage} etiquetas/folha`
+                                    }
                                 </p>
                             </div>
 
@@ -297,35 +344,84 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions 
                                 </p>
                             </div>
 
-                            {/* Start Position */}
-                            <div>
-                                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1.5">
-                                    Posição Inicial na Folha
-                                </label>
-                                <div className="flex items-center gap-2">
-                                    <input
-                                        type="number"
-                                        min={1}
-                                        max={labelsPerPage}
-                                        value={startPosition}
-                                        onChange={e => setStartPosition(Math.max(1, Math.min(labelsPerPage, parseInt(e.target.value) || 1)))}
-                                        className="w-20 bg-slate-800/80 border border-white/10 rounded-lg px-3 py-2 text-sm text-white text-center focus:outline-none focus:border-teal-500/50 focus:ring-1 focus:ring-teal-500/20"
-                                    />
-                                    <span className="text-[10px] text-slate-500">de {labelsPerPage}</span>
+                            {/* Start Position or Zebra Calibration */}
+                            {isThermalRoll ? (
+                                <div>
+                                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1.5">
+                                        Calibração Zebra (mm)
+                                    </label>
+                                    <div className="grid grid-cols-3 gap-1.5">
+                                        <div>
+                                            <span className="block text-[8px] text-slate-500 mb-0.5">Altura</span>
+                                            <input
+                                                type="number"
+                                                min={8}
+                                                max={30}
+                                                step={0.5}
+                                                value={labelHeightMm}
+                                                onChange={e => setLabelHeightMm(Math.max(8, Math.min(30, parseFloat(e.target.value) || 12)))}
+                                                className="w-full bg-slate-800/80 border border-white/10 rounded-lg px-2 py-2 text-xs text-white text-center focus:outline-none focus:border-teal-500/50"
+                                            />
+                                        </div>
+                                        <div>
+                                            <span className="block text-[8px] text-slate-500 mb-0.5">Desloc. X</span>
+                                            <input
+                                                type="number"
+                                                min={-10}
+                                                max={10}
+                                                step={0.5}
+                                                value={offsetX}
+                                                onChange={e => setOffsetX(Math.max(-10, Math.min(10, parseFloat(e.target.value) || 0)))}
+                                                className="w-full bg-slate-800/80 border border-white/10 rounded-lg px-2 py-2 text-xs text-white text-center focus:outline-none focus:border-teal-500/50"
+                                            />
+                                        </div>
+                                        <div>
+                                            <span className="block text-[8px] text-slate-500 mb-0.5">Desloc. Y</span>
+                                            <input
+                                                type="number"
+                                                min={-10}
+                                                max={10}
+                                                step={0.5}
+                                                value={offsetY}
+                                                onChange={e => setOffsetY(Math.max(-10, Math.min(10, parseFloat(e.target.value) || 0)))}
+                                                className="w-full bg-slate-800/80 border border-white/10 rounded-lg px-2 py-2 text-xs text-white text-center focus:outline-none focus:border-teal-500/50"
+                                            />
+                                        </div>
+                                    </div>
+                                    <p className="text-[9px] text-slate-600 mt-1">
+                                        Ajuste fino de alinhamento no rolo.
+                                    </p>
                                 </div>
-                                <p className="text-[9px] text-slate-600 mt-1">
-                                    {startPosition > 1
-                                        ? `As primeiras ${startPosition - 1} posições ficarão em branco.`
-                                        : 'A impressão começará do início da folha.'
-                                    }
-                                </p>
-                            </div>
+                            ) : (
+                                <div>
+                                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1.5">
+                                        Posição Inicial na Folha
+                                    </label>
+                                    <div className="flex items-center gap-2">
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            max={labelsPerPage}
+                                            value={startPosition}
+                                            onChange={e => setStartPosition(Math.max(1, Math.min(labelsPerPage, parseInt(e.target.value) || 1)))}
+                                            className="w-20 bg-slate-800/80 border border-white/10 rounded-lg px-3 py-2 text-sm text-white text-center focus:outline-none focus:border-teal-500/50 focus:ring-1 focus:ring-teal-500/20"
+                                        />
+                                        <span className="text-[10px] text-slate-500">de {labelsPerPage}</span>
+                                    </div>
+                                    <p className="text-[9px] text-slate-600 mt-1">
+                                        {startPosition > 1
+                                            ? `As primeiras ${startPosition - 1} posições ficarão em branco.`
+                                            : 'A impressão começará do início da folha.'
+                                        }
+                                    </p>
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>
 
                 {/* GENERATE BUTTON */}
-                <div className="p-5 border-b border-white/5">
+                <div className="p-5 border-b border-white/5 space-y-2.5">
                     <button
                         onClick={handleGenerate}
                         disabled={queue.length === 0 || generating}
@@ -340,6 +436,28 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions 
                         <Printer className="h-5 w-5" />
                         {generating ? 'Gerando PDF...' : `Gerar PDF com ${totalLabels} Etiqueta${totalLabels !== 1 ? 's' : ''}`}
                     </button>
+
+                    {isThermalRoll && (
+                        <div className="flex gap-2">
+                            <button
+                                onClick={handleGenerateTest}
+                                disabled={generating}
+                                className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-bold bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 border border-amber-500/25 transition-colors disabled:opacity-50"
+                            >
+                                <Sparkles className="h-3.5 w-3.5" />
+                                Imprimir Teste (5 etiquetas)
+                            </button>
+                            <button
+                                onClick={handleDownloadZpl}
+                                disabled={generating}
+                                className="px-4 flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-bold bg-slate-800/80 text-slate-300 hover:bg-white/10 hover:text-white border border-white/10 transition-colors disabled:opacity-50"
+                                title={queue.length === 0 ? 'Baixar ZPL das 5 etiquetas de teste' : 'Baixar ZPL da fila atual'}
+                            >
+                                <FileDown className="h-3.5 w-3.5" />
+                                Baixar .ZPL
+                            </button>
+                        </div>
+                    )}
                 </div>
 
                 {/* Suggestions */}

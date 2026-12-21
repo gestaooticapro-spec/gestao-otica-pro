@@ -42,7 +42,7 @@ function Field({ storeId, order, addition = '', children, draft }: Props) {
     if (!directory.enabled) return <>{children}</>
     const value =
         choice ??
-        (order && !draft
+        (order && (!draft || order.laboratorio_id !== undefined)
             ? order.laboratorio_id
             : (order?.laboratorio_id ?? preferredLab(directory.labs, addition)))
     return (
@@ -51,14 +51,13 @@ function Field({ storeId, order, addition = '', children, draft }: Props) {
             <input type="hidden" name="lab_revision" value={order?.lab_revision ?? 0} />
             <select
                 aria-label="Laboratório"
-                required={!order && !draft}
                 className="w-full rounded-lg border border-sky-400/30 bg-slate-900 p-2 text-sm text-white"
                 name="laboratorio_id"
-                value={value ?? ''}
+                value={value || ''}
                 onChange={(e) => setChoice(Number(e.target.value))}
             >
-                <option disabled value="">
-                    {order?.lab_nome ? 'A definir · ' + order.lab_nome : 'Escolha o laboratório'}
+                <option value="">
+                    {order?.lab_nome && !order.laboratorio_id ? 'A definir · ' + order.lab_nome : 'A definir'}
                 </option>
                 {directory.labs
                     .filter((l) => l.active || l.id === order?.laboratorio_id)

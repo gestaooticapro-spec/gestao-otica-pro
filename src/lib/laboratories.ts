@@ -16,15 +16,16 @@ export function matchLegacy(labs: Laboratory[], name: string | null) {
 }
 
 export function assignmentInput(form: FormData) {
-    const id = Number(form.get('laboratorio_id'))
+    const raw = form.get('laboratorio_id')
+    const id = Number(raw)
     const revision = Number(form.get('lab_revision'))
     if (
         !Number.isSafeInteger(id) ||
-        id <= 0 ||
+        (raw !== '' && id <= 0) ||
         !form.has('lab_revision') ||
         !Number.isSafeInteger(revision) ||
         revision < 0
     )
         return null
-    return { id, revision }
+    return { id: raw === '' ? null : id, revision }
 }

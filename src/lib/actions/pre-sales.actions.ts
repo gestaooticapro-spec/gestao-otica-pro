@@ -66,6 +66,7 @@ function parseOrder(form:FormData, previous:PreSaleOrder|undefined, key:string, 
     }
     const laboratory = Number(form.get('laboratorio_id'))
     if (Number.isSafeInteger(laboratory) && laboratory>0) fields.laboratorio_id=laboratory
+    if (form.get('laboratorio_id') === '') fields.laboratorio_id = null
     if (form.has('lab_nome')) fields.lab_nome = String(form.get('lab_nome') ?? '').trim() || null
     if (!form.has('lab_nome') && !form.has('laboratorio_id')) {
         fields.lab_nome = previous?.fields.lab_nome

@@ -1132,8 +1132,7 @@ export async function createSaleAndServiceOrderFromEvaluation(
       .select('settings').eq('id',data.storeId).eq('tenant_id',auth.tenantId).single()
     if (storeError || !ownerStore) throw Error('Confira a configuração da loja.')
     const laboratoryId = ownerStore.settings?.lab_board === true ? data.laboratoryId : undefined
-    if (ownerStore.settings?.lab_board === true) {
-      if (!laboratoryId) throw Error('Escolha o laboratório para a OS.')
+    if (laboratoryId) {
       const {data:lab} = await (supabaseAdmin.from('store_laboratories') as any)
         .select('id').eq('store_id',data.storeId).eq('active',true).eq('id',laboratoryId).maybeSingle()
       if (!lab) throw Error('Escolha um laboratório ativo da loja.')
