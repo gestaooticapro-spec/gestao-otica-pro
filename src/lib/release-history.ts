@@ -8,6 +8,7 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
+  'Em Loja Vazia, o botão Tabelas Globais abre a consulta de lentes e preços para os funcionários da loja.',
   'No relatório de vendas, Pago soma pagamentos diretos, parcelas recebidas e permutas registradas. Passe o mouse no valor ou no total para ver a composição. Devedor inclui as parcelas em aberto.',
   'No Estoque Detalhado, imprima diretamente ou baixe o PDF em A4 paisagem e tons de cinza, com todos os produtos filtrados e os totais.',
   'O Estoque Detalhado abre com todas as marcas, incluindo produtos sem marca. Use o filtro Somente estoque positivo com todas as marcas ou com uma marca específica.',
