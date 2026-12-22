@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { X, Save, AlertTriangle, User, Phone } from 'lucide-react'
 import { updateCustomerCriticalData } from '@/lib/actions/customer.actions'
 import { usePathname } from 'next/navigation'
-import { maskPhone } from '@/lib/phone-mask'
+import { maskPhone, phoneForSave } from '@/lib/phone-mask'
 import { maskCpfCnpj } from '@/lib/customer-document'
 
 // Helper de Máscaras
@@ -51,7 +51,7 @@ export default function UpdateCpfModal({
     useEffect(() => {
         if (isOpen) {
             setCpf(currentCpf ? maskCpfCnpj(currentCpf) : '')
-            setPhone(currentPhone ? masks.phone(currentPhone, true) : '')
+            setPhone(currentPhone ? masks.phone(currentPhone) : '')
             setError('')
             setLoading(false)
         }
@@ -65,7 +65,7 @@ export default function UpdateCpfModal({
         setLoading(true)
 
         try {
-            const res = await updateCustomerCriticalData(customerId, cpf, phone, pathname)
+            const res = await updateCustomerCriticalData(customerId, cpf, phoneForSave(phone, currentPhone), pathname)
             if (res.success) {
                 onSuccess() // This already closes the modal via FinanciamentoBox callback
             } else {

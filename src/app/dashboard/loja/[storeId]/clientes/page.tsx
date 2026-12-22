@@ -1,5 +1,6 @@
 'use client';
 
+import { maskPhone, phoneForSave } from '@/lib/phone-mask';
 import CustomerWallet from '@/components/CustomerWallet'
 import { useState, useEffect, useTransition } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -47,39 +48,6 @@ const formatDate = (dateString: string | null | undefined) => { try { return dat
 const formatDateTime = (dateString: string | null | undefined) => { try { return dateString ? new Date(dateString).toLocaleDateString('pt-BR') : new Date().toLocaleDateString('pt-BR'); } catch (e) { return 'Data inválida'; } };
 const maskCPF = (value: string) => value.replace(/\D/g, '').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2').substring(0, 14);
 const maskCep = (value: string) => value.replace(/\D/g, '').replace(/^(\d{5})(\d)/, '$1-$2').substring(0, 9);
-const detectPhoneCountry = (digits: string): 'PY' | 'BR' => {
-    if (digits.startsWith('595')) return 'PY';
-    if (digits.startsWith('09') && digits.length <= 10) return 'PY';
-    return 'BR';
-};
-const maskPhone = (value: string, normalize = false) => {
-    const hasPlus = value.trimStart().startsWith('+');
-    let digits = value.replace(/\D/g, '');
-    if (!digits) return '';
-
-    const country = hasPlus ? (digits.startsWith('595') ? 'PY' : 'BR') : detectPhoneCountry(digits);
-
-    if (country === 'PY') {
-        if (digits.startsWith('0')) digits = '595' + digits.substring(1);
-        if (!digits.startsWith('595')) digits = '595' + digits;
-        return ('+' + digits
-            .replace(/^(595)(\d)/, '$1 $2')
-            .replace(/^(595 \d{3})(\d)/, '$1 $2')
-            .replace(/^(595 \d{3} \d{3})(\d)/, '$1 $2')
-        ).substring(0, 16);
-    }
-
-    // Normalize legacy numbers only on blur (when normalize=true), not during typing
-    if (normalize) {
-        if (digits.length === 8) digits = '449' + digits;
-        else if (digits.length === 10) digits = digits.slice(0, 2) + '9' + digits.slice(2);
-    }
-
-    return digits
-        .replace(/^(\d{2})(\d)/g, '($1) $2')
-        .replace(/(\d{5})(\d)/, '$1-$2')
-        .substring(0, 15);
-};
 const formatRenda = (value: string) => { let v = value.replace(/\D/g, ''); if (!v) return '0,00'; let i = v.slice(0, -2); let d = v.slice(-2); if (i.length > 3) i = i.replace(/\B(?=(\d{3})+(?!\d))/g, "."); return `${i || '0'},${d}`; };
 
 type ViaCepResponse = {
@@ -399,8 +367,8 @@ export default function StoreClientPage() {
         formData.set('cpf', cpf.replace(/\D/g, ''));
         formData.set('cnpj', cnpj.replace(/\D/g, ''));
         formData.set('inscricao_estadual', inscricaoEstadual.replace(/\D/g, ''));
-        formData.set('phone', phone.replace(/\D/g, ''));
-        formData.set('fone_movel', foneMovel.replace(/\D/g, ''));
+        formData.set('phone', phoneForSave(phone, currentCustomer?.phone));
+        formData.set('fone_movel', phoneForSave(foneMovel, currentCustomer?.fone_movel));
         formData.set('email', email);
         formData.set('naturalidade', naturalidade);
         formData.set('estado_civil', estadoCivil);
@@ -425,13 +393,13 @@ export default function StoreClientPage() {
         formData.set('pai', pai);
         formData.set('mae', mae);
         formData.set('conjuge_nome', conjugeNome);
-        formData.set('conjuge_fone', conjugeFone.replace(/\D/g, ''));
+        formData.set('conjuge_fone', phoneForSave(conjugeFone, currentCustomer?.conjuge_fone));
         formData.set('conjuge_naturalidade', conjugeNaturalidade);
         formData.set('conjuge_trabalho', conjugeTrabalho);
         formData.set('comercial_trabalho', comercialTrabalho);
         formData.set('comercial_cargo', comercialCargo);
         formData.set('comercial_endereco', comercialEndereco);
-        formData.set('comercial_fone', comercialFone.replace(/\D/g, ''));
+        formData.set('comercial_fone', phoneForSave(comercialFone, currentCustomer?.comercial_fone));
         formData.set('comercial_renda', comercialRenda.replace(/\./g, '').replace(',', '.'));
         formData.set('obs_comercial', obsComercial);
 

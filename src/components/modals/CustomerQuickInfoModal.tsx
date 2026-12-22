@@ -4,7 +4,7 @@ import { useState, useTransition, useEffect } from 'react'
 import { X, Save, Loader2, User, Phone, MapPin, CreditCard, Edit3 } from 'lucide-react'
 import { updateCustomerQuickInfo } from '@/lib/actions/customer.actions'
 import { Database } from '@/lib/database.types'
-import { maskPhone } from '@/lib/phone-mask'
+import { maskPhone, phoneForSave } from '@/lib/phone-mask'
 import { maskCpfCnpj } from '@/lib/customer-document'
 
 type Customer = Database['public']['Tables']['customers']['Row']
@@ -83,7 +83,7 @@ export default function CustomerQuickInfoModal({ isOpen, onClose, customer, stor
                 cnpj: customer.person_type === 'PJ' ? cpf : undefined,
                 razao_social: customer.person_type === 'PJ' ? name : undefined,
                 nome_fantasia: customer.person_type === 'PJ' ? nomeFantasia : undefined,
-                fone_movel: phone,
+                fone_movel: phoneForSave(phone, customer.fone_movel),
                 rua,
                 numero,
                 bairro,

@@ -1,5 +1,6 @@
 'use server'
 
+import { phoneForSave } from '@/lib/phone-mask'
 import { customerSearchName } from '@/lib/customer-search-name'
 import { createClient } from '@/lib/supabase/server'
 import { Database } from '@/lib/database.types'
@@ -586,7 +587,7 @@ export async function createQuickCustomer(formData: FormData): Promise<CustomerA
       tenant_id: profile?.tenant_id,
       store_id,
       full_name: full_name.trim(),
-      fone_movel: fone_movel.replace(/\D/g, ''),
+      fone_movel: phoneForSave(fone_movel),
       created_at: new Date().toISOString()
     }).select().single()
 
@@ -790,7 +791,7 @@ export async function updateCustomerCriticalData(
   }
 
   const cpfLimpo = documentDigits(cpf)
-  const foneLimpo = fone.replace(/\D/g, '') // Remove máscara do telefone
+  const foneLimpo = phoneForSave(fone) // Remove máscara do telefone
 
   try {
     // 1.5 Buscar o store_id do cliente atual

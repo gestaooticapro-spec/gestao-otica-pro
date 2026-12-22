@@ -8,6 +8,7 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
+  'A ficha e os cadastros rápidos exibem telefones brasileiros com +55 sem cortar dígitos e preservam números internacionais.',
   'O laboratório é opcional na OS, inclusive na venda com uma única OS. No Kanban por laboratório, os envelopes sem destino ficam em A definir.',
   'Ao ativar o novo Kanban, a tela de Laboratório abre na aba Por laboratório, com transferência de envelopes e histórico na OS. Registre os laboratórios em Cadastros e escolha os padrões de VS e multifocal em Configurações.',
   'Em Loja Vazia, o botão Tabelas Globais abre a consulta de lentes e preços para os funcionários da loja.',
