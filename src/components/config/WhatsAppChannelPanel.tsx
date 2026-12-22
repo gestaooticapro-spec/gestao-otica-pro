@@ -29,6 +29,7 @@ import {
   getWhatsAppChannel,
   getWhatsAppAutomationControlSettings,
   getWhatsAppInstallmentReminderSettings,
+  getWhatsAppManualMessagesSettings,
   getWhatsAppOsResponderSettings,
   getWhatsAppPostSaleFollowupSettings,
   refreshWhatsAppConnection,
@@ -36,6 +37,7 @@ import {
   saveWhatsAppAiResponderSettings,
   saveWhatsAppAutomationControlSettings,
   saveWhatsAppInstallmentReminderSettings,
+  saveWhatsAppManualMessagesSettings,
   saveWhatsAppOsResponderSettings,
   saveWhatsAppPostSaleFollowupSettings,
   startWhatsAppActivation,
@@ -43,9 +45,14 @@ import {
   type WhatsAppAutomationControlSettings,
   type WhatsAppChannel,
   type WhatsAppInstallmentReminderSettings,
+  type WhatsAppManualMessagesControlSettings,
   type WhatsAppOsResponderSettings,
   type WhatsAppPostSaleFollowupControlSettings,
 } from '@/lib/actions/whatsapp.actions'
+import {
+  DEFAULT_MANUAL_READY_PICKUP_TEMPLATE,
+  renderManualReadyPickupMessage,
+} from '@/lib/whatsapp/manual-messages'
 
 const statusLabels: Record<WhatsAppChannel['connection_status'], string> = {
   unknown: 'Aguardando ativação',
@@ -85,6 +92,7 @@ export default function WhatsAppChannelPanel({ storeId }: { storeId: number }) {
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const [automationControlSettings, setAutomationControlSettings] = useState<WhatsAppAutomationControlSettings>({ enabled: true })
   const [osResponderSettings, setOsResponderSettings] = useState<WhatsAppOsResponderSettings | null>(null)
+  const [manualMessagesSettings, setManualMessagesSettings] = useState<WhatsAppManualMessagesControlSettings | null>(null)
   const [installmentReminderSettings, setInstallmentReminderSettings] = useState<WhatsAppInstallmentReminderSettings | null>(null)
   const [postSaleFollowupSettings, setPostSaleFollowupSettings] = useState<WhatsAppPostSaleFollowupControlSettings | null>(null)
   const [aiResponderSettings, setAiResponderSettings] = useState<WhatsAppAiResponderControlSettings | null>(null)
@@ -99,7 +107,9 @@ export default function WhatsAppChannelPanel({ storeId }: { storeId: number }) {
       return acc
     }, {})
   )
-  const [expandedAutomationCards, setExpandedAutomationCards] = useState<Record<string, boolean>>({})
+  const [expandedAutomationCards, setExpandedAutomationCards] = useState<Record<string, boolean>>({
+    manual_ready_pickup: true,
+  })
   const [isPending, startTransition] = useTransition()
   const [isLoading, setIsLoading] = useState(true)
 
@@ -111,10 +121,11 @@ export default function WhatsAppChannelPanel({ storeId }: { storeId: number }) {
   const loadChannel = () => {
     setIsLoading(true)
     startTransition(async () => {
-      const [channelResult, automationControlResult, osSettingsResult, installmentReminderResult, postSaleFollowupResult, aiResponderResult] = await Promise.all([
+      const [channelResult, automationControlResult, osSettingsResult, manualMessagesResult, installmentReminderResult, postSaleFollowupResult, aiResponderResult] = await Promise.all([
         getWhatsAppChannel(storeId),
         getWhatsAppAutomationControlSettings(storeId),
         getWhatsAppOsResponderSettings(storeId),
+        getWhatsAppManualMessagesSettings(storeId),
         getWhatsAppInstallmentReminderSettings(storeId),
         getWhatsAppPostSaleFollowupSettings(storeId),
         getWhatsAppAiResponderSettings(storeId),
@@ -138,6 +149,13 @@ export default function WhatsAppChannelPanel({ storeId }: { storeId: number }) {
         if (channelResult.success) setMessage(null)
       } else if (!channelResult.success && !automationControlResult.success) {
         setMessage({ kind: 'error', text: osSettingsResult.message })
+      }
+
+      if (manualMessagesResult.success) {
+        setManualMessagesSettings(manualMessagesResult.settings ?? null)
+        if (channelResult.success && automationControlResult.success && osSettingsResult.success) setMessage(null)
+      } else if (!channelResult.success && !automationControlResult.success && !osSettingsResult.success) {
+        setMessage({ kind: 'error', text: manualMessagesResult.message })
       }
 
       if (installmentReminderResult.success) {
@@ -317,6 +335,25 @@ export default function WhatsAppChannelPanel({ storeId }: { storeId: number }) {
 
       if (result.success) {
         setOsResponderSettings(result.settings ?? null)
+        setMessage({ kind: 'success', text: result.message })
+      } else {
+        setMessage({ kind: 'error', text: result.message })
+      }
+    })
+  }
+
+  const handleSaveManualReadyPickup = () => {
+    if (!manualMessagesSettings) return
+    setMessage(null)
+
+    startTransition(async () => {
+      const result = await saveWhatsAppManualMessagesSettings({
+        storeId,
+        readyForPickup: manualMessagesSettings.ready_for_pickup,
+      })
+
+      if (result.success) {
+        setManualMessagesSettings(result.settings ?? null)
         setMessage({ kind: 'success', text: result.message })
       } else {
         setMessage({ kind: 'error', text: result.message })
@@ -722,6 +759,135 @@ export default function WhatsAppChannelPanel({ storeId }: { storeId: number }) {
             />
           </label>
         </div>
+      </div>
+
+      <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-6 shadow-xl">
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div>
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-300/20 bg-sky-400/10">
+                <MessageCircle className="h-5 w-5 text-sky-200" />
+              </div>
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-sky-200/70">Mensagens manuais</p>
+                <h3 className="text-lg font-black text-white">Mensagens dos botões do sistema</h3>
+              </div>
+            </div>
+            <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-300">
+              Mensagens enviadas ao clicar nos botões de WhatsApp das telas do sistema (Entrega, Gaveta, Laboratório, Rastreio e NFC). Funcionam mesmo com o fluxo automático pausado.
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-sky-300/20 bg-sky-400/10 px-3 py-2 text-[10px] font-black uppercase tracking-[0.2em] text-sky-100">
+            Botão manual
+          </div>
+        </div>
+
+        <section className="mt-6 rounded-xl border border-sky-400/20 bg-sky-400/[0.06] p-5">
+          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-300/20 bg-sky-400/10">
+                <MessageSquareText className="h-5 w-5 text-sky-200" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-black text-white">Aviso de óculos pronto</h4>
+                  <span className="rounded-lg border border-sky-300/20 bg-sky-400/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.2em] text-sky-100">
+                    Configurável
+                  </span>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                  Define o texto usado no botão de WhatsApp que avisa o cliente quando os óculos ficam prontos para retirada.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => toggleAutomationCard('manual_ready_pickup')}
+                aria-expanded={Boolean(expandedAutomationCards.manual_ready_pickup)}
+                className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 text-[10px] font-black uppercase tracking-[0.16em] text-slate-300 transition hover:bg-white/10"
+              >
+                {expandedAutomationCards.manual_ready_pickup ? 'Recolher' : 'Expandir'}
+                <ChevronDown className={`h-4 w-4 transition-transform ${expandedAutomationCards.manual_ready_pickup ? 'rotate-180' : ''}`} />
+              </button>
+            </div>
+          </div>
+
+          {manualMessagesSettings && expandedAutomationCards.manual_ready_pickup && (
+            <>
+              <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="rounded-xl border border-white/10 bg-black/20 p-4">
+                  <label className="mb-2 block text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                    Texto da mensagem
+                  </label>
+                  <textarea
+                    value={manualMessagesSettings.ready_for_pickup}
+                    onChange={(event) => {
+                      const value = event.target.value
+                      setManualMessagesSettings((current) => current ? {
+                        ...current,
+                        ready_for_pickup: value,
+                      } : current)
+                    }}
+                    disabled={isPending || isLoading}
+                    rows={4}
+                    maxLength={1000}
+                    className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm leading-relaxed text-slate-200 outline-none transition focus:border-sky-300/40 focus:ring-2 focus:ring-sky-300/10 disabled:opacity-50"
+                  />
+                </div>
+
+                <div className="rounded-xl border border-white/10 bg-black/20 p-4">
+                  <p className="mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                    Prévia (exemplo)
+                  </p>
+                  <p className="whitespace-pre-wrap rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-4 py-3 text-xs leading-relaxed text-emerald-100">
+                    {renderManualReadyPickupMessage(manualMessagesSettings.ready_for_pickup, {
+                      patientName: 'Maria Silva',
+                      customerName: 'João Silva',
+                    })}
+                  </p>
+                  <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+                    Exemplo simulando dependente <span className="text-slate-200">Maria Silva</span> e titular <span className="text-slate-200">João Silva</span>.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <p className="text-[11px] leading-relaxed text-slate-400">
+                  Marcadores disponíveis: <span className="font-mono text-slate-200">{'{paciente}'}</span> (quem usa os óculos: dependente ou titular),
+                  {' '}<span className="font-mono text-slate-200">{'{nome}'}</span> (primeiro nome do cliente) e
+                  {' '}<span className="font-mono text-slate-200">{'{titular}'}</span> (nome completo do cliente).
+                </p>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManualMessagesSettings((current) => current ? {
+                        ...current,
+                        ready_for_pickup: DEFAULT_MANUAL_READY_PICKUP_TEMPLATE,
+                      } : current)
+                    }}
+                    disabled={isPending || isLoading}
+                    className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 text-xs font-black uppercase tracking-wider text-slate-300 transition hover:bg-white/10 disabled:opacity-50"
+                  >
+                    Restaurar padrão
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveManualReadyPickup}
+                    disabled={isPending || isLoading}
+                    className="inline-flex h-10 items-center gap-2 rounded-xl bg-sky-500 px-5 text-xs font-black uppercase tracking-wider text-sky-950 shadow-lg shadow-sky-500/20 transition hover:bg-sky-400 disabled:opacity-50"
+                  >
+                    {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardCheck className="h-4 w-4" />}
+                    Salvar mensagem
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </section>
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-6 shadow-xl">

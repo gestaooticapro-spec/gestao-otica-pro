@@ -75,6 +75,10 @@ export type WhatsAppAiRedesignSettings = {
   safe_replies_enabled?: boolean
 }
 
+export type WhatsAppManualMessagesSettings = {
+  ready_for_pickup?: string
+}
+
 export type WhatsAppAutomationSettings = {
   enabled?: boolean
   os_on_demand?: WhatsAppAutomationOsOnDemandSettings
@@ -121,6 +125,7 @@ export type StoreSettings = {
   module_labels_enabled?: boolean
   pix_provider?: 'manual' | 'sicredi'
   whatsapp_automation?: WhatsAppAutomationSettings
+  whatsapp_manual_messages?: WhatsAppManualMessagesSettings
   store_hours?: StoreHoursConfig
   [key: string]: Json | undefined
 }

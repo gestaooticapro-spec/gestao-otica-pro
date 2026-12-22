@@ -11,19 +11,25 @@ import {
   linkOsToTray,
 } from '@/lib/actions/nfc.actions'
 import { sendManualWhatsAppFromClient } from '@/lib/whatsapp/manual-client'
+import { renderManualReadyPickupMessage } from '@/lib/whatsapp/manual-messages'
 
-function buildReadyPickupMessage(os?: OSContext) {
+function buildReadyPickupMessage(os?: OSContext, template?: string) {
   const patientName = os?.dependente_name || os?.customer_name || 'Consumidor'
-  return `Olá! Tudo bem? Aqui é da Ótica. Os óculos de ${patientName} ficaram prontos! Quando puder, passe aqui para retirar e ajustar.`
+  return renderManualReadyPickupMessage(template, {
+    patientName,
+    customerName: os?.customer_name,
+  })
 }
 
 function ReadyPickupWhatsAppButton({
   storeId,
   os,
+  messageTemplate,
   disabled,
 }: {
   storeId: number
   os?: OSContext
+  messageTemplate?: string
   disabled?: boolean
 }) {
   const [sending, setSending] = useState(false)
@@ -41,7 +47,7 @@ function ReadyPickupWhatsAppButton({
         void sendManualWhatsAppFromClient({
           storeId,
           remotePhone: phone,
-          messageText: buildReadyPickupMessage(os),
+          messageText: buildReadyPickupMessage(os, messageTemplate),
           messageType: 'service_order',
           source: 'nfc.ready_pickup_button',
           metadata: {
@@ -74,7 +80,12 @@ export function NfcTrayClient({
   const [osInput, setOsInput] = useState('')
   const pickupStatus = initialResult.pickupWhatsApp
   const pickupNotice = pickupStatus === 'ready' ? (
-    <ReadyPickupWhatsAppButton storeId={storeId} os={initialResult.os} disabled={loading} />
+    <ReadyPickupWhatsAppButton
+      storeId={storeId}
+      os={initialResult.os}
+      messageTemplate={initialResult.readyPickupMessageTemplate}
+      disabled={loading}
+    />
   ) : pickupStatus === 'login' ? (
     <Link
       href={`/login?loja=${storeId}&envelope=${encodeURIComponent(trayId)}`}

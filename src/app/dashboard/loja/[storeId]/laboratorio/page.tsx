@@ -3,7 +3,8 @@ import LabBoard from '@/components/laboratorio/LabBoard'
 import { labDirectory } from '@/lib/actions/laboratories.actions'
 import type { LabDirectory } from '@/lib/laboratories'
 import LabField from '@/components/laboratorio/LabField'
-import { useExternalAssembly } from '@/lib/contexts/StoreModulesContext'
+import { useExternalAssembly, useReadyPickupMessageTemplate } from '@/lib/contexts/StoreModulesContext'
+import { renderManualReadyPickupMessage } from '@/lib/whatsapp/manual-messages'
 
 import { serializeLabDates } from '@/lib/lab-input-date'
 import { useEffect, useMemo, useState, useTransition } from 'react'
@@ -129,6 +130,7 @@ function formatStageElapsed(dateString: string | null) {
 
 export default function LaboratorioPage() {
     const externalAssembly = useExternalAssembly()
+    const readyPickupTemplate = useReadyPickupMessageTemplate()
     const params = useParams()
     const router = useRouter()
     const pathname = usePathname()
@@ -595,7 +597,7 @@ export default function LaboratorioPage() {
                                                                         ? item.dt_montado_no_lab
                                                                         : item.dt_recebido_na_loja || item.dt_montado_em
                                                     const waitingLabel = formatStageElapsed(waitDate)
-                                                    const whatsappMessage = `Olá! Tudo bem? Aqui é da Ótica. Os óculos de ${patientName} ficaram prontos! Quando puder, passe aqui para retirar e ajustar.`
+                                                    const whatsappMessage = renderManualReadyPickupMessage(readyPickupTemplate, { patientName, customerName })
                                                     const whatsappMsgArmacao = `Olá ${customerName.split(' ')[0]}! Tudo bem? Aqui é da Ótica. As lentes de *${patientName}* chegaram. Quando puder, traga a armação para realizarmos a montagem.`
 
                                                     return (

@@ -20,11 +20,16 @@ import {
   buildPostSaleFollowupSettings,
   DEFAULT_POST_SALE_FOLLOWUP_TEMPLATE,
 } from '@/lib/whatsapp/post-sale-followup'
+import {
+  buildManualWhatsAppMessagesSettings,
+  type WhatsAppManualMessagesConfig,
+} from '@/lib/whatsapp/manual-messages'
 import type {
   StoreSettings,
   WhatsAppAiResponderSettings,
   WhatsAppInstallmentDueReminderSettings,
   WhatsAppAutomationOsOnDemandSettings,
+  WhatsAppManualMessagesSettings,
   WhatsAppOsReplyTemplates,
   WhatsAppPostSaleFollowupSettings,
 } from '@/lib/store-modules'
@@ -101,6 +106,14 @@ export type WhatsAppAiResponderSettingsResult = {
   settings?: WhatsAppAiResponderControlSettings
 }
 
+export type WhatsAppManualMessagesControlSettings = WhatsAppManualMessagesConfig
+
+export type WhatsAppManualMessagesSettingsResult = {
+  success: boolean
+  message: string
+  settings?: WhatsAppManualMessagesControlSettings
+}
+
 const DEFAULT_AI_RESPONDER_PROMPT = 'Responda de forma educada, objetiva e com foco no atendimento da loja, sem inventar informacoes.'
 
 const ChannelSchema = z.object({
@@ -159,6 +172,15 @@ const AiResponderSettingsSchema = z.object({
   enabled: z.boolean(),
   prompt: z.string().trim().min(20, 'Informe um texto base para a IA.').max(1200),
   toolsEnabled: z.boolean().optional().default(false),
+})
+
+const ManualMessagesSettingsSchema = z.object({
+  storeId: z.coerce.number().int().positive(),
+  readyForPickup: z
+    .string()
+    .trim()
+    .min(8, 'Informe um texto para o aviso de óculos pronto.')
+    .max(1000, 'O texto pode ter no máximo 1000 caracteres.'),
 })
 
 async function getAuthorizedProfile(storeId: number) {
@@ -290,6 +312,12 @@ function buildAiResponderSettings(saved: WhatsAppAiResponderSettings | undefined
     prompt: saved?.prompt?.trim() || DEFAULT_AI_RESPONDER_PROMPT,
     tools_enabled: saved?.tools_enabled === true,
   }
+}
+
+function buildManualMessagesSettings(
+  saved: WhatsAppManualMessagesSettings | undefined
+): WhatsAppManualMessagesControlSettings {
+  return buildManualWhatsAppMessagesSettings(saved)
 }
 
 async function upsertWhatsAppChannel(input: {
@@ -442,6 +470,24 @@ export async function getWhatsAppAiResponderSettings(storeId: number): Promise<W
   } catch (error) {
     console.error('[WhatsApp] Failed to load AI responder settings:', error)
     return { success: false, message: 'Nao foi possivel carregar a configuracao de IA.' }
+  }
+}
+
+export async function getWhatsAppManualMessagesSettings(storeId: number): Promise<WhatsAppManualMessagesSettingsResult> {
+  if (!await getAuthorizedProfile(storeId)) {
+    return { success: false, message: 'Acesso negado.' }
+  }
+
+  try {
+    const settings = await loadStoreSettings(storeId)
+    return {
+      success: true,
+      message: '',
+      settings: buildManualMessagesSettings(settings.whatsapp_manual_messages),
+    }
+  } catch (error) {
+    console.error('[WhatsApp] Failed to load manual WhatsApp message settings:', error)
+    return { success: false, message: 'Não foi possível carregar as mensagens manuais.' }
   }
 }
 
@@ -657,6 +703,43 @@ export async function saveWhatsAppAiResponderSettings(input: {
   } catch (error) {
     console.error('[WhatsApp] Failed to save AI responder settings:', error)
     return { success: false, message: 'Nao foi possivel salvar a configuracao de IA.' }
+  }
+}
+
+export async function saveWhatsAppManualMessagesSettings(input: {
+  storeId: number
+  readyForPickup: string
+}): Promise<WhatsAppManualMessagesSettingsResult> {
+  const parsed = ManualMessagesSettingsSchema.safeParse(input)
+  if (!parsed.success) {
+    return { success: false, message: parsed.error.issues[0]?.message || 'Dados inválidos.' }
+  }
+
+  const profile = await getAuthorizedProfile(parsed.data.storeId)
+  if (!profile) return { success: false, message: 'Acesso negado.' }
+
+  try {
+    const currentSettings = await loadStoreSettings(parsed.data.storeId)
+    const nextSettings: Partial<StoreSettings> = {
+      whatsapp_manual_messages: {
+        ...(currentSettings.whatsapp_manual_messages || {}),
+        ready_for_pickup: parsed.data.readyForPickup,
+      },
+    }
+
+    const result = await updateStoreSettings(parsed.data.storeId, nextSettings)
+    if (!result.success) {
+      return { success: false, message: result.message }
+    }
+
+    return {
+      success: true,
+      message: 'Mensagem de óculos pronto atualizada.',
+      settings: buildManualMessagesSettings(nextSettings.whatsapp_manual_messages),
+    }
+  } catch (error) {
+    console.error('[WhatsApp] Failed to save manual WhatsApp message settings:', error)
+    return { success: false, message: 'Não foi possível salvar a mensagem de óculos pronto.' }
   }
 }
 

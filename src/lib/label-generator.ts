@@ -110,14 +110,6 @@ export type LabelItem = {
     quantity: number
 }
 
-export const ZEBRA_TEST_ITEMS: LabelItem[] = [
-    { productName: 'ARMAÇÃO', barcode: 'VZ2559 C4', price: 199.0, ref: 'VZ2559 C4', quantity: 1 },
-    { productName: 'ARMAÇÃO', barcode: 'RB5228 2000', price: 249.9, ref: 'RB5228 2000', quantity: 1 },
-    { productName: 'SOLAR', barcode: 'HB90123 C1', price: 389.0, ref: 'HB90123 C1', quantity: 1 },
-    { productName: 'ARMAÇÃO', barcode: 'PR14WV 1AB', price: 1290.0, ref: 'PR14WV 1AB', quantity: 1 },
-    { productName: 'ARMAÇÃO INF', barcode: '0000123456', price: 149.0, ref: '0000123456', quantity: 1 }
-]
-
 const DOT_MM_203_DPI = 25.4 / 203
 
 function formatPriceBRL(price: number): string {
@@ -445,10 +437,18 @@ export function generateZebraZPL(
 
     for (const item of items) {
         const qty = Math.max(0, Math.floor(item.quantity || 0))
-        const rawName = sanitizeZplText((item.productName || 'ARMAÇÃO').toUpperCase())
+        const rawNameFull = sanitizeZplText((item.productName || 'ARMAÇÃO').toUpperCase())
+        const nameFont = rawNameFull.length > 18
+            ? '18,14'
+            : rawNameFull.length > 13
+                ? '20,16'
+                : '22,20'
+        const rawName = rawNameFull.length > 21 ? rawNameFull.slice(0, 21).trim() : rawNameFull
         const priceText = sanitizeZplText(formatPriceBRL(item.price))
         const codeValue = sanitizeCode128B(item.barcode || item.ref || '')
-        const codeDisplay = sanitizeZplText((item.barcode || item.ref || '').trim())
+        const codeDisplayFull = sanitizeZplText((item.barcode || item.ref || '').trim())
+        const codeFont = codeDisplayFull.length > 16 ? '16,14' : '18,18'
+        const codeDisplay = codeDisplayFull.length > 22 ? codeDisplayFull.slice(0, 22).trim() : codeDisplayFull
 
         for (let i = 0; i < qty; i++) {
             const lines: string[] = [
@@ -457,7 +457,7 @@ export function generateZebraZPL(
                 '^PW760',
                 `^LL${labelLengthDots}`,
                 `^LH${offsetXDots},${offsetYDots}`,
-                `^FO24,${nameYDots}^A0N,22,22^FB200,1,0,L^FD${rawName}^FS`,
+                `^FO24,${nameYDots}^A0N,${nameFont}^FB200,1,0,L^FD${rawName}^FS`,
                 `^FO24,${priceYDots}^A0N,26,26^FB200,1,0,L^FD${priceText}^FS`
             ]
 
@@ -470,7 +470,7 @@ export function generateZebraZPL(
                 lines.push(
                     `^BY${moduleWidthDots},2,${barHeightDots}`,
                     `^FO${barXDots},${barYDots}^BCN,${barHeightDots},N,N,N^FD${codeValue}^FS`,
-                    `^FO${flapWidthDots + 12},${codeTextYDots}^A0N,18,18^FB212,1,0,C^FD${codeDisplay}^FS`
+                    `^FO${flapWidthDots + 12},${codeTextYDots}^A0N,${codeFont}^FB212,1,0,C^FD${codeDisplay}^FS`
                 )
             }
 

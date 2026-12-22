@@ -8,7 +8,12 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
+  'Na tela de Etiquetas, foi adicionado o modelo térmico para impressora Zebra GC420t (95×12 mm) com código de barras real, calibração de medidas, geração em PDF ou ZPL e busca de produtos por marca.',
+  'Na aba WhatsApp das Configurações, a loja pode personalizar a mensagem enviada pelo botão de aviso de óculos pronto nas telas de Entrega, Gaveta, Laboratório, Rastreio e NFC.',
   'A ficha e os cadastros rápidos exibem telefones brasileiros com +55 sem cortar dígitos e preservam números internacionais.',
+  'O Portal da Torre identifica exigências e recusas incompatíveis durante a entrevista e pede a correção antes do envio.',
+  'A entrevista avançada do Portal da Torre sugere quando conferir a montagem dos óculos atuais. A orientação fica no PC, sem formulário de divergências e sem bloquear o envio.',
+  'Na entrevista avançada do Portal da Torre, o vendedor pode distinguir campo lateral estreito, deformação e flutuação da imagem e informar se a troca de foco incomoda mais com o cliente parado ou em movimento.',
   'O laboratório é opcional na OS, inclusive na venda com uma única OS. No Kanban por laboratório, os envelopes sem destino ficam em A definir.',
   'Ao ativar o novo Kanban, a tela de Laboratório abre na aba Por laboratório, com transferência de envelopes e histórico na OS. Registre os laboratórios em Cadastros e escolha os padrões de VS e multifocal em Configurações.',
   'Em Loja Vazia, o botão Tabelas Globais abre a consulta de lentes e preços para os funcionários da loja.',

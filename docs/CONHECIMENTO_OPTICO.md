@@ -1,6 +1,32 @@
 # Conhecimento Óptico · MB Optical e Neosmart
 
-**Retomada em 17/12/2026 · [Qualidade da indicação avançada](#qualidade-avancada) · [Ensaio da entrevista](#entrevista-lab) · [Bateria da Neosmart](#bateria-torre) · [Base óptica no Supabase](#supabase-optico) · [Plano](#plano)**
+**Retomada em 21/12/2026 · [Qualidade da indicação avançada](#qualidade-avancada) · [Ensaio da entrevista](#entrevista-lab) · [Bateria da Neosmart](#bateria-torre) · [Base óptica no Supabase](#supabase-optico) · [Plano](#plano)**
+
+### Indicação avançada · modelo C refinado
+
+O Portal pergunta sobre campo estreito, deformação ou flutuação nas laterais e sobre troca de foco com o cliente parado ou em movimento. As respostas opcionais ficam em `answers.lateralKind` e `answers.focusMotion`. O motor lê o segundo campo quando os dois alvos são vistos bem isoladamente. Entrevistas antigas continuam válidas. O campo de observações permanece livre.
+
+A matriz de calibração em `src/lib/optical-knowledge/advanced-dimensions.json` tem uma cópia embarcada em `torre-neosmart/src/lib/server/advanced-dimensions.json`. Atualizar ambas juntas. O ensaio integrado verifica a igualdade. A chave é o desenho reconhecido pela base instalada. Os dígitos representam D4 movimento, D5 laterais e D6 transição, nessa ordem. Zero indica ausência de acréscimo, um indica benefício complementar, dois indicam suporte e três indicam especialidade. São hipóteses de calibração, sem equivalência clínica entre fabricantes. A matriz atua apenas na indicação avançada, sem mudar o formato da distribuição técnica e editorial pelo Supabase.
+
+Preservar uma tarefa satisfatória não cria uma vaga. O histórico positivo compatível pode desempatar. A primeira escolha fica fixa, depois vem a cobertura de uma queixa ainda sem resposta, seguida do mérito individual. A proximidade permite diferença de um nível na prioridade e até dois na soma para queixas múltiplas. Preço e configuração comercial não classificam as opções. A cobertura conjunta de duas lentes exige explicar as limitações de cada par ao vendedor.
+
+Para repetir o ensaio local, executar `node --require tsx/cjs tests/lens-calibration/advanced-315.cjs` na Neosmart e `node --require tsx/cjs tests/advanced-lab.cjs` no MB Optical. O primeiro percorre 131 casos anteriores, 96 controles, 48 históricos e 40 variações de contexto. O segundo usa Portal, fila simulada, SQLite, tablet e monitor em perfil temporário. Nenhum deles requer envio para a TFT.
+
+### Indicação avançada · postura e alternativas
+
+**Apresentação no simulador, 21/12/2026.** A revisão local do tablet separa motivo, frase para o cliente e limitações. Os detalhes por opção e os fatos comuns são expansíveis. Reapresentar usa o resultado salvo. Recalcular gera outra indicação. O monitor usa o perfil Hoya definido quando não há empate ou personalização pendente. Na convencional, o argumento genérico que só citava o tratamento dá lugar à explicação editorial offline quando disponível.
+
+No histórico, o nome exato Liberty 3.0 com geração compatível pode ser reconhecido nas tabelas Essilor e Optilab sem exigir o fornecedor. Não se deduz uma oferta, identidade técnica, grau permitido ou condição comercial a partir do nome. Revalidar a tela no equipamento físico em ocasião própria.
+
+Na Neosmart, a entrevista existente do PC fornece Q06, a tarefa e as conferências. Erguer os óculos, abaixar a cabeça ou relatar uma posição indefinida pede investigação. Verificar ajuste e altura. Pendências de receita, montagem, centragem ou lentes entregues também suspendem a vantagem postural. Uma correção já realizada sem melhora permite reavaliar o desenho, com aviso de conferência.
+
+- **Acesso vertical**. Comfort Max, sem estender à Comfort tradicional. Conferir tarefa e movimento quando a entrevista antiga só registra postura.
+- **Movimentos**. Quick Scan atende ao giro lateral. Hoya 3D Binocular Vision, XR Design, Track e Pro, Gamavision 4K e Quantum oferecem evidência indireta. A Torre usa essa informação para desempate, sem somar novamente o ganho de movimento, lateral ou transição. Não propagar a Lite nem a marcas próprias por equivalência comercial.
+- **Trabalho**. WorkSmart Room, WorkStyle 3, Immersia, Digitime e Dynamic Work têm menção explícita a ergonomia. O guia Haytek Office de 2022 serve apenas como referência histórica. Conferir alcance e edição. Preservar o longe se o par servir para dirigir.
+
+Fontes brasileiras de 2026 consultadas na pesquisa de postura — Hoya pp. 21 e 33, Essilor pp. 4–7, Optilab pp. 9–10 e Gamalab pp. 7, 8 e 15. A interpretação é local à indicação avançada. Os pacotes publicados e a classificação convencional permanecem independentes.
+
+A primeira escolha mantém a prioridade técnica. Procurar outra família que acrescente cobertura para uma dificuldade, uma função já satisfatória ou uma atividade da rotina. Quando nenhuma opção combina duas dificuldades, explicitar os limites da alternativa complementar no tablet. Não forçar três desenhos nem usar orçamento na ordenação. Próxima conferência em balcão com a entrevista de leitura, longe e monitor. Regressão na Torre em `tests/lens-calibration/advanced-131.cjs` e `advanced-posture.test.cjs`.
 
 O atendimento precisa funcionar mesmo quando o vendedor só tem a receita. Quando o cliente traz uma dificuldade, o sistema deve aproveitar o que ele contou e explicar qual característica da lente pode ajudar.
 

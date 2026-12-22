@@ -13,6 +13,7 @@ import { StoreModulesProvider } from '@/lib/contexts/StoreModulesContext';
 import { TenantFeaturesProvider } from '@/lib/contexts/TenantFeaturesContext';
 import { DEFAULT_TENANT_FEATURE_FLAGS } from '@/lib/tenant-features';
 import { StoreSettings, getStoreModules } from '@/lib/store-modules';
+import { buildManualWhatsAppMessagesSettings } from '@/lib/whatsapp/manual-messages';
 import { getStoreLogoPublicUrl } from '@/lib/store-logo';
 import BillingStatusBanner from '@/components/billing/BillingStatusBanner';
 import { syncStoreWithBillingGateway } from '@/lib/billing/integracao-asaas';
@@ -106,6 +107,9 @@ export default async function StoreLayout(
   const settings = storeData?.settings;
   const typedSettings = (settings as StoreSettings | null) || null;
   const storeModules = getStoreModules(typedSettings);
+  const readyPickupMessageTemplate = buildManualWhatsAppMessagesSettings(
+    typedSettings?.whatsapp_manual_messages
+  ).ready_for_pickup;
   let logoFile: string | null = null;
   const preSaleAnalysisEnabled = typedSettings?.pre_sale_analysis_enabled === true;
   const deliveryDateEnabled = typedSettings?.delivery_date_enabled !== false;
@@ -132,7 +136,7 @@ export default async function StoreLayout(
   if (userRole === 'store_operator') {
     return (
       <TenantFeaturesProvider features={tenantFeatures} currentUserId={user.id}>
-      <StoreModulesProvider externalAssembly={typedSettings?.has_own_lab === false} modules={storeModules}>
+      <StoreModulesProvider externalAssembly={typedSettings?.has_own_lab === false} readyPickupMessageTemplate={readyPickupMessageTemplate} modules={storeModules}>
         <ModalsProvider storeId={storeIdParam}>
           <WhatsAppSoundAlertMonitor storeId={storeIdParam} />
           <BillingStatusBanner storeId={storeIdParam} />
@@ -150,7 +154,7 @@ export default async function StoreLayout(
   if (userRole === 'manager') {
     return (
       <TenantFeaturesProvider features={tenantFeatures} currentUserId={user.id}>
-      <StoreModulesProvider externalAssembly={typedSettings?.has_own_lab === false} modules={storeModules}>
+      <StoreModulesProvider externalAssembly={typedSettings?.has_own_lab === false} readyPickupMessageTemplate={readyPickupMessageTemplate} modules={storeModules}>
         <ModalsProvider storeId={storeIdParam}>
           <WhatsAppSoundAlertMonitor storeId={storeIdParam} />
           <BillingStatusBanner storeId={storeIdParam} />
@@ -167,7 +171,7 @@ export default async function StoreLayout(
 
   return (
     <TenantFeaturesProvider features={tenantFeatures} currentUserId={user.id}>
-    <StoreModulesProvider externalAssembly={typedSettings?.has_own_lab === false} modules={storeModules}>
+    <StoreModulesProvider externalAssembly={typedSettings?.has_own_lab === false} readyPickupMessageTemplate={readyPickupMessageTemplate} modules={storeModules}>
       <ModalsProvider storeId={storeIdParam}>
         <WhatsAppSoundAlertMonitor storeId={storeIdParam} />
         <BillingStatusBanner storeId={storeIdParam} />

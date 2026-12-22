@@ -6,8 +6,16 @@ import {
     generateLabelsPDF,
     generateZebraZPL,
     LABEL_TEMPLATES,
-    ZEBRA_TEST_ITEMS
+    LabelItem
 } from '../src/lib/label-generator'
+
+const SAMPLE_ITEMS: LabelItem[] = [
+    { productName: 'ARMAÇÃO', barcode: 'VZ2559 C4', price: 199.0, ref: 'VZ2559 C4', quantity: 1 },
+    { productName: 'ARMAÇÃO', barcode: 'RB5228 2000', price: 249.9, ref: 'RB5228 2000', quantity: 1 },
+    { productName: 'SOLAR', barcode: 'HB90123 C1', price: 389.0, ref: 'HB90123 C1', quantity: 1 },
+    { productName: 'ARMAÇÃO', barcode: 'PR14WV 1AB', price: 1290.0, ref: 'PR14WV 1AB', quantity: 1 },
+    { productName: 'PANTHEON RECEITUARIO MODELO LONGO', barcode: '12.00000.26.008', price: 299.0, ref: '12.00000.26.008', quantity: 1 }
+]
 
 function decodeModulesWithZxing(modules: boolean[]): string {
     const quietZone = 10
@@ -40,8 +48,8 @@ test('CODE128_PATTERNS has 107 valid ISO/IEC 15417 entries', () => {
     assert.equal([...stop].reduce((acc, ch) => acc + Number(ch), 0), 13)
 })
 
-test('encodeCode128B round-trips all 5 Zebra test barcodes via zxing', () => {
-    for (const item of ZEBRA_TEST_ITEMS) {
+test('encodeCode128B round-trips sample store barcodes via zxing', () => {
+    for (const item of SAMPLE_ITEMS) {
         assert.ok(item.barcode, `item ${item.productName} must have barcode`)
         const encoded = encodeCode128B(item.barcode)
         assert.ok(encoded, `failed to encode ${item.barcode}`)
@@ -57,7 +65,6 @@ test('encodeCode128B round-trips all printable ASCII 32..126 via zxing', () => {
         chars.push(String.fromCharCode(code))
     }
 
-    // Avoid leading/trailing space trimming in the chunk under test
     for (let start = 0; start < chars.length; start += 15) {
         const rawChunk = chars.slice(start, start + 15).join('')
         const expected = rawChunk.trim()
@@ -77,7 +84,7 @@ test('generateLabelsPDF produces 5 landscape pages of 95x12mm for Zebra GC420t',
     const zebraTemplate = LABEL_TEMPLATES.find(t => t.code === 'ZEBRA_OTICA_95X12')
     assert.ok(zebraTemplate, 'ZEBRA_OTICA_95X12 template must exist')
 
-    const pdfBuffer = await generateLabelsPDF(ZEBRA_TEST_ITEMS, zebraTemplate, 1, 'barcode')
+    const pdfBuffer = await generateLabelsPDF(SAMPLE_ITEMS, zebraTemplate, 1, 'barcode')
     assert.ok(pdfBuffer.length > 500)
 
     const pdfText = pdfBuffer.toString('latin1')
@@ -104,8 +111,8 @@ test('generateLabelsPDF produces 5 landscape pages of 95x12mm for Zebra GC420t',
     }
 })
 
-test('generateZebraZPL generates 5 valid ZPL blocks with expected fields', () => {
-    const zpl = generateZebraZPL(ZEBRA_TEST_ITEMS)
+test('generateZebraZPL generates valid blocks and caps long product names at 21 chars', () => {
+    const zpl = generateZebraZPL(SAMPLE_ITEMS)
     const startCount = (zpl.match(/\^XA/g) ?? []).length
     const endCount = (zpl.match(/\^XZ/g) ?? []).length
 
@@ -114,6 +121,10 @@ test('generateZebraZPL generates 5 valid ZPL blocks with expected fields', () =>
     assert.ok(zpl.includes('ARMAÇÃO'))
     assert.ok(zpl.includes('R$ 199,00'))
     assert.ok(zpl.includes('R$ 1.290,00'))
-    assert.ok(zpl.includes('VZ2559 C4'))
+    assert.ok(zpl.includes('12.00000.26.008'))
     assert.ok(zpl.includes('^BCN'))
+
+    // Verify long name was shortened to <= 21 characters and uses smaller font
+    assert.ok(zpl.includes('^A0N,18,14^FB200,1,0,L^FDPANTHEON RECEITUARIO^FS'))
+    assert.ok(!zpl.includes('PANTHEON RECEITUARIO MODELO LONGO'))
 })

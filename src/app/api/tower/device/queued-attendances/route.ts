@@ -79,7 +79,7 @@ export async function GET(request: NextRequest) {
 
     return [{
       id: row.id,
-      ...(advanced ? {mode:'advanced', interview:row.interview, interviewRevision:row.interview_revision, isRevision:revisions} : {}),
+      ...(advanced ? {mode:'advanced', interview:{...row.interview as object,checks:{}}, interviewRevision:row.interview_revision, isRevision:revisions} : {}),
       updatedAt: row.updated_at,
       createdAt: row.created_at,
       createdByName: row.created_by_name,

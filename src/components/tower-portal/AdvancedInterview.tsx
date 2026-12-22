@@ -5,8 +5,8 @@ import {ChevronDown,Plus,Trash2,Sparkles} from 'lucide-react'
 import {interviewFamilies} from '@/lib/actions/tower-interview.actions'
 import {suggestInterviewAnswers} from '@/lib/actions/tower-interview-ai.actions'
 import {
-  checks,checkStates,difficultyQuestions,emptyPair,extraQuestions,goals,historyRoles,interviewWarnings,
-  preferences,ratings,reasons,routineFor,tasks,topics,unknown,
+  fittingAdvice,difficultyQuestions,emptyPair,extraQuestions,goals,historyRoles,interviewWarnings,
+  preferenceConflicts,preferences,ratings,reasons,routineFor,tasks,topics,unknown,
   type Interview,type Pair,type Suggestion,
 } from '@/lib/tower/advanced-interview'
 
@@ -72,12 +72,20 @@ function PairEditor({pair,index,set,remove}:{pair:Pair;index:number;set:(p:Pair)
 
 export function InterviewSummary({v,pending}:{v:Interview;pending:string[]}){
   const warnings=interviewWarnings(v)
+  const advice=fittingAdvice(v)
   const line=(label:string,value:string)=><div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</dt>
     <dd className="mt-1 break-words text-sm text-slate-100">{value||'Ainda não informado'}</dd></div>
   return <aside aria-label="Resumo da avaliação" className="min-w-0 space-y-4 rounded-2xl border border-cyan-200/20 bg-slate-900 p-5 lg:sticky lg:top-4 lg:max-h-[90vh] lg:overflow-auto">
     <h3 className="font-bold text-white">Resumo da avaliação</h3>
     <div className={'rounded-lg p-3 text-sm '+(pending.length?'bg-amber-400/10 text-amber-200':'bg-emerald-400/10 text-emerald-200')}>
       {pending.length?'Falta confirmar '+pending.join(', '):'Pronto para enviar'}</div>
+    <div aria-live="polite">
+      {advice&&<div className="space-y-2 rounded-lg border border-cyan-300/25 bg-cyan-400/5 p-3 text-sm text-cyan-100">
+        <strong>Vale conferir a montagem dos óculos atuais</strong>
+        <p>{advice}</p>
+        <p className="text-xs text-slate-300">Orientação para a loja. Você pode enviar a entrevista normalmente.</p>
+      </div>}
+    </div>
     <dl className="space-y-4">
       {line('Motivo',[...v.reasons,v.reasonDetail].filter(Boolean).join(' · '))}
       {line('Finalidade',[...v.goals,v.goalDetail].filter(Boolean).join(' · '))}
@@ -199,6 +207,10 @@ export default function AdvancedInterview({value:v,onChange}:{value:Interview;on
     </Block>
     <Block title="Preferências e restrições" start={!!v.preferences.length}>
       <p>O que deseja manter ou evitar? Registre recusas explícitas sem tentar revertê-las.</p>
+      {preferenceConflicts(v).map(label=><p key={label} role="alert" className="rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-100">
+        <strong>Conflito de {label}.</strong> A entrevista pede e recusa a mesma característica.
+        Confirme a escolha com o cliente e corrija a resposta antes de enviar. Você pode salvar um rascunho.
+      </p>)}
       <datalist id="interview-preferences">{['Antirreflexo','Filtro azul','Fotossensível','Polarização','Solar','Bifocal','Lente clara','Material','Espessura','Resistência'].map(p=><option key={p}>{p}</option>)}</datalist>
       {v.preferences.map((p,i)=>{
         const update=(item:string,state:string)=>patch({preferences:v.preferences.map((old,j)=>i===j?{item,state}:old)})
@@ -212,11 +224,8 @@ export default function AdvancedInterview({value:v,onChange}:{value:Interview;on
       {v.preferences.some(p=>p.state==='Preferência'||p.state==='Prefere evitar')&&question('P02')}
       {['P03','P04','P05','P06'].map(question)}
     </Block>
-    <Block title="Armação e montagem" start={v.topics.some(t=>['Postura','Diferença entre os olhos'].includes(t))||v.history.length>1}>
+    <Block title="Armação e medidas" start={v.topics.some(t=>['Postura','Diferença entre os olhos'].includes(t))||v.history.length>1}>
       {question('A01')}{question('frame')}{question('A02')}
-      <h4 className="font-medium text-white">O que já foi conferido pela loja neste par?</h4>
-      <div className="grid gap-3 sm:grid-cols-2">{checks.map(c=><Select key={c} label={c} options={checkStates} value={v.checks[c]||''}
-        change={s=>patch({checks:{...v.checks,[c]:s}})}/>)}</div>
       {question('A04')}
     </Block>
     <section className={card}>

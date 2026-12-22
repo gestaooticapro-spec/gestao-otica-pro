@@ -1,0 +1,43 @@
+{
+  "lateral": [
+    "Campo estreito",
+    "Imagem deformada",
+    "Imagem flutuando"
+  ],
+  "focus": [
+    "Parado",
+    "Em movimento"
+  ],
+  "levels": {
+    "hoya.balansis-pro": "321",
+    "hoya.daynamic-pro": "020",
+    "hoya.lifestyle.4": "222",
+    "hoya.lifestyle.4i": "222",
+    "hoya.myself": "222",
+    "hoya.myself-profile": "222",
+    "hoya.mystyle-v-plus": "220",
+    "essilor.kodak-unique": "022",
+    "essilor.kodak-infinite": "032",
+    "essilor.kodak-network": "002",
+    "optilab.precise-uhd": "002",
+    "essilor.kodak-precise-next": "002",
+    "haytek.smart": "220",
+    "haytek.top": "002",
+    "haytek.pro-id": "002",
+    "haytek.light": "002",
+    "gamalab.dynamic-premium": "100",
+    "gamalab.dynamic-pro": "100",
+    "gamalab.freeform": "100",
+    "gamalab.pro-individual": "100",
+    "gamalab.4k": "200",
+    "gamalab.quantum": "200",
+    "essilor.varilux.xr-design": "303",
+    "essilor.xr-pro": "303",
+    "essilor.xr-track": "303",
+    "essilor.xr-track-lite": "303",
+    "optilab.xr-design": "303",
+    "optilab.xr-pro": "303",
+    "optilab.xr-track": "303",
+    "optilab.xr-track-lite": "303"
+  }
+}

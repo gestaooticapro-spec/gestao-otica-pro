@@ -4,6 +4,9 @@ const fs=require('node:fs'), path=require('node:path'), os=require('node:os')
 const {randomUUID}=require('node:crypto'),assert=require('node:assert/strict')
 const {PGlite}=require('../.test-tools/wallet-validation/node_modules/@electric-sql/pglite')
 const neo=path.resolve('../torre-neosmart')
+assert.deepEqual(require('../src/lib/optical-knowledge/advanced-dimensions.json'),
+  require(path.join(neo,'src/lib/server/advanced-dimensions.json')),
+  'A matriz avançada embarcada na Torre diverge do MB Optical')
 const tower=require('node:module').createRequire(neo+'/package.json')
 const {TowerLocalDatabase}=tower('./electron/tower-local-database.cjs')
 const {pullAdvanced,read}=tower('./electron/advanced-interview.cjs')
@@ -103,6 +106,9 @@ const request=async(url,opts)=>{
   const res=await (opts.method==='POST'?POST:GET)(new NextRequest('http://127.0.0.1'+url,opts))
   const data=await res.json()
   assert.ok(res.ok,JSON.stringify(data))
+  // Simulate a conflicting interview queued by an older Portal, only on the local fixture.
+  for(const item of data.items??[])if(item.interviewRevision===3&&item.interview)
+    item.interview.preferences.push({item:'AR',state:'Recusa'})
   return {ok:res.ok,data}
 }
 const pull=accept=>pullAdvanced({database:db,scope,endpoint:'/api/tower/device/queued-attendances',headers:{},signal:()=>undefined,
@@ -111,8 +117,16 @@ const idOf=async()=> (await rows())[0].id
 async function submit(interview){
   const row=(await rows())[0]
   const eye={sphere:-2,cylinder:-0.5,axis:90}
-  const r=await saveInterview({id:row?.id??null,expectedUpdatedAt:row?.updated_at??null,customerId:1,notes:'',draft:false,
-    interview,prescription:{od:eye,oe:eye,addition:row?2.5:2}})
+  const input={id:row?.id??null,expectedUpdatedAt:row?.updated_at??null,customerId:1,notes:'',draft:false,
+    interview,prescription:{od:eye,oe:eye,addition:row?2.5:2}}
+  if(row?.interview_revision===2){
+    const blocked=await saveInterview(input)
+    assert.equal(blocked.success,false)
+    assert.match(blocked.message,/antirreflexo/)
+    assert.equal((await rows())[0].interview_revision,2)
+    input.interview={...interview,preferences:interview.preferences.slice(0,1)}
+  }
+  const r=await saveInterview(input)
   assert.ok(r.success,r.message)
   const id=await idOf()
   if(row){

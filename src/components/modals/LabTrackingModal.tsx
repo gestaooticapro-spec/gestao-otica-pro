@@ -1,6 +1,7 @@
 'use client'
 import LabField from '@/components/laboratorio/LabField'
-import { useExternalAssembly } from '@/lib/contexts/StoreModulesContext'
+import { useExternalAssembly, useReadyPickupMessageTemplate } from '@/lib/contexts/StoreModulesContext'
+import { renderManualReadyPickupMessage } from '@/lib/whatsapp/manual-messages'
 
 import { formatLabDate, serializeLabDates } from '@/lib/lab-input-date'
 import { useState, useEffect, useTransition } from 'react'
@@ -24,6 +25,7 @@ interface Props {
 
 export default function LabTrackingModal({ isOpen, onClose, storeId }: Props) {
     const externalAssembly = useExternalAssembly()
+    const readyPickupTemplate = useReadyPickupMessageTemplate()
     // --- ESTADO PARA O PORTAL ---
     const [mounted, setMounted] = useState(false)
 
@@ -113,7 +115,10 @@ export default function LabTrackingModal({ isOpen, onClose, storeId }: Props) {
     const handleSendReadyWhatsApp = async () => {
         if (!selectedOS || !currentPhone || sendingWhatsApp) return
         const patientName = selectedOS.dependente_name || selectedOS.customer_name || 'Consumidor'
-        const message = `Olá! Tudo bem? Aqui é da Ótica. Os óculos de ${patientName} ficaram prontos! Quando puder, passe aqui para retirar e ajustar.`
+        const message = renderManualReadyPickupMessage(readyPickupTemplate, {
+            patientName,
+            customerName: selectedOS.customer_name,
+        })
 
         setSendingWhatsApp(true)
         try {

@@ -1,5 +1,6 @@
 'use client'
-import { useExternalAssembly } from '@/lib/contexts/StoreModulesContext'
+import { useExternalAssembly, useReadyPickupMessageTemplate } from '@/lib/contexts/StoreModulesContext'
+import { renderManualReadyPickupMessage } from '@/lib/whatsapp/manual-messages'
 
 import { getGavetaItems } from '@/lib/actions/gaveta.actions'
 import Link from 'next/link'
@@ -14,6 +15,7 @@ export default function GavetaPage(
   }
 ) {
   const externalAssembly = useExternalAssembly()
+  const readyPickupTemplate = useReadyPickupMessageTemplate()
     const params = props.params;
   const storeId = parseInt(params.storeId)
   const [itens, setItens] = useState<any[]>([])
@@ -125,7 +127,7 @@ export default function GavetaPage(
               const telefoneRaw = item.customers?.fone_movel || item.customers?.phone || '';
 
               // Mensagem Personalizada
-              const whatsappMessage = `Olá! Tudo bem? Aqui é da Ótica. Os óculos de ${nomePaciente} ficaram prontos! Quando puder, passe aqui para retirar e ajustar.`
+              const whatsappMessage = renderManualReadyPickupMessage(readyPickupTemplate, { patientName: nomePaciente, customerName: nomeCliente })
 
               return (
                 <div key={item.id} className={`bg-white/5 backdrop-blur-md rounded-2xl shadow-lg border overflow-hidden hover:shadow-xl hover:bg-white/10 transition-all group ${isAtrasado ? 'border-red-500/30' : 'border-white/10'}`}>

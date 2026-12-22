@@ -7,8 +7,7 @@ import {
     generateZebraZPL,
     LABEL_TEMPLATES,
     LabelItem,
-    LabelPrintOptions,
-    ZEBRA_TEST_ITEMS
+    LabelPrintOptions
 } from '@/lib/label-generator'
 
 function clampNumber(value: unknown, min: number, max: number): number | undefined {
@@ -29,8 +28,7 @@ export async function POST(request: NextRequest) {
             offsetX,
             offsetY,
             labelHeightMm,
-            format,
-            useTestItems
+            format
         } = body as {
             items?: LabelItem[]
             templateCode: string
@@ -40,7 +38,6 @@ export async function POST(request: NextRequest) {
             offsetY?: number
             labelHeightMm?: number
             format?: 'pdf' | 'zpl'
-            useTestItems?: boolean
         }
 
         const template = LABEL_TEMPLATES.find(t => t.code === templateCode)
@@ -49,9 +46,7 @@ export async function POST(request: NextRequest) {
         }
 
         const isThermalOptical = template.layoutMode === 'thermal-optical-double'
-        const effectiveItems = useTestItems && isThermalOptical
-            ? ZEBRA_TEST_ITEMS
-            : (items ?? [])
+        const effectiveItems = items ?? []
 
         if (effectiveItems.length === 0) {
             return NextResponse.json({ error: 'Nenhum item para imprimir.' }, { status: 400 })
@@ -76,12 +71,11 @@ export async function POST(request: NextRequest) {
             })
         }
 
-        const defaultCodeType = isThermalOptical ? 'barcode' : 'barcode'
         const pdfBuffer = await generateLabelsPDF(
             effectiveItems,
             template,
             startPosition || 1,
-            codeType || defaultCodeType,
+            codeType || 'barcode',
             printOptions
         )
         const uint8Array = new Uint8Array(pdfBuffer)

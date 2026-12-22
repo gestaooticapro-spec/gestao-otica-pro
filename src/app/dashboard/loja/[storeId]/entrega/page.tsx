@@ -1,6 +1,7 @@
 'use client'
 import LabField from '@/components/laboratorio/LabField'
-import { useExternalAssembly } from '@/lib/contexts/StoreModulesContext'
+import { useExternalAssembly, useReadyPickupMessageTemplate } from '@/lib/contexts/StoreModulesContext'
+import { renderManualReadyPickupMessage } from '@/lib/whatsapp/manual-messages'
 
 import { formatLabDate, serializeLabDates } from '@/lib/lab-input-date'
 import { useEffect, useMemo, useState, useTransition } from 'react'
@@ -52,6 +53,7 @@ function getDaysWaiting(dateString: string | null) {
 
 export default function EntregaPage() {
     const externalAssembly = useExternalAssembly()
+    const readyPickupTemplate = useReadyPickupMessageTemplate()
     const params = useParams()
     const pathname = usePathname()
     const router = useRouter()
@@ -270,7 +272,7 @@ export default function EntregaPage() {
                                     const patientName = item.dependente_name || item.customer_name || 'Consumidor'
                                     const customerName = item.customer_name || 'Cliente'
                                     const phone = item.customer_phone || ''
-                                    const whatsappMessage = `Olá! Tudo bem? Aqui é da Ótica. Os óculos de ${patientName} ficaram prontos! Quando puder, passe aqui para retirar e ajustar.`
+                                    const whatsappMessage = renderManualReadyPickupMessage(readyPickupTemplate, { patientName, customerName })
 
                                     return (
                                         <div

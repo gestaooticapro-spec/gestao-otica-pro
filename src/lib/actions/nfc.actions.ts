@@ -8,6 +8,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 
 import { TRAY_ID_PATTERN } from '@/lib/nfc-login'
+import { buildManualWhatsAppMessagesSettings } from '@/lib/whatsapp/manual-messages'
 
 type NfcDatabase = {
   public: {
@@ -157,6 +158,7 @@ export type TrayContextResult = {
     | 'PRONTO'
   requireAuth?: boolean
   pickupWhatsApp?: 'login' | 'denied' | 'error' | 'no_phone' | 'ready'
+  readyPickupMessageTemplate?: string
 }
 
 type ActionResult = {
@@ -513,7 +515,11 @@ export async function getTrayContext(
   const isReadyPickup = Boolean(nextAction && READY_PICKUP_ACTIONS.includes(nextAction))
   const access = isReadyPickup ? await getPickupAccess(storeId) : undefined
   let pickupWhatsApp: TrayContextResult['pickupWhatsApp']
+  let readyPickupMessageTemplate: string | undefined
   if (access === 'allowed') {
+    readyPickupMessageTemplate = buildManualWhatsAppMessagesSettings(
+      store.settings?.whatsapp_manual_messages
+    ).ready_for_pickup
     const contact = await loadOsContactForWhatsApp(osData.id, storeId)
     pickupWhatsApp = !contact ? 'error' : contact.customer_phone ? 'ready' : 'no_phone'
     if (contact) {
@@ -531,6 +537,7 @@ export async function getTrayContext(
     os,
     nextAction,
     pickupWhatsApp,
+    ...(readyPickupMessageTemplate ? { readyPickupMessageTemplate } : {}),
   }
 }
 

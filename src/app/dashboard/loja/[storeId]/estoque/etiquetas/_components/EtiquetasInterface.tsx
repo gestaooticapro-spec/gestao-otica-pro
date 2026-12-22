@@ -1,14 +1,24 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
     Printer, Trash2, Plus, Minus, Package, Tag,
-    AlertTriangle, ArrowRight, Sparkles, X, Settings2,
-    FileDown, RotateCcw, ChevronDown, ChevronUp, ArrowLeft
+    AlertTriangle, ArrowRight, Sparkles, Settings2,
+    FileDown, RotateCcw, ChevronDown, ChevronUp, ArrowLeft,
+    Search, Loader2
 } from 'lucide-react'
-import { LabelQueueItem, addToLabelQueue, removeFromLabelQueue, updateLabelQuantity, clearLabelQueue } from '@/lib/actions/labels.actions'
+import {
+    LabelQueueItem,
+    LabelSearchProduct,
+    addMultipleToLabelQueue,
+    addToLabelQueue,
+    clearLabelQueue,
+    removeFromLabelQueue,
+    searchProductsForLabels,
+    updateLabelQuantity
+} from '@/lib/actions/labels.actions'
 import { LABEL_TEMPLATES } from '@/lib/label-generator'
 
 type Suggestion = {
@@ -24,9 +34,10 @@ interface EtiquetasInterfaceProps {
     storeId: number
     initialQueue: LabelQueueItem[]
     suggestions: Suggestion[]
+    brands: string[]
 }
 
-export default function EtiquetasInterface({ storeId, initialQueue, suggestions }: EtiquetasInterfaceProps) {
+export default function EtiquetasInterface({ storeId, initialQueue, suggestions, brands }: EtiquetasInterfaceProps) {
     const router = useRouter()
     const [isPending, startTransition] = useTransition()
     const queue = initialQueue
@@ -41,6 +52,14 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions 
     const [generating, setGenerating] = useState(false)
     const [showSuggestions, setShowSuggestions] = useState(true)
     const [showSettings, setShowSettings] = useState(false)
+
+    // Brand / product search state
+    const [selectedBrand, setSelectedBrand] = useState('')
+    const [searchQuery, setSearchQuery] = useState('')
+    const [onlyPositiveStock, setOnlyPositiveStock] = useState(true)
+    const [searchResults, setSearchResults] = useState<LabelSearchProduct[]>([])
+    const [searching, setSearching] = useState(false)
+    const [searchQuantities, setSearchQuantities] = useState<Record<number, number>>({})
 
     const selectedTemplate = LABEL_TEMPLATES.find(t => t.code === templateCode)!
     const isThermalRoll = selectedTemplate.layoutMode === 'thermal-optical-double'
@@ -102,10 +121,77 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions 
         quantity: item.quantity
     }))
 
-    const requestLabels = async (options?: { useTestItems?: boolean; format?: 'pdf' | 'zpl' }) => {
-        const useTestItems = options?.useTestItems === true
-        const format = options?.format ?? 'pdf'
-        if (!useTestItems && queue.length === 0) return
+    const hasSearchFilter = Boolean(selectedBrand) || searchQuery.trim().length >= 2
+
+    useEffect(() => {
+        if (!hasSearchFilter) {
+            setSearchResults([])
+            setSearching(false)
+            return
+        }
+
+        let cancelled = false
+        const delay = searchQuery.trim().length > 0 ? 250 : 0
+
+        const timer = setTimeout(async () => {
+            setSearching(true)
+            try {
+                const results = await searchProductsForLabels(storeId, {
+                    brand: selectedBrand,
+                    query: searchQuery,
+                    onlyPositiveStock
+                })
+                if (!cancelled) {
+                    setSearchResults(results)
+                    setSearchQuantities(prev => {
+                        const next = { ...prev }
+                        for (const p of results) {
+                            if (next[p.id] === undefined) {
+                                next[p.id] = Math.max(1, Math.floor(p.estoque_atual || 0))
+                            }
+                        }
+                        return next
+                    })
+                }
+            } finally {
+                if (!cancelled) setSearching(false)
+            }
+        }, delay)
+
+        return () => {
+            cancelled = true
+            clearTimeout(timer)
+        }
+    }, [storeId, selectedBrand, searchQuery, onlyPositiveStock, hasSearchFilter])
+
+    const handleAddSearchProduct = async (product: LabelSearchProduct) => {
+        const qty = Math.max(1, Math.floor(searchQuantities[product.id] ?? Math.max(1, product.estoque_atual)))
+        startTransition(async () => {
+            const result = await addToLabelQueue(storeId, product.id, null, qty)
+            if (result.success) router.refresh()
+        })
+    }
+
+    const handleAddAllSearchResults = async () => {
+        const pendingItems = searchResults
+            .filter(p => !queue.some(q => q.product_id === p.id && q.variant_id === null))
+            .map(p => ({
+                productId: p.id,
+                variantId: null,
+                quantity: Math.max(1, Math.floor(searchQuantities[p.id] ?? Math.max(1, p.estoque_atual)))
+            }))
+
+        if (pendingItems.length === 0) return
+
+        startTransition(async () => {
+            const result = await addMultipleToLabelQueue(storeId, pendingItems)
+            if (result.success) router.refresh()
+            else alert(result.message)
+        })
+    }
+
+    const requestLabels = async (format: 'pdf' | 'zpl') => {
+        if (queue.length === 0) return
 
         setGenerating(true)
         try {
@@ -113,15 +199,14 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions 
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    items: useTestItems ? [] : mapQueueItems(),
+                    items: mapQueueItems(),
                     templateCode,
                     startPosition,
                     codeType,
                     offsetX,
                     offsetY,
                     labelHeightMm,
-                    format,
-                    useTestItems
+                    format
                 })
             })
 
@@ -136,7 +221,7 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions 
             if (format === 'zpl') {
                 const link = document.createElement('a')
                 link.href = url
-                link.download = useTestItems ? 'teste-zebra-gc420t.zpl' : 'etiquetas-zebra.zpl'
+                link.download = 'etiquetas-zebra.zpl'
                 document.body.appendChild(link)
                 link.click()
                 link.remove()
@@ -151,9 +236,8 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions 
         }
     }
 
-    const handleGenerate = () => requestLabels({ format: 'pdf' })
-    const handleGenerateTest = () => requestLabels({ useTestItems: true, format: 'pdf' })
-    const handleDownloadZpl = () => requestLabels({ useTestItems: queue.length === 0, format: 'zpl' })
+    const handleGenerate = () => requestLabels('pdf')
+    const handleDownloadZpl = () => requestLabels('zpl')
 
     return (
         <div className="flex h-full bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 overflow-hidden">
@@ -421,48 +505,184 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions 
                 </div>
 
                 {/* GENERATE BUTTON */}
-                <div className="p-5 border-b border-white/5 space-y-2.5">
-                    <button
-                        onClick={handleGenerate}
-                        disabled={queue.length === 0 || generating}
-                        className={`w-full flex items-center justify-center gap-3 py-4 rounded-xl text-sm font-black uppercase tracking-wider transition-all duration-300 ${
-                            queue.length === 0
-                                ? 'bg-slate-800/50 text-slate-600 cursor-not-allowed border border-white/5'
-                                : generating
-                                    ? 'bg-teal-600/30 text-teal-300 border border-teal-500/30 animate-pulse'
-                                    : 'bg-gradient-to-r from-teal-600 to-cyan-600 text-white shadow-[0_0_30px_rgba(20,184,166,0.3)] hover:shadow-[0_0_50px_rgba(20,184,166,0.5)] hover:scale-[1.02] border border-teal-400/30'
-                        }`}
-                    >
-                        <Printer className="h-5 w-5" />
-                        {generating ? 'Gerando PDF...' : `Gerar PDF com ${totalLabels} Etiqueta${totalLabels !== 1 ? 's' : ''}`}
-                    </button>
+                <div className="p-5 border-b border-white/5">
+                    <div className="flex gap-2.5">
+                        <button
+                            onClick={handleGenerate}
+                            disabled={queue.length === 0 || generating}
+                            className={`flex-1 flex items-center justify-center gap-3 py-4 rounded-xl text-sm font-black uppercase tracking-wider transition-all duration-300 ${
+                                queue.length === 0
+                                    ? 'bg-slate-800/50 text-slate-600 cursor-not-allowed border border-white/5'
+                                    : generating
+                                        ? 'bg-teal-600/30 text-teal-300 border border-teal-500/30 animate-pulse'
+                                        : 'bg-gradient-to-r from-teal-600 to-cyan-600 text-white shadow-[0_0_30px_rgba(20,184,166,0.3)] hover:shadow-[0_0_50px_rgba(20,184,166,0.5)] hover:scale-[1.02] border border-teal-400/30'
+                            }`}
+                        >
+                            <Printer className="h-5 w-5" />
+                            {generating ? 'Gerando...' : `Gerar PDF com ${totalLabels} Etiqueta${totalLabels !== 1 ? 's' : ''}`}
+                        </button>
 
-                    {isThermalRoll && (
-                        <div className="flex gap-2">
-                            <button
-                                onClick={handleGenerateTest}
-                                disabled={generating}
-                                className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-bold bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 border border-amber-500/25 transition-colors disabled:opacity-50"
-                            >
-                                <Sparkles className="h-3.5 w-3.5" />
-                                Imprimir Teste (5 etiquetas)
-                            </button>
+                        {isThermalRoll && (
                             <button
                                 onClick={handleDownloadZpl}
-                                disabled={generating}
-                                className="px-4 flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-bold bg-slate-800/80 text-slate-300 hover:bg-white/10 hover:text-white border border-white/10 transition-colors disabled:opacity-50"
-                                title={queue.length === 0 ? 'Baixar ZPL das 5 etiquetas de teste' : 'Baixar ZPL da fila atual'}
+                                disabled={queue.length === 0 || generating}
+                                className={`px-5 flex items-center justify-center gap-2 py-4 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors border ${
+                                    queue.length === 0 || generating
+                                        ? 'bg-slate-800/40 text-slate-600 border-white/5 cursor-not-allowed'
+                                        : 'bg-slate-800/80 text-slate-200 hover:bg-white/10 hover:text-white border-white/10'
+                                }`}
+                                title="Baixar arquivo ZPL nativo para impressora Zebra GC420t"
                             >
-                                <FileDown className="h-3.5 w-3.5" />
+                                <FileDown className="h-4 w-4" />
                                 Baixar .ZPL
                             </button>
-                        </div>
-                    )}
+                        )}
+                    </div>
                 </div>
 
-                {/* Suggestions */}
-                <div className="flex-1 overflow-y-auto p-5 custom-scrollbar">
-                    <div className="flex items-center justify-between mb-4">
+                {/* Search + Suggestions */}
+                <div className="flex-1 overflow-y-auto p-5 space-y-6 custom-scrollbar">
+
+                    {/* Buscar Produtos por Marca */}
+                    <section>
+                        <div className="flex items-center justify-between mb-3">
+                            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-300">
+                                <Search className="h-4 w-4 text-teal-400" />
+                                Buscar Produtos por Marca
+                            </h3>
+                            {searchResults.length > 0 && (
+                                <button
+                                    onClick={handleAddAllSearchResults}
+                                    disabled={isPending || searchResults.every(p => queue.some(q => q.product_id === p.id && q.variant_id === null))}
+                                    className="text-[10px] font-bold text-teal-400 hover:text-teal-300 flex items-center gap-1 transition-colors disabled:opacity-40"
+                                >
+                                    <Plus className="h-3 w-3" /> Adicionar Todos ({searchResults.length})
+                                </button>
+                            )}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 mb-3">
+                            <select
+                                value={selectedBrand}
+                                onChange={e => setSelectedBrand(e.target.value)}
+                                className="md:col-span-5 bg-slate-800/80 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-teal-500/50 focus:ring-1 focus:ring-teal-500/20"
+                            >
+                                <option value="">Todas as marcas</option>
+                                {brands.map(brand => (
+                                    <option key={brand} value={brand}>{brand}</option>
+                                ))}
+                            </select>
+
+                            <div className="md:col-span-7 relative">
+                                <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                <input
+                                    type="text"
+                                    value={searchQuery}
+                                    onChange={e => setSearchQuery(e.target.value)}
+                                    placeholder="Buscar por marca, nome, ref. ou código..."
+                                    className="w-full bg-slate-800/80 border border-white/10 rounded-lg pl-8 pr-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-teal-500/50 focus:ring-1 focus:ring-teal-500/20"
+                                />
+                            </div>
+                        </div>
+
+                        <label className="inline-flex items-center gap-2 text-[11px] text-slate-400 mb-3 cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                checked={onlyPositiveStock}
+                                onChange={e => setOnlyPositiveStock(e.target.checked)}
+                                className="rounded border-white/20 bg-slate-800 text-teal-500 focus:ring-teal-500/30"
+                            />
+                            Somente com estoque
+                        </label>
+
+                        {searching ? (
+                            <div className="flex items-center justify-center gap-2 py-6 text-xs text-slate-500">
+                                <Loader2 className="h-4 w-4 animate-spin text-teal-400" />
+                                Buscando produtos...
+                            </div>
+                        ) : !hasSearchFilter ? (
+                            <p className="text-[11px] text-slate-500 bg-white/[0.02] border border-dashed border-white/10 rounded-lg px-3 py-4 text-center">
+                                Escolha uma marca ou digite pelo menos 2 caracteres para procurar produtos.
+                            </p>
+                        ) : searchResults.length === 0 ? (
+                            <p className="text-[11px] text-slate-500 bg-white/[0.02] border border-white/5 rounded-lg px-3 py-4 text-center">
+                                Nenhum produto encontrado para esse filtro.
+                            </p>
+                        ) : (
+                            <div className="space-y-2 max-h-72 overflow-y-auto pr-1 custom-scrollbar">
+                                {searchResults.map(prod => {
+                                    const alreadyInQueue = queue.some(
+                                        q => q.product_id === prod.id && q.variant_id === null
+                                    )
+                                    const qtyValue = searchQuantities[prod.id] ?? Math.max(1, Math.floor(prod.estoque_atual || 0))
+                                    return (
+                                        <div
+                                            key={prod.id}
+                                            className={`flex items-center justify-between gap-2 p-2.5 rounded-lg border transition-colors ${
+                                                alreadyInQueue
+                                                    ? 'bg-teal-500/5 border-teal-500/20 opacity-70'
+                                                    : 'bg-white/[0.02] border-white/5 hover:bg-white/[0.04] hover:border-white/10'
+                                            }`}
+                                        >
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-xs font-bold text-slate-200 truncate">{prod.nome}</p>
+                                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 text-[10px]">
+                                                    {prod.marca && (
+                                                        <span className="text-teal-300/80 font-semibold">{prod.marca}</span>
+                                                    )}
+                                                    {(prod.codigo_barras || prod.referencia) && (
+                                                        <span className="font-mono text-slate-500">
+                                                            {prod.codigo_barras || prod.referencia}
+                                                        </span>
+                                                    )}
+                                                    <span className="text-slate-400">
+                                                        R$ {prod.preco_venda.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                    </span>
+                                                    <span className={prod.estoque_atual > 0 ? 'text-emerald-400/80' : 'text-amber-400/80'}>
+                                                        Estoque: {prod.estoque_atual}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center gap-1.5 flex-shrink-0">
+                                                <input
+                                                    type="number"
+                                                    min={1}
+                                                    max={999}
+                                                    value={qtyValue}
+                                                    disabled={alreadyInQueue || isPending}
+                                                    onChange={e => {
+                                                        const nextQty = Math.max(1, Math.min(999, parseInt(e.target.value, 10) || 1))
+                                                        setSearchQuantities(prev => ({ ...prev, [prod.id]: nextQty }))
+                                                    }}
+                                                    className="w-12 bg-slate-800/80 border border-white/10 rounded px-1.5 py-1 text-[11px] text-white text-center focus:outline-none focus:border-teal-500/50 disabled:opacity-40"
+                                                    title="Quantidade de etiquetas"
+                                                />
+                                                <button
+                                                    onClick={() => handleAddSearchProduct(prod)}
+                                                    disabled={isPending || alreadyInQueue}
+                                                    className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-bold transition-all ${
+                                                        alreadyInQueue
+                                                            ? 'bg-teal-500/10 text-teal-400 cursor-default'
+                                                            : 'bg-teal-500/20 text-teal-400 hover:bg-teal-500/30 border border-teal-500/30'
+                                                    }`}
+                                                >
+                                                    {alreadyInQueue ? (
+                                                        <>✓ Na fila</>
+                                                    ) : (
+                                                        <><Plus className="h-3 w-3" /> Adicionar</>
+                                                    )}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )
+                                })}
+                            </div>
+                        )}
+                    </section>
+
+                    <div className="border-t border-white/5 pt-4">
+                        <div className="flex items-center justify-between mb-4">
                         <button
                             onClick={() => setShowSuggestions(!showSuggestions)}
                             className="flex items-center gap-2 text-sm font-bold text-slate-300 hover:text-white transition-colors"
@@ -535,6 +755,7 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions 
                             </div>
                         )
                     )}
+                    </div>
                 </div>
             </div>
         </div>

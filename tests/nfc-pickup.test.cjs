@@ -56,4 +56,19 @@ test('aviso de retirada por NFC respeita sessão, contato e etapa', async t => {
   assert.equal((await read()).pickupWhatsApp, undefined)
   os.dt_montado_no_lab = '2026-12-11'
   assert.equal((await read()).pickupWhatsApp, 'ready')
+  rows.stores.settings = {
+    whatsapp_manual_messages: {
+      ready_for_pickup: 'Oi, {nome}! Os óculos de {paciente} já chegaram na Ótica Teste!',
+    },
+  }
+  const customReady = await read()
+  assert.equal(
+    customReady.readyPickupMessageTemplate,
+    'Oi, {nome}! Os óculos de {paciente} já chegaram na Ótica Teste!'
+  )
+  user = null
+  assert.equal((await read()).readyPickupMessageTemplate, undefined)
+  user = { id: 'test' }
+  rows.profiles.store_id = 2
+  assert.equal((await read()).readyPickupMessageTemplate, undefined)
 })
