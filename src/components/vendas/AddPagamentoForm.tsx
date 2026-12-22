@@ -18,6 +18,11 @@ import { Database } from '@/lib/database.types'
 import { getPixProviderForStore } from '@/lib/actions/pix-installment.actions'
 import PixSaleChargeModal from '@/components/modals/PixSaleChargeModal'
 import { getPixSaleCharge, type PixSaleCharge } from '@/lib/actions/pix-sale.actions'
+import {
+  BONUSCRED_PAYMENT_METHOD,
+  isBonusCredEnabledForStore,
+  isParcelablePaymentMethod,
+} from '@/lib/payment-methods'
 
 type Employee = Database['public']['Tables']['employees']['Row']
 
@@ -119,7 +124,7 @@ export default function AddPagamentoForm({
   }, [formaPagamento, storeId, vendaId])
 
   // LÓGICA DE CONTROLE DO CAMPO PARCELAS
-  const isParcelable = formaPagamento === 'Cartão Crédito' || formaPagamento === 'Cheque-Pré'
+  const isParcelable = isParcelablePaymentMethod(formaPagamento)
 
   // Resetar para 1x se mudar para método não parcelável
   useEffect(() => {
@@ -259,6 +264,7 @@ export default function AddPagamentoForm({
                 <option value="Dinheiro" className="bg-slate-800">Dinheiro</option>
                 <option value="Cartão Débito" className="bg-slate-800">Cartão Débito</option>
                 <option value="Cartão Crédito" className="bg-slate-800">Cartão Crédito</option>
+                {isBonusCredEnabledForStore(storeId) && <option value={BONUSCRED_PAYMENT_METHOD} className="bg-slate-800">{BONUSCRED_PAYMENT_METHOD}</option>}
                 <option value="Cheque-Pré" className="bg-slate-800">Cheque-Pré</option>
                 <option value="Transferência" className="bg-slate-800">Transferência</option>
                 <option value="Boleto" className="bg-slate-800">Boleto</option>

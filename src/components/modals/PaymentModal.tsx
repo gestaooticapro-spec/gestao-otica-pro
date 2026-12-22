@@ -24,6 +24,7 @@ import { getPixProviderForStore } from '@/lib/actions/pix-installment.actions'
 import { createPixSaleChargeWithExpressAuthorization } from '@/lib/actions/pix-sale.actions'
 import PixSaleChargeModal from '@/components/modals/PixSaleChargeModal'
 import { getExpressPaymentError } from '@/lib/express-payment'
+import { BONUSCRED_PAYMENT_METHOD, isBonusCredEnabledForStore } from '@/lib/payment-methods'
 import { printReceiptInPlace } from '@/lib/print-receipt-in-place'
 import { type IndicatedByInput } from '@/lib/tenant-features'
 import { type NormalizedExpressBodyV2 } from '@/lib/express-attempt-body'
@@ -669,7 +670,7 @@ export default function PaymentModal({
                                                             onChange={e => setFormaPagamento(e.target.value)}
                                                             className={`${inputStyle} cursor-pointer appearance-none disabled:opacity-60 disabled:cursor-not-allowed`}
                                                         >
-                                                            <option className="bg-slate-900 text-white">PIX Remoto</option>{pixProvider === 'sicredi' && <option className="bg-slate-900 text-white">Pix Sicredi</option>}<option className="bg-slate-900 text-white">PIX na maquininha</option><option className="bg-slate-900 text-white">Dinheiro</option><option className="bg-slate-900 text-white">Cartão Débito</option><option className="bg-slate-900 text-white">Cartão Crédito</option>
+                                                            <option className="bg-slate-900 text-white">PIX Remoto</option>{pixProvider === 'sicredi' && <option className="bg-slate-900 text-white">Pix Sicredi</option>}<option className="bg-slate-900 text-white">PIX na maquininha</option><option className="bg-slate-900 text-white">Dinheiro</option><option className="bg-slate-900 text-white">Cartão Débito</option><option className="bg-slate-900 text-white">Cartão Crédito</option>{isBonusCredEnabledForStore(storeId) && <option className="bg-slate-900 text-white">{BONUSCRED_PAYMENT_METHOD}</option>}
                                                         </select>
                                                     </div>
                                                 </div>

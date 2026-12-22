@@ -324,7 +324,7 @@ function mapPaymentMethod(method?: string | null) {
     if (normalized.includes("pix")) return "17";
     if (normalized.includes("dinheiro")) return "01";
     if (normalized.includes("debito") || normalized.includes("débito")) return "04";
-    if (normalized.includes("credito") || normalized.includes("crédito") || normalized.includes("cartao") || normalized.includes("cartão")) return "03";
+    if (normalized.includes("credito") || normalized.includes("crédito") || normalized.includes("cartao") || normalized.includes("cartão") || normalized.includes("bonuscred")) return "03";
     if (normalized.includes("boleto")) return "15";
     if (normalized.includes("carne") || normalized.includes("carnê") || normalized.includes("loja")) return "05";
     return "99";

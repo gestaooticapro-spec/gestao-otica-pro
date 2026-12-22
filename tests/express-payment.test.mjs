@@ -174,6 +174,11 @@ function modalHarness({ loseFirstResponse = false } = {}) {
     },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     '@/lib/contexts/StoreModulesContext': { useStoreModules: () => ({ installments: true }) },
+    '@/lib/payment-methods': {
+      BONUSCRED_PAYMENT_METHOD: 'BonusCred',
+      isBonusCredEnabledForStore: (id) => Number(id) === 14,
+      isParcelablePaymentMethod: (m) => m === 'Cartão Crédito' || m === 'Cheque-Pré' || m === 'BonusCred',
+    },
     '@/components/modals/EmployeeAuthModal': { default: 'auth' },
     '@/lib/actions/vendas.actions': { finalizarVendaExpress: async fd => { submissions.push(fd); if (loseFirstResponse && submissions.length === 1) throw Error('disconnected'); return { success: false, message: 'synthetic' } } },
   }, { alert: message => alerts.push(message) }).default

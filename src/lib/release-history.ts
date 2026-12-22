@@ -8,7 +8,8 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
-  'Na tela de Etiquetas, foi adicionado o modelo térmico para impressora Zebra GC420t (95×12 mm) com código de barras real, calibração de medidas, geração em PDF ou ZPL e busca de produtos por marca.',
+  'Na Discovery 1, foi adicionada a forma de pagamento BonusCred nas vendas, no recebimento de parcelas, na alteração pelo Livro Caixa e na emissão fiscal (código 03), com parcelamento em até 12x.',
+  'Na tela de Etiquetas, foi adicionado o modelo térmico para impressora Zebra GC420t (95×12 mm) com código de barras real, calibração de medidas, geração em PDF ou ZPL, busca de produtos por marca e geração automática de código para produtos sem código ao adicioná-los à fila.',
   'Na aba WhatsApp das Configurações, a loja pode personalizar a mensagem enviada pelo botão de aviso de óculos pronto nas telas de Entrega, Gaveta, Laboratório, Rastreio e NFC.',
   'A ficha e os cadastros rápidos exibem telefones brasileiros com +55 sem cortar dígitos e preservam números internacionais.',
   'O Portal da Torre identifica exigências e recusas incompatíveis durante a entrevista e pede a correção antes do envio.',

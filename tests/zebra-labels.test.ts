@@ -8,6 +8,11 @@ import {
     LABEL_TEMPLATES,
     LabelItem
 } from '../src/lib/label-generator'
+import {
+    buildSmartBarcodePrefix,
+    computeNextSmartBarcode,
+    isMissingBarcode
+} from '../src/lib/smart-barcode'
 
 const SAMPLE_ITEMS: LabelItem[] = [
     { productName: 'ARMAÇÃO', barcode: 'VZ2559 C4', price: 199.0, ref: 'VZ2559 C4', quantity: 1 },
@@ -127,4 +132,50 @@ test('generateZebraZPL generates valid blocks and caps long product names at 21 
     // Verify long name was shortened to <= 21 characters and uses smaller font
     assert.ok(zpl.includes('^A0N,18,14^FB200,1,0,L^FDPANTHEON RECEITUARIO^FS'))
     assert.ok(!zpl.includes('PANTHEON RECEITUARIO MODELO LONGO'))
+})
+
+test('isMissingBarcode detects empty and placeholder GTIN values', () => {
+    assert.equal(isMissingBarcode(null), true)
+    assert.equal(isMissingBarcode(undefined), true)
+    assert.equal(isMissingBarcode(''), true)
+    assert.equal(isMissingBarcode('   '), true)
+    assert.equal(isMissingBarcode('SEM GTIN'), true)
+    assert.equal(isMissingBarcode('sem gtin'), true)
+    assert.equal(isMissingBarcode('S/ GTIN'), true)
+    assert.equal(isMissingBarcode('12.00000.26.008'), false)
+    assert.equal(isMissingBarcode('VZ2559 C4'), false)
+})
+
+test('buildSmartBarcodePrefix matches system MM.CUSTO.AA. convention', () => {
+    const refDate = new Date(2026, 11, 22) // Dezembro de 2026
+    assert.equal(buildSmartBarcodePrefix(null, refDate), '12.00000.26.')
+    assert.equal(buildSmartBarcodePrefix(0, refDate), '12.00000.26.')
+    assert.equal(buildSmartBarcodePrefix(45.5, refDate), '12.4550.26.')
+    assert.equal(buildSmartBarcodePrefix(19.99, refDate), '12.1999.26.')
+})
+
+test('computeNextSmartBarcode avoids gaps and allocates unique batch codes', () => {
+    const prefix = '12.4550.26.'
+    assert.equal(computeNextSmartBarcode(prefix, []), '12.4550.26.001')
+    assert.equal(
+        computeNextSmartBarcode(prefix, ['12.4550.26.001', '12.4550.26.003']),
+        '12.4550.26.004'
+    )
+
+    const allocated = new Set<string>(['12.4550.26.001'])
+    const batch: string[] = []
+    for (let i = 0; i < 5; i++) {
+        const next = computeNextSmartBarcode(prefix, allocated)
+        assert.equal(allocated.has(next), false)
+        allocated.add(next)
+        batch.push(next)
+    }
+
+    assert.deepEqual(batch, [
+        '12.4550.26.002',
+        '12.4550.26.003',
+        '12.4550.26.004',
+        '12.4550.26.005',
+        '12.4550.26.006'
+    ])
 })

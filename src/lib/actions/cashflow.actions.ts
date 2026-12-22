@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { Database } from '@/lib/database.types'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import { BONUSCRED_PAYMENT_METHOD, isBonusCredEnabledForStore } from '@/lib/payment-methods'
 
 type CaixaDiario = Database['public']['Tables']['caixa_diario']['Row']
 type Movimentacao = Database['public']['Tables']['caixa_movimentacoes']['Row']
@@ -1231,6 +1232,12 @@ export async function alterarFormaPagamento(
     if (![pagamentoId, storeId, authedEmployeeId].every(id => Number.isSafeInteger(id) && id > 0) ||
         !Number.isInteger(parcelas ?? 1) || (parcelas ?? 1) < 1 || (parcelas ?? 1) > 12) {
         return { success: false, message: 'Identificadores ou quantidade de parcelas inválidos.' }
+    }
+    if (novaForma === (typeof BONUSCRED_PAYMENT_METHOD === 'string' ? BONUSCRED_PAYMENT_METHOD : 'BonusCred')) {
+        const allowed = typeof isBonusCredEnabledForStore === 'function' ? isBonusCredEnabledForStore(storeId) : storeId === 14
+        if (!allowed) {
+            return { success: false, message: 'Forma de pagamento indisponível para esta loja.' }
+        }
     }
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()

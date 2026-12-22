@@ -28,6 +28,7 @@ import EmployeeAuthModal from '@/components/modals/EmployeeAuthModal'
 import UpdateCpfModal from '@/components/modals/UpdateCpfModal'
 import type { ImportedReceipt } from '@/lib/imported-receipt'
 import CollapsibleBox from './CollapsibleBox'
+import { BONUSCRED_PAYMENT_METHOD, isBonusCredEnabledForStore } from '@/lib/payment-methods'
 import { getNewInstallmentLateNotice } from '@/lib/actions/installment-late-charges.actions'
 import { InstallmentLateCharges } from '@/components/financeiro/InstallmentLateCharges'
 import { useStoreModules } from '@/lib/contexts/StoreModulesContext'
@@ -215,7 +216,7 @@ function RecebimentoModal({
                         <div>
                             <label className="block text-xs font-bold text-gray-500 mb-1">Forma</label>
                             <select value={forma} onChange={e => setForma(e.target.value)} className="w-full rounded-lg border-gray-300 focus:ring-amber-500 h-[46px]">
-                                <option>Dinheiro</option><option>PIX Remoto</option><option>PIX na maquininha</option><option>Cartão Débito</option><option>Cartão Crédito</option>
+                                <option>Dinheiro</option><option>PIX Remoto</option><option>PIX na maquininha</option><option>Cartão Débito</option><option>Cartão Crédito</option>{isBonusCredEnabledForStore(storeId) && <option>{BONUSCRED_PAYMENT_METHOD}</option>}
                             </select>
                         </div>
                     </div>

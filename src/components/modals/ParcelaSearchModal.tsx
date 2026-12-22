@@ -21,6 +21,7 @@ import {
     type PixInstallmentCharge,
 } from '@/lib/actions/pix-installment.actions'
 import { getPixInstallmentActionLabel } from '@/lib/pix/installment-charge-presentation'
+import { BONUSCRED_PAYMENT_METHOD, isBonusCredEnabledForStore } from '@/lib/payment-methods'
 
 
 const formatCurrency = (val: number) => val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -153,6 +154,10 @@ export default function ParcelaSearchModal({
     const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
     const loadMorePendingRef = useRef(false)
     const receiptAttemptRef = useRef<{ signature: string; key: string } | null>(null)
+
+    const paymentMethods = isBonusCredEnabledForStore(storeId)
+        ? [...PAYMENT_METHODS, BONUSCRED_PAYMENT_METHOD]
+        : PAYMENT_METHODS
 
     const valorTotalRecebido = parseMoney(valorTotalPagoStr)
     const totalFormasRecebimento = recebimentos.reduce(
@@ -670,7 +675,7 @@ export default function ParcelaSearchModal({
                                         <div key={index} className="grid grid-cols-[1fr_120px_32px] gap-2 items-center">
                                             <div className="relative">
                                                 <select value={recebimento.forma_pagamento} onChange={e => setRecebimentos(recebimentos.map((item, itemIndex) => itemIndex === index ? { ...item, forma_pagamento: e.target.value } : item))} className="w-full h-11 bg-white/5 border border-white/10 rounded-lg outline-none font-bold text-slate-200 cursor-pointer appearance-none px-3 text-sm">
-                                                    {PAYMENT_METHODS.map((method) => <option key={method} className="bg-slate-900">{method}</option>)}
+                                                    {paymentMethods.map((method) => <option key={method} className="bg-slate-900">{method}</option>)}
                                                 </select>
                                                 <ArrowDownCircle className="absolute right-3 top-3.5 h-4 w-4 text-slate-500 pointer-events-none" />
                                             </div>

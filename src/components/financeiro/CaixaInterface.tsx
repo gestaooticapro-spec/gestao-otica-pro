@@ -21,6 +21,11 @@ import {
 import RelatorioDateModal from '@/components/modals/RelatorioDateModal'
 import HistoricoCaixaModal from './HistoricoCaixaModal'
 import CalculadoraNotasModal from '@/components/modals/CalculadoraNotasModal'
+import {
+    BONUSCRED_PAYMENT_METHOD,
+    isBonusCredEnabledForStore,
+    isParcelablePaymentMethod,
+} from '@/lib/payment-methods'
 
 const formatCurrency = (val: number) => val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const formatTime = (dateStr: string) => new Date(dateStr).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
@@ -1003,10 +1008,11 @@ export default function CaixaInterface({ initialData, storeId, ultimoFechamento 
                                         <option className="bg-slate-900">Dinheiro</option>
                                         <option className="bg-slate-900">Cartão Débito</option>
                                         <option className="bg-slate-900">Cartão Crédito</option>
+                                        {isBonusCredEnabledForStore(storeId) && <option className="bg-slate-900">{BONUSCRED_PAYMENT_METHOD}</option>}
                                         <option className="bg-slate-900">Cheque-Pré</option>
                                     </select>
                                 </div>
-                                {(novaFormaSelecionada === 'Cartão Crédito' || novaFormaSelecionada === 'Cheque-Pré') && (
+                                {isParcelablePaymentMethod(novaFormaSelecionada) && (
                                     <div>
                                         <label className={labelStyle}>Quantidade de Parcelas</label>
                                         <select

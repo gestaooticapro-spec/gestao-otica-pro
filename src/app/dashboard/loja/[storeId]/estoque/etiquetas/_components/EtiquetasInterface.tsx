@@ -15,11 +15,13 @@ import {
     addMultipleToLabelQueue,
     addToLabelQueue,
     clearLabelQueue,
+    generateBarcodeForQueueProduct,
     removeFromLabelQueue,
     searchProductsForLabels,
     updateLabelQuantity
 } from '@/lib/actions/labels.actions'
 import { LABEL_TEMPLATES } from '@/lib/label-generator'
+import { isMissingBarcode } from '@/lib/smart-barcode'
 
 type Suggestion = {
     product_id: number
@@ -168,7 +170,18 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions,
         const qty = Math.max(1, Math.floor(searchQuantities[product.id] ?? Math.max(1, product.estoque_atual)))
         startTransition(async () => {
             const result = await addToLabelQueue(storeId, product.id, null, qty)
-            if (result.success) router.refresh()
+            if (result.success) {
+                if (result.generatedBarcode) {
+                    setSearchResults(prev => prev.map(item =>
+                        item.id === product.id
+                            ? { ...item, codigo_barras: result.generatedBarcode || item.codigo_barras }
+                            : item
+                    ))
+                }
+                router.refresh()
+            } else {
+                alert(result.message)
+            }
         })
     }
 
@@ -185,8 +198,37 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions,
 
         startTransition(async () => {
             const result = await addMultipleToLabelQueue(storeId, pendingItems)
-            if (result.success) router.refresh()
-            else alert(result.message)
+            if (result.success) {
+                if (result.generatedBarcodes && Object.keys(result.generatedBarcodes).length > 0) {
+                    const generated = result.generatedBarcodes
+                    setSearchResults(prev => prev.map(item =>
+                        generated[item.id]
+                            ? { ...item, codigo_barras: generated[item.id] }
+                            : item
+                    ))
+                }
+                router.refresh()
+            } else {
+                alert(result.message)
+            }
+        })
+    }
+
+    const handleGenerateQueueBarcode = async (productId: number) => {
+        startTransition(async () => {
+            const result = await generateBarcodeForQueueProduct(storeId, productId)
+            if (result.success) {
+                if (result.generatedBarcode) {
+                    setSearchResults(prev => prev.map(item =>
+                        item.id === productId
+                            ? { ...item, codigo_barras: result.generatedBarcode || item.codigo_barras }
+                            : item
+                    ))
+                }
+                router.refresh()
+            } else {
+                alert(result.message)
+            }
         })
     }
 
@@ -305,14 +347,20 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions,
                                                 <p className="text-[10px] text-slate-500 truncate">{item.variant_name}</p>
                                             )}
                                             <div className="flex items-center gap-2 mt-1">
-                                                {item.product_barcode ? (
+                                                {!isMissingBarcode(item.product_barcode) ? (
                                                     <span className="text-[9px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded font-mono">
                                                         {item.product_barcode}
                                                     </span>
                                                 ) : (
-                                                    <span className="text-[9px] bg-amber-500/10 text-amber-400 border border-amber-500/20 px-1.5 py-0.5 rounded flex items-center gap-1">
-                                                        <AlertTriangle className="h-2.5 w-2.5" /> Sem código
-                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleGenerateQueueBarcode(item.product_id)}
+                                                        disabled={isPending}
+                                                        className="text-[9px] bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/25 px-1.5 py-0.5 rounded flex items-center gap-1 transition-colors disabled:opacity-50"
+                                                        title="Gerar e salvar um código de barras interno para este produto"
+                                                    >
+                                                        <AlertTriangle className="h-2.5 w-2.5" /> Sem código · Gerar
+                                                    </button>
                                                 )}
                                                 {item.product_ref && (
                                                     <span className="text-[9px] text-slate-600">Ref: {item.product_ref}</span>
@@ -630,9 +678,18 @@ export default function EtiquetasInterface({ storeId, initialQueue, suggestions,
                                                     {prod.marca && (
                                                         <span className="text-teal-300/80 font-semibold">{prod.marca}</span>
                                                     )}
-                                                    {(prod.codigo_barras || prod.referencia) && (
+                                                    {!isMissingBarcode(prod.codigo_barras) ? (
                                                         <span className="font-mono text-slate-500">
-                                                            {prod.codigo_barras || prod.referencia}
+                                                            {prod.codigo_barras}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-[9px] bg-amber-500/10 text-amber-300 border border-amber-500/20 px-1.5 py-0.5 rounded">
+                                                            Sem código (gera ao adicionar)
+                                                        </span>
+                                                    )}
+                                                    {prod.referencia && (
+                                                        <span className="font-mono text-slate-600">
+                                                            Ref: {prod.referencia}
                                                         </span>
                                                     )}
                                                     <span className="text-slate-400">

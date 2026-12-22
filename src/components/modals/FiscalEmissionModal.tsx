@@ -156,6 +156,7 @@ export default function FiscalEmissionModal({
                 'PIX': '17',
                 'Dinheiro': '01',
                 'Cartão Crédito': '03',
+                'BonusCred': '03',
                 'Cartão Débito': '04',
                 'Cheque': '02',
                 'Crédito Loja': '05',

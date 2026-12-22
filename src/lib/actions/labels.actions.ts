@@ -5,6 +5,11 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient, getProfileByAdmin } from '@/lib/supabase/admin'
 import { revalidatePath } from 'next/cache'
 import { isStoreModuleEnabledForStore } from '@/lib/store-modules.server'
+import {
+    buildSmartBarcodePrefix,
+    computeNextSmartBarcode,
+    isMissingBarcode
+} from '@/lib/smart-barcode'
 
 export type LabelQueueItem = {
     id: number
@@ -22,6 +27,8 @@ export type LabelQueueItem = {
 export type LabelActionResult = {
     success: boolean
     message: string
+    generatedBarcode?: string | null
+    generatedBarcodes?: Record<number, string>
 }
 
 export type LabelSearchProduct = {
@@ -57,24 +64,119 @@ async function getAuthorizedLabelContext(storeId: number): Promise<
     return { ok: true, admin: createAdminClient(), profile }
 }
 
+async function ensureProductBarcode(
+    admin: ReturnType<typeof createAdminClient>,
+    storeId: number,
+    tenantId: string,
+    productId: number,
+    batchAllocatedCodes?: Set<string>
+): Promise<
+    | { ok: true; barcode: string; generated: boolean }
+    | { ok: false; message: string }
+> {
+    const { data: product, error: productError } = await (admin.from('products') as any)
+        .select('id, codigo_barras, preco_custo')
+        .eq('id', productId)
+        .eq('store_id', storeId)
+        .eq('tenant_id', tenantId)
+        .maybeSingle()
+
+    if (productError) {
+        console.error('Erro ao verificar código do produto:', productError)
+        return { ok: false, message: productError.message }
+    }
+
+    if (!product) {
+        return { ok: false, message: 'Produto não encontrado nesta loja.' }
+    }
+
+    if (!isMissingBarcode(product.codigo_barras)) {
+        return {
+            ok: true,
+            barcode: String(product.codigo_barras).trim(),
+            generated: false
+        }
+    }
+
+    const prefix = buildSmartBarcodePrefix(product.preco_custo)
+    const { data: existingRows, error: existingError } = await (admin.from('products') as any)
+        .select('codigo_barras')
+        .eq('store_id', storeId)
+        .ilike('codigo_barras', `${prefix}%`)
+
+    if (existingError) {
+        console.error('Erro ao consultar sequência de códigos:', existingError)
+        return { ok: false, message: existingError.message }
+    }
+
+    const usedCodes = new Set<string>()
+    for (const row of (existingRows || []) as Array<{ codigo_barras: string | null }>) {
+        if (row.codigo_barras) usedCodes.add(row.codigo_barras)
+    }
+    if (batchAllocatedCodes) {
+        for (const code of batchAllocatedCodes) {
+            usedCodes.add(code)
+        }
+    }
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+        const candidate = computeNextSmartBarcode(prefix, usedCodes)
+        const { error: updateError } = await (admin.from('products') as any)
+            .update({ codigo_barras: candidate })
+            .eq('id', productId)
+            .eq('store_id', storeId)
+            .eq('tenant_id', tenantId)
+
+        if (!updateError) {
+            if (batchAllocatedCodes) batchAllocatedCodes.add(candidate)
+            return { ok: true, barcode: candidate, generated: true }
+        }
+
+        if (updateError.code === '23505') {
+            usedCodes.add(candidate)
+            continue
+        }
+
+        console.error('Erro ao salvar código gerado:', updateError)
+        return { ok: false, message: updateError.message }
+    }
+
+    return { ok: false, message: 'Não foi possível gerar um código único para o produto.' }
+}
+
+export async function generateBarcodeForQueueProduct(
+    storeId: number,
+    productId: number
+): Promise<LabelActionResult> {
+    const context = await getAuthorizedLabelContext(storeId)
+    if (!context.ok) return { success: false, message: context.message }
+
+    const { admin, profile } = context
+    const ensured = await ensureProductBarcode(admin, storeId, profile.tenant_id, productId)
+    if (!ensured.ok) return { success: false, message: ensured.message }
+
+    revalidatePath(`/dashboard/loja/${storeId}/estoque/etiquetas`)
+    return {
+        success: true,
+        message: ensured.generated
+            ? `Código gerado: ${ensured.barcode}`
+            : `Produto já possui código: ${ensured.barcode}`,
+        generatedBarcode: ensured.generated ? ensured.barcode : null
+    }
+}
+
 export async function addToLabelQueue(
     storeId: number,
     productId: number,
     variantId: number | null,
     quantity: number = 1
 ): Promise<LabelActionResult> {
-    if (!(await isStoreModuleEnabledForStore(storeId, 'labels'))) {
-        return { success: false, message: 'Modulo de etiquetas desativado para esta loja.' }
-    }
+    const context = await getAuthorizedLabelContext(storeId)
+    if (!context.ok) return { success: false, message: context.message }
 
-    const supabase = createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return { success: false, message: 'Usuário não autenticado.' }
-
-    const profile = await getProfileByAdmin(user.id) as any
-    if (!profile) return { success: false, message: 'Perfil não encontrado.' }
-
-    const admin = createAdminClient()
+    const { admin, profile } = context
+    const ensured = await ensureProductBarcode(admin, storeId, profile.tenant_id, productId)
+    if (!ensured.ok) return { success: false, message: ensured.message }
 
     // Check if item already exists in queue
     let query = (admin.from('label_queue') as any)
@@ -112,7 +214,13 @@ export async function addToLabelQueue(
     }
 
     revalidatePath(`/dashboard/loja/${storeId}/estoque/etiquetas`)
-    return { success: true, message: `${quantity} etiqueta(s) adicionada(s) à fila.` }
+    return {
+        success: true,
+        message: ensured.generated
+            ? `${quantity} etiqueta(s) adicionada(s) com novo código ${ensured.barcode}.`
+            : `${quantity} etiqueta(s) adicionada(s) à fila.`,
+        generatedBarcode: ensured.generated ? ensured.barcode : null
+    }
 }
 
 export async function removeFromLabelQueue(itemId: number, storeId: number): Promise<LabelActionResult> {
@@ -403,10 +511,24 @@ export async function addMultipleToLabelQueue(
     }
 
     const { admin, profile } = context
+    const batchAllocatedCodes = new Set<string>()
+    const generatedBarcodes: Record<number, string> = {}
     let totalLabels = 0
 
     for (const item of validItems) {
         const quantity = Math.floor(item.quantity)
+        const ensured = await ensureProductBarcode(
+            admin,
+            storeId,
+            profile.tenant_id,
+            item.productId,
+            batchAllocatedCodes
+        )
+        if (!ensured.ok) return { success: false, message: ensured.message }
+        if (ensured.generated) {
+            generatedBarcodes[item.productId] = ensured.barcode
+        }
+
         let query = (admin.from('label_queue') as any)
             .select('id, quantity')
             .eq('store_id', storeId)
@@ -446,9 +568,13 @@ export async function addMultipleToLabelQueue(
         totalLabels += quantity
     }
 
+    const generatedCount = Object.keys(generatedBarcodes).length
     revalidatePath(`/dashboard/loja/${storeId}/estoque/etiquetas`)
     return {
         success: true,
-        message: `${validItems.length} produto(s) (${totalLabels} etiqueta(s)) adicionado(s) à fila.`
+        message: generatedCount > 0
+            ? `${validItems.length} produto(s) (${totalLabels} etiqueta(s)) adicionado(s) à fila (${generatedCount} novo(s) código(s) gerado(s)).`
+            : `${validItems.length} produto(s) (${totalLabels} etiqueta(s)) adicionado(s) à fila.`,
+        generatedBarcodes
     }
 }

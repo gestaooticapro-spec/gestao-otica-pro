@@ -30,6 +30,11 @@ import { closeOpenServiceOrdersForVenda } from '@/lib/actions/service-order-canc
 import { getInstallmentOutstanding } from '@/lib/installment-balance'
 import { shouldStampGroupedReceipt } from '@/lib/receipt-reprint'
 import { isSicrediPilotStoreCnpj } from '@/lib/pix/sicredi-availability'
+import {
+  BONUSCRED_PAYMENT_METHOD,
+  isBonusCredEnabledForStore,
+  isParcelablePaymentMethod,
+} from '@/lib/payment-methods'
 import { documentDigits } from '@/lib/customer-document'
 import { getExpressPaymentError } from '@/lib/express-payment'
 import { formatExpressCpfNote } from '@/lib/express-attempt-body'
@@ -2015,6 +2020,9 @@ export async function addPagamento(
   }
 
   const { venda_id, idempotency_key, ...pagamentoData } = validatedFields.data
+  if (pagamentoData.forma_pagamento === BONUSCRED_PAYMENT_METHOD && !isBonusCredEnabledForStore(store_id)) {
+    return { success: false, message: 'Forma de pagamento indisponível para esta loja.' }
+  }
   const isWalletPayment = pagamentoData.forma_pagamento === 'Crédito em Loja'
   if (isWalletPayment && !idempotency_key) {
     return { success: false, message: 'Reabra o pagamento para iniciar uma tentativa identificada.' }
@@ -2079,7 +2087,7 @@ export async function addPagamento(
 
     // 2. NOVO: Se for Cartão Crédito ou Cheque-Pré, lançar no Contas a Receber
     const forma = pagamentoData.forma_pagamento;
-    if (forma === 'Cartão Crédito' || forma === 'Cheque-Pré') {
+    if (isParcelablePaymentMethod(forma)) {
       const qtdParcelas = pagamentoData.parcelas;
       const valorTotal = pagamentoData.valor_pago;
 
@@ -3664,6 +3672,9 @@ export async function receberParcela(prevState: any, formData: FormData) {
   }
 
   const recebimentos = data.recebimentos || [{ forma_pagamento: data.forma_pagamento, valor: data.valor_pago_total }]
+  if (recebimentos.some((r) => r.forma_pagamento === BONUSCRED_PAYMENT_METHOD) && !isBonusCredEnabledForStore(data.store_id)) {
+    return { success: false, message: 'Forma de pagamento indisponível para esta loja.' }
+  }
   const idempotencyKey = data.idempotency_key || randomUUID()
   const totalRecebimentos = recebimentos.reduce((total, recebimento) => total + recebimento.valor, 0)
   if (Math.abs(totalRecebimentos - data.valor_pago_total) > 0.01) {
@@ -3752,6 +3763,9 @@ async function receberParcelaLegacy(prevState: any, formData: FormData) {
   // Mantive os nomes originais das suas variáveis aqui para não mudar a lógica abaixo
   const { parcela_id, venda_id, store_id, employee_id, valor_original, valor_pago_total, valor_juros, forma_pagamento, estrategia, data_pagamento } = validated.data
   const recebimentos = validated.data.recebimentos || [{ forma_pagamento, valor: valor_pago_total }]
+  if (recebimentos.some((r) => r.forma_pagamento === BONUSCRED_PAYMENT_METHOD) && !isBonusCredEnabledForStore(store_id)) {
+    return { success: false, message: 'Forma de pagamento indisponível para esta loja.' }
+  }
   const totalRecebimentos = recebimentos.reduce((total, recebimento) => total + recebimento.valor, 0)
   if (Math.abs(totalRecebimentos - valor_pago_total) > 0.01) {
     return { success: false, message: 'A soma das formas de recebimento difere do total informado.' }
@@ -4365,6 +4379,9 @@ export async function finalizarVendaExpress(formData: FormData) {
   }
   if (!(await isStoreModuleEnabledForStore(storeId, 'quickSale'))) {
     return { success: false, message: 'Modulo de venda rapida desativado para esta loja.' }
+  }
+  if (rawPagamento?.forma === BONUSCRED_PAYMENT_METHOD && !isBonusCredEnabledForStore(storeId)) {
+    return { success: false, message: 'Forma de pagamento indisponível para esta loja.' }
   }
 
   const tenantId = (profile as { tenant_id?: string } | null)?.tenant_id
