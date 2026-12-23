@@ -210,6 +210,10 @@ export async function updateStoreProfile(
             ? certificatePasswordRaw
             : null
 
+        if (certificateFile && !certificatePassword) {
+            return { success: false, message: 'Informe a senha do certificado digital para enviá-lo.' }
+        }
+
         if (updateData.cnpj) {
             const syncResult = await syncStoreFiscalData(
                 { ...currentStore, ...updateData, cnpj: updateData.cnpj },
@@ -232,9 +236,7 @@ export async function updateStoreProfile(
 
             if (syncResult.thumbprint) {
                 updateData.certificate_thumbprint = syncResult.thumbprint
-                updateData.certificate_valid_until = syncResult.valid_until
-            } else if (!syncResult.success) {
-                console.error('Erro na sincronização fiscal:', syncResult.results)
+                updateData.certificate_valid_until = syncResult.valid_until ?? null
             }
         }
 

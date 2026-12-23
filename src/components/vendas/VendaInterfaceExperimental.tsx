@@ -24,7 +24,7 @@ import ListaItens from '@/components/vendas/ListaItens'
 import ListaPagamentos from '@/components/vendas/ListaPagamentos'
 import ResumoFinanceiro from '@/components/vendas/ResumoFinanceiro'
 import VendaActions from '@/components/vendas/VendaActions'
-import { saveServiceOrder, updateVendaExperimentalFields, type SaveSOResult } from '@/lib/actions/vendas.actions'
+import { saveServiceOrder, updateVendaExperimentalFields, updateVendaIndicatedBy, type SaveSOResult } from '@/lib/actions/vendas.actions'
 import { useManualPrescription } from '@/lib/hooks/use-manual-prescription'
 import { prescriptionFields, type ManualPrescription } from '@/lib/manual-prescriptions'
 import { toast } from 'sonner'
@@ -38,7 +38,8 @@ import { useStoreModules } from '@/lib/contexts/StoreModulesContext'
 import { currentPathWithSearch, withReturnTo } from '@/lib/return-navigation'
 import { DegreeInput } from '@/components/ui/DegreeInput'
 import { StoreSettings } from '@/lib/store-modules'
-import { formatIndicatedByForDisplay } from '@/lib/tenant-features'
+import { useTenantFeatures } from '@/lib/contexts/TenantFeaturesContext'
+import { INDICATED_BY_MAX_LENGTH, formatIndicatedByForDisplay, normalizeIndicatedByName, parseIndicatedByInlineValue } from '@/lib/tenant-features'
 import { getPixSaleCharge, type PixSaleCharge } from '@/lib/actions/pix-sale.actions'
 
 import { Database } from '@/lib/database.types'
@@ -848,6 +849,7 @@ export default function VendaInterfaceExperimental({
     const pathname = usePathname()
     const searchParams = useSearchParams()
     const modules = useStoreModules()
+    const tenantFeatures = useTenantFeatures()
     const { preference } = useBackgroundPreference();
     const isCarneQuitado = financiamento
         ? financiamento.financiamento_parcelas.every((parcela) => parcela.status === 'Pago')
@@ -871,6 +873,23 @@ export default function VendaInterfaceExperimental({
     const [nfEmitida, setNfEmitida] = useState(Boolean(venda.nf_emitida))
     const [isSavingObs, setIsSavingObs] = useState(false)
     const savedObsGeral = venda.obs_geral?.trim() || ''
+
+    const canEditIndicatedBy =
+        tenantFeatures.indicated_by_enabled &&
+        venda.status === 'Em Aberto' &&
+        venda.is_historical_import !== true
+    const [indicatedByStatus, setIndicatedByStatus] = useState<'informed' | 'none_explicit' | null>(
+        venda.indicado_por_status ?? null
+    )
+    const [indicatedByName, setIndicatedByName] = useState<string | null>(
+        venda.indicado_por ?? null
+    )
+    const [isEditingIndicatedBy, setIsEditingIndicatedBy] = useState(false)
+    const [indicatedByDraft, setIndicatedByDraft] = useState('')
+    const [isSavingIndicatedBy, setIsSavingIndicatedBy] = useState(false)
+    const indicatedByInputRef = useRef<HTMLInputElement | null>(null)
+    const cancelIndicatedByRef = useRef(false)
+    const savingIndicatedByRef = useRef(false)
 
     const vendedorNome = employee?.full_name || 'N/A'
     const employeeIdFinanceiro = employee?.id || 0
@@ -917,6 +936,24 @@ export default function VendaInterfaceExperimental({
     useEffect(() => {
         setNfEmitida(Boolean(venda.nf_emitida))
     }, [venda.id, venda.nf_emitida])
+
+    useEffect(() => {
+        setIndicatedByStatus(venda.indicado_por_status ?? null)
+        setIndicatedByName(venda.indicado_por ?? null)
+    }, [venda.id, venda.indicado_por_status, venda.indicado_por])
+
+    useEffect(() => {
+        if (!canEditIndicatedBy && isEditingIndicatedBy) {
+            setIsEditingIndicatedBy(false)
+        }
+    }, [canEditIndicatedBy, isEditingIndicatedBy])
+
+    useEffect(() => {
+        if (isEditingIndicatedBy && indicatedByInputRef.current) {
+            indicatedByInputRef.current.focus()
+            indicatedByInputRef.current.select()
+        }
+    }, [isEditingIndicatedBy])
 
     useEffect(() => {
         let cancelled = false
@@ -997,6 +1034,65 @@ export default function VendaInterfaceExperimental({
             toast.error("Erro ao salvar observação")
         }
         setIsSavingObs(false)
+    }
+
+    const handleStartEditIndicatedBy = () => {
+        if (!canEditIndicatedBy || isSavingIndicatedBy) return
+        cancelIndicatedByRef.current = false
+        setIndicatedByDraft(indicatedByStatus === 'informed' ? (indicatedByName || '') : '')
+        setIsEditingIndicatedBy(true)
+    }
+
+    const handleCommitIndicatedBy = async () => {
+        if (cancelIndicatedByRef.current) {
+            cancelIndicatedByRef.current = false
+            setIsEditingIndicatedBy(false)
+            return
+        }
+        if (savingIndicatedByRef.current) return
+
+        const next = parseIndicatedByInlineValue(indicatedByDraft)
+        const currentNormalized = normalizeIndicatedByName(indicatedByName)
+        if (indicatedByStatus === next.status && currentNormalized === (next.name ?? null)) {
+            setIsEditingIndicatedBy(false)
+            return
+        }
+
+        savingIndicatedByRef.current = true
+        setIsSavingIndicatedBy(true)
+        setIsEditingIndicatedBy(false)
+        try {
+            const res = await updateVendaIndicatedBy(venda.id, venda.store_id, indicatedByDraft)
+            if (res.success && res.data) {
+                setIndicatedByStatus(res.data.indicado_por_status)
+                setIndicatedByName(res.data.indicado_por)
+                toast.success(res.message)
+                await onDataReload()
+            } else {
+                toast.error(res.message || 'Erro ao salvar "Indicado por".')
+            }
+        } catch {
+            toast.error('Erro ao salvar "Indicado por".')
+        } finally {
+            setIsSavingIndicatedBy(false)
+            savingIndicatedByRef.current = false
+        }
+    }
+
+    const handleIndicatedByKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+        if (event.key === 'Enter') {
+            event.preventDefault()
+            if (event.nativeEvent.isComposing || event.keyCode === 229) {
+                return
+            }
+            event.currentTarget.blur()
+            return
+        }
+        if (event.key === 'Escape') {
+            event.preventDefault()
+            cancelIndicatedByRef.current = true
+            setIsEditingIndicatedBy(false)
+        }
     }
 
     const handleNFCeSuccess = async (environment: 'production' | 'homologation') => {
@@ -1081,12 +1177,49 @@ export default function VendaInterfaceExperimental({
                         <Briefcase className="h-3.5 w-3.5 text-slate-500" />
                         <span className="truncate max-w-[120px]">{vendedorNome}</span>
                     </div>
-                    {(venda.indicado_por_status || venda.indicado_por) && (
-                        <div className="hidden md:flex items-center gap-1.5 text-cyan-200 bg-cyan-500/10 px-3 py-1.5 rounded-lg border border-cyan-500/20 backdrop-blur-md" title="Indicado por">
-                            <span className="text-[10px] font-black uppercase tracking-wider text-cyan-400">Indicado:</span>
-                            <span className="truncate max-w-[150px] font-bold">
-                                {formatIndicatedByForDisplay(venda.indicado_por_status, venda.indicado_por, 'detail')}
-                            </span>
+                    {Boolean(indicatedByStatus || indicatedByName || canEditIndicatedBy) && (
+                        <div className="hidden md:flex items-center gap-1.5 text-cyan-200 bg-cyan-500/10 px-3 py-1.5 rounded-lg border border-cyan-500/20 backdrop-blur-md" title={canEditIndicatedBy ? 'Clique para editar quem indicou (deixe vazio para Não houve indicação)' : 'Indicado por'}>
+                            {isEditingIndicatedBy ? (
+                                <>
+                                    <label htmlFor="venda-indicated-by-input" className="text-[10px] font-black uppercase tracking-wider text-cyan-400">
+                                        Indicado:
+                                    </label>
+                                    <input
+                                        id="venda-indicated-by-input"
+                                        ref={indicatedByInputRef}
+                                        type="text"
+                                        value={indicatedByDraft}
+                                        onChange={(e) => setIndicatedByDraft(e.target.value)}
+                                        onBlur={handleCommitIndicatedBy}
+                                        onKeyDown={handleIndicatedByKeyDown}
+                                        maxLength={INDICATED_BY_MAX_LENGTH}
+                                        placeholder="Vazio = não houve indicação"
+                                        className="w-[170px] bg-slate-950/70 text-cyan-100 text-xs font-bold px-2 py-0.5 rounded border border-cyan-400/50 focus:outline-none focus:ring-1 focus:ring-cyan-400 placeholder:font-normal placeholder:text-cyan-300/40"
+                                    />
+                                </>
+                            ) : (
+                                <>
+                                    <span className="text-[10px] font-black uppercase tracking-wider text-cyan-400">Indicado:</span>
+                                    {canEditIndicatedBy ? (
+                                        <button
+                                            type="button"
+                                            onClick={handleStartEditIndicatedBy}
+                                            disabled={isSavingIndicatedBy}
+                                            title="Clique para editar quem indicou (deixe vazio para Não houve indicação)"
+                                            className="truncate max-w-[160px] font-bold text-left hover:underline underline-offset-2 cursor-pointer disabled:opacity-60 flex items-center gap-1"
+                                        >
+                                            {isSavingIndicatedBy && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
+                                            <span className="truncate">
+                                                {formatIndicatedByForDisplay(indicatedByStatus, indicatedByName, 'detail')}
+                                            </span>
+                                        </button>
+                                    ) : (
+                                        <span className="truncate max-w-[150px] font-bold">
+                                            {formatIndicatedByForDisplay(indicatedByStatus, indicatedByName, 'detail')}
+                                        </span>
+                                    )}
+                                </>
+                            )}
                         </div>
                     )}
                     {/* Toggle de Fundo (No Header) */}

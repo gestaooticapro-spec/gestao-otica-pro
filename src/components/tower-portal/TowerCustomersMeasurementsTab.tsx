@@ -336,8 +336,8 @@ export default function TowerCustomersMeasurementsTab({ storeName, initialCustom
                             <Metric label="Aro Horizontal" value={formatMm(m.frontMeasurements.horizontal)} />
                             <Metric label="Aro Vertical" value={formatMm(m.frontMeasurements.vertical)} />
                             <Metric label="Diagonal" value={formatMm(m.frontMeasurements.diagonal)} />
-                            <Metric label="Diametro OD" value={formatMm(m.frontMeasurements.diamOD)} />
-                            <Metric label="Diametro OE" value={formatMm(m.frontMeasurements.diamOE)} />
+                            {m.frontMeasurements.diamOD != null && <Metric label="Diametro OD" value={formatMm(m.frontMeasurements.diamOD)} />}
+                            {m.frontMeasurements.diamOE != null && <Metric label="Diametro OE" value={formatMm(m.frontMeasurements.diamOE)} />}
                             <Metric label="Palpebra OD" value={formatMm(m.frontMeasurements.palpebraOD)} />
                             <Metric label="Palpebra OE" value={formatMm(m.frontMeasurements.palpebraOE)} />
                             <Metric label="Dist. Vertice" value={formatMm(m.profileMeasurements.vertexDistance)} />
@@ -381,8 +381,8 @@ export default function TowerCustomersMeasurementsTab({ storeName, initialCustom
             <p><strong>Horizontal:</strong> {formatMm(printingMeasurement.frontMeasurements.horizontal)}</p>
             <p><strong>Vertical:</strong> {formatMm(printingMeasurement.frontMeasurements.vertical)}</p>
             <p><strong>Diagonal:</strong> {formatMm(printingMeasurement.frontMeasurements.diagonal)}</p>
-            <p><strong>Diametro OD:</strong> {formatMm(printingMeasurement.frontMeasurements.diamOD)}</p>
-            <p><strong>Diametro OE:</strong> {formatMm(printingMeasurement.frontMeasurements.diamOE)}</p>
+            {printingMeasurement.frontMeasurements.diamOD != null && <p><strong>Diametro OD:</strong> {formatMm(printingMeasurement.frontMeasurements.diamOD)}</p>}
+            {printingMeasurement.frontMeasurements.diamOE != null && <p><strong>Diametro OE:</strong> {formatMm(printingMeasurement.frontMeasurements.diamOE)}</p>}
             <p><strong>Palpebra OD:</strong> {formatMm(printingMeasurement.frontMeasurements.palpebraOD)}</p>
             <p><strong>Palpebra OE:</strong> {formatMm(printingMeasurement.frontMeasurements.palpebraOE)}</p>
             <p><strong>Dist. Vertice:</strong> {formatMm(printingMeasurement.profileMeasurements.vertexDistance)}</p>

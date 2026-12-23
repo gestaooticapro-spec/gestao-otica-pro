@@ -59,9 +59,20 @@ const destinations: DestinationDefinition[] = [
   { id: 'fiscal', label: 'Fiscal', path: '/fiscal', roles: managers, module: 'fiscal' },
 ]
 
-export function getUsageDestinations(storeId: number, role: UsageRole, settings: StoreSettings | null): UsageDestination[] {
+export function getUsageDestinations(
+  storeId: number,
+  role: UsageRole,
+  settings: StoreSettings | null,
+  options?: { dailyClosingEnabled?: boolean }
+): UsageDestination[] {
   const modules = getStoreModules(settings)
-  return destinations
+  const effectiveDestinations: DestinationDefinition[] = options?.dailyClosingEnabled === true
+    ? [
+        ...destinations,
+        { id: 'fechamento-diario', label: 'Fechamento Diário', path: '/financeiro/fechamento-diario', roles: storeTeam },
+      ]
+    : destinations
+  return effectiveDestinations
     .filter(item => item.roles.includes(role) && (!item.module || modules[item.module]))
     .map(item => 'path' in item
       ? { id: item.id, label: item.label, kind: 'page', href: `/dashboard/loja/${storeId}${item.path}` }
@@ -231,9 +242,12 @@ export function resolveSalePaymentGuidance(input: {
       relatorios: 'administração ou gerência',
       configuracao: 'administração ou gerência',
     }
+    const ownCommissionNote = restrictedScreen === 'comissoes'
+      ? '\n\nPara consultar apenas as **próprias** comissões por mês, qualquer funcionário ativo pode usar **Loja Vazia → Comissão** (no fim do card Financeiro) e informar o próprio PIN na janela do sistema. Nunca informe o PIN aqui na conversa.'
+      : ''
     return {
       destinationIds: [],
-      answer: `${labels[restrictedScreen]} não está disponível neste acesso.\n\nQuem pode abrir é ${owners[restrictedScreen]}. Se o menu não aparece, não procure outro caminho e não use o Livro Caixa para substituir estoque, pagamento ou parcela.\n\nPeça a uma pessoa com esse acesso. Se a tela some mesmo para quem deveria vê-la, a gerência confere **Configuração → Recursos** e o perfil.`,
+      answer: `${labels[restrictedScreen]} não está disponível neste acesso.\n\nQuem pode abrir é ${owners[restrictedScreen]}. Se o menu não aparece, não procure outro caminho e não use o Livro Caixa para substituir estoque, pagamento ou parcela.\n\nPeça a uma pessoa com esse acesso. Se a tela some mesmo para quem deveria vê-la, a gerência confere **Configuração → Recursos** e o perfil.${ownCommissionNote}`,
     }
   }
 

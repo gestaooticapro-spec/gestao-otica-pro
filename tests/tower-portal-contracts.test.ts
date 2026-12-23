@@ -72,6 +72,13 @@ test('formatMeasurementsForClipboard gera ficha tecnica legivel para colar em ER
     attentionCodes: ['low_fitting_height'],
   })
 
+  assert.match(text, /Diametro OD: 68.0 mm/)
+  const current = formatMeasurementsForClipboard({
+    customerName: 'Teste', lensMode: 'multifocal', referenceMm: 69.5,
+    frontMeasurements: { diagonal: 53 }, profileMeasurements: {}, attentionCodes: [],
+  })
+  assert.match(current, /Diagonal: 53\.0 mm/)
+  assert.doesNotMatch(current, /Diametro/)
   assert.match(text, /Cliente: Maria Clara/)
   assert.match(text, /Modo: Multifocal \(Ref\. 54\.0 mm\)/)
   assert.match(text, /DP: 63\.5 mm \| DNP OD: 31\.8 mm \| DNP OE: 31\.7 mm/)

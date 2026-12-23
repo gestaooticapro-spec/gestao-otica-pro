@@ -1,7 +1,7 @@
 'use client';
 
 import LabSettings from '@/components/laboratorio/LabSettings'
-import { useState, useEffect, useId, useTransition } from 'react';
+import { useState, useEffect, useId, useRef, useTransition } from 'react';
 import {
     Users, Plus, Save, Power, Loader2, Lock, User, KeyRound, Eye, EyeOff, Mail,
     ShieldCheck, Briefcase, Wrench, BadgeCheck, Percent, CheckCircle2,
@@ -122,6 +122,8 @@ function StoreDataForm({ storeId }: { storeId: number }) {
     const [logoFile, setLogoFile] = useState<File | null>(null)
     const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null)
     const [isLogoSaving, startLogoTransition] = useTransition()
+    const certFileInputRef = useRef<HTMLInputElement | null>(null)
+    const certPasswordInputRef = useRef<HTMLInputElement | null>(null)
 
     const maskCep = (value: string) => {
         const digits = value.replace(/\D/g, '').slice(0, 8)
@@ -264,8 +266,18 @@ function StoreDataForm({ storeId }: { storeId: number }) {
             formData.set('state', nextStateUf)
             formData.set('codigo_municipio_ibge', nextCodigoMunicipioIbge)
             const res = await updateStoreProfile(null, formData)
-            if (res.success) alert(res.message)
-            else alert("Erro: " + res.message)
+            if (res.success) {
+                const refreshed = await getStoreProfile(storeId)
+                if (refreshed) {
+                    setData(refreshed as StoreData)
+                }
+                if (certFileInputRef.current) certFileInputRef.current.value = ''
+                if (certPasswordInputRef.current) certPasswordInputRef.current.value = ''
+                router.refresh()
+                alert(res.message)
+            } else {
+                alert("Erro: " + res.message)
+            }
         })
     }
 
@@ -593,7 +605,7 @@ function StoreDataForm({ storeId }: { storeId: number }) {
                                                 <CheckCircle2 className="h-3 w-3" /> Configurado
                                             </p>
                                             <p className="text-[10px] text-slate-500">
-                                                Válido até: {data.certificate_valid_until ? new Date(data.certificate_valid_until).toLocaleDateString() : 'N/A'}
+                                                Válido até: {data.certificate_valid_until ? new Date(data.certificate_valid_until).toLocaleDateString('pt-BR') : 'N/A'}
                                             </p>
                                         </div>
                                     ) : (
@@ -605,11 +617,11 @@ function StoreDataForm({ storeId }: { storeId: number }) {
                             <div className="space-y-3 pt-3 border-t border-sky-500/20">
                                 <div>
                                     <label className={labelStyle}>Arquivo .PFX ou .P12</label>
-                                    <input type="file" name="certificate_file" accept=".pfx,.p12" className="block w-full text-xs text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-sky-500/20 file:text-sky-300 hover:file:bg-sky-500/30 transition-all cursor-pointer" />
+                                    <input ref={certFileInputRef} type="file" name="certificate_file" accept=".pfx,.p12" className="block w-full text-xs text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-sky-500/20 file:text-sky-300 hover:file:bg-sky-500/30 transition-all cursor-pointer" />
                                 </div>
                                 <div>
                                     <label className={labelStyle}>Senha do Certificado</label>
-                                    <input name="certificate_password" type="password" className={inputStyle} placeholder="Senha do arquivo" />
+                                    <input ref={certPasswordInputRef} name="certificate_password" type="password" autoComplete="new-password" className={inputStyle} placeholder="Senha do arquivo" />
                                 </div>
                                 <p className="text-[9px] text-sky-400/60 leading-tight">
                                     O certificado será enviado diretamente para a Nuvem Local e não será salvo em nosso banco de dados por segurança.

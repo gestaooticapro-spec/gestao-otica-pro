@@ -11,6 +11,7 @@ import { documentDigits, isValidCnpj, isValidCpf } from "@/lib/customer-document
 import { formatFiscalUserMessage } from "@/lib/fiscal-user-message";
 import { nfceRecipient } from '@/lib/nfce-recipient';
 import { NFCE_RECIPIENT_IMMUTABLE } from '@/lib/nfce-recovery-recipient';
+import { extractCertificateSyncMetadata } from '@/lib/fiscal-certificate';
 
 // Sanitiza xNome para atender ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â  regex do SEFAZ: ^([!-ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â»ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¹]{1}[ -ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â»ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¹]{0,}[!-ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â»ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¹]{1}|[!-ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â»ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¹]{1})$
 function sanitizeXNome(nome: string | null | undefined): string {
@@ -2603,11 +2604,14 @@ export async function syncStoreFiscalData(
     }
 
     const prodResult = results.find(r => r.env === 'production');
+    const certMetadata = extractCertificateSyncMetadata(
+        prodResult?.cert ?? results.find(r => r.cert)?.cert
+    );
 
     return {
         success: results.every(result => result.success),
         results,
-        thumbprint: prodResult?.cert?.thumbprint,
-        valid_until: prodResult?.cert?.data_validade
+        thumbprint: certMetadata.thumbprint,
+        valid_until: certMetadata.valid_until
     };
 }

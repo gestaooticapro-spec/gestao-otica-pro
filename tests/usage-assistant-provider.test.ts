@@ -343,3 +343,41 @@ test('ajuda da Torre usa a base própria e não disponibiliza ações ao modelo'
     assert.equal(body.store, false)
   })
 })
+
+test('prompt envia configurações da loja e da empresa e exige conferi-las antes de responder', async () => {
+  await withProviders(async (calls) => {
+    process.env.GEMINI_SECRET_KEY_1 = 'gemini-sintetica-1'
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url: String(url), init: init! })
+      return Response.json({
+        candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ answer: 'Veja [Busca](busca).', destinationIds: ['busca'] }) }] } }],
+        usageMetadata: { promptTokenCount: 20, candidatesTokenCount: 10 },
+      })
+    }
+    const settings = {
+      lab_board: true,
+      has_own_lab: false,
+      pre_attendance_enabled: true,
+      whatsapp_manual_messages: { ready_for_pickup: 'Olá! Seus óculos estão prontos.' },
+    }
+    await generateUsageAnswer({
+      ...input(),
+      history: [],
+      message: 'Como funciona o quadro de laboratório?',
+      settings,
+      tenantFeatures: { indicated_by_enabled: true, daily_closing_email_enabled: true },
+      bonusCredEnabled: false,
+      destinations: getUsageDestinations(3, 'store_operator', settings, { dailyClosingEnabled: true }),
+    })
+    assert.equal(calls.length, 1)
+    const systemText = JSON.parse(String(calls[0].init.body)).systemInstruction.parts[0].text as string
+    assert.match(systemText, /ANTES DE RESPONDER, consulte sempre o CONTEXTO CONFIRMADO/)
+    assert.match(systemText, /"kanbanPorLaboratorio":true/)
+    assert.match(systemText, /"laboratorioProprio":false/)
+    assert.match(systemText, /"preAtendimentoAtivo":true/)
+    assert.match(systemText, /"indicadoPorAtivo":true/)
+    assert.match(systemText, /"fechamentoDiarioAtivo":true/)
+    assert.match(systemText, /"bonusCredAtivo":false/)
+    assert.match(systemText, /"mensagemOculosProntoPersonalizada":true/)
+  })
+})

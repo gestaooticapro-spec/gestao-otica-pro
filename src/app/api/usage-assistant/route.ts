@@ -4,6 +4,7 @@ import { createAdminClient, getProfileByAdmin } from '@/lib/supabase/admin'
 import { canUseUsageAssistant, getUsageDestinations, parseUsageRequest, type UsageProfile, type UsageRole } from '@/lib/usage-assistant'
 import { authorizeTowerPortalSession } from '@/lib/auth/tower-portal'
 import { generateTowerUsageAnswer, generateUsageAnswer } from '@/lib/server/usage-assistant'
+import { isBonusCredEnabledForStore } from '@/lib/payment-methods'
 import type { StoreSettings } from '@/lib/store-modules'
 
 export const runtime = 'nodejs'
@@ -27,7 +28,12 @@ export async function POST(request: Request) {
     if (!input) return json({ error: 'Confira a pergunta ou inicie uma nova conversa.' }, 400)
 
     let userId: string
-    let dashboardAccess: { role: UsageRole; settings: StoreSettings | null } | undefined
+    let dashboardAccess: {
+      role: UsageRole
+      settings: StoreSettings | null
+      tenantFeatures: { indicated_by_enabled: boolean; daily_closing_email_enabled: boolean }
+      bonusCredEnabled: boolean
+    } | undefined
     if (input.scope === 'tower') {
       const session = await authorizeTowerPortalSession(input.storeId)
       if (!session.ok) {
@@ -46,7 +52,25 @@ export async function POST(request: Request) {
       if (storeError) return json({ error: 'Não foi possível verificar o acesso da loja. Tente novamente.' }, 503)
       const store = rawStore as { tenant_id: string | null; settings: StoreSettings | null } | null
       if (!store || !canUseUsageAssistant(profile, store, input.storeId)) return json({ error: 'Você não tem acesso a esta loja.' }, 403)
-      dashboardAccess = { role: profile!.role as UsageRole, settings: store.settings }
+      let tenantFeatures = { indicated_by_enabled: false, daily_closing_email_enabled: false }
+      if (store.tenant_id) {
+        const { data: rawTenantFeatures } = await (admin.from('tenant_feature_settings') as any)
+          .select('indicated_by_enabled, daily_closing_email_enabled')
+          .eq('tenant_id', store.tenant_id)
+          .maybeSingle()
+        if (rawTenantFeatures) {
+          tenantFeatures = {
+            indicated_by_enabled: rawTenantFeatures.indicated_by_enabled === true,
+            daily_closing_email_enabled: rawTenantFeatures.daily_closing_email_enabled === true,
+          }
+        }
+      }
+      dashboardAccess = {
+        role: profile!.role as UsageRole,
+        settings: store.settings,
+        tenantFeatures,
+        bonusCredEnabled: isBonusCredEnabledForStore(input.storeId),
+      }
     }
 
     const now = Date.now()
@@ -70,10 +94,16 @@ export async function POST(request: Request) {
     }
     if (!dashboardAccess) return json(await generateTowerUsageAnswer(conversation))
 
-    const { role, settings } = dashboardAccess
+    const { role, settings, tenantFeatures, bonusCredEnabled } = dashboardAccess
     return json(await generateUsageAnswer({
-      ...conversation, role, settings,
-      destinations: getUsageDestinations(input.storeId, role, settings),
+      ...conversation,
+      role,
+      settings,
+      tenantFeatures,
+      bonusCredEnabled,
+      destinations: getUsageDestinations(input.storeId, role, settings, {
+        dailyClosingEnabled: tenantFeatures.daily_closing_email_enabled,
+      }),
     }))
   } catch {
     return json({ error: 'Não consegui consultar a base agora. Tente novamente em alguns instantes.' }, 503)

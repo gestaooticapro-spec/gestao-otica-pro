@@ -18,8 +18,8 @@ const FrontMeasurementsSchema = z.object({
   horizontal: FiniteMeasurementSchema,
   vertical: FiniteMeasurementSchema,
   diagonal: FiniteMeasurementSchema,
-  diamOD: FiniteMeasurementSchema,
-  diamOE: FiniteMeasurementSchema,
+  diamOD: FiniteMeasurementSchema.optional(),
+  diamOE: FiniteMeasurementSchema.optional(),
   palpebraOD: FiniteMeasurementSchema,
   palpebraOE: FiniteMeasurementSchema,
 })

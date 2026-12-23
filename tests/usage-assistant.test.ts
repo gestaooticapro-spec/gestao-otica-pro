@@ -424,3 +424,25 @@ test('admin recebe atalho para Histórico de Vendas mesmo sem link sugerido', ()
   const result = parseUsageAnswer({ answer: 'Abra Histórico.' }, available)
   assert.ok(result?.destinations.some(item => item.id === 'historico' && item.label === 'Histórico de Vendas'))
 })
+
+test('fechamento diário só aparece como destino quando ativo na empresa e permitido ao perfil', () => {
+  assert.equal(getUsageDestinations(3, 'store_operator', null).some(item => item.id === 'fechamento-diario'), false)
+  assert.equal(getUsageDestinations(3, 'store_operator', null, { dailyClosingEnabled: false }).some(item => item.id === 'fechamento-diario'), false)
+  assert.ok(getUsageDestinations(3, 'store_operator', null, { dailyClosingEnabled: true }).some(item => item.id === 'fechamento-diario'))
+  assert.ok(getUsageDestinations(3, 'manager', null, { dailyClosingEnabled: true }).some(item => item.id === 'fechamento-diario'))
+  assert.equal(getUsageDestinations(3, 'vendedor', null, { dailyClosingEnabled: true }).some(item => item.id === 'fechamento-diario'), false)
+  assert.equal(getUsageDestinations(3, 'tecnico', null, { dailyClosingEnabled: true }).some(item => item.id === 'fechamento-diario'), false)
+})
+
+test('vendedor sem acesso à gestão de comissões é orientado a consultar a própria comissão com PIN', () => {
+  const result = resolveSalePaymentGuidance({
+    message: 'Onde consulto minhas comissões?',
+    history: [],
+    destinations: getUsageDestinations(3, 'vendedor', null),
+    pixEnabled: false,
+  })
+  assert.match(result!.answer, /não está disponível neste acesso/)
+  assert.match(result!.answer, /Loja Vazia → Comissão/)
+  assert.match(result!.answer, /próprio PIN/)
+  assert.equal(result!.destinationIds.length, 0)
+})

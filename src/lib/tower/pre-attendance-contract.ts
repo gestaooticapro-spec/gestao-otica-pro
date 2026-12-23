@@ -160,7 +160,7 @@ export function formatMeasurementsForClipboard(input: MeasurementClipboardInput)
     `DP: ${formatMm(front.dp)} | DNP OD: ${formatMm(front.dnpOD)} | DNP OE: ${formatMm(front.dnpOE)}`,
     `Altura OD: ${formatMm(front.altOD)} | Altura OE: ${formatMm(front.altOE)}`,
     `Armacao - Ponte: ${formatMm(front.ponte)} | Horizontal: ${formatMm(front.horizontal)} | Vertical: ${formatMm(front.vertical)} | Diagonal: ${formatMm(front.diagonal)}`,
-    `Diametro OD: ${formatMm(front.diamOD)} | Diametro OE: ${formatMm(front.diamOE)}`,
+    front.diamOD != null && front.diamOE != null ? `Diametro OD: ${formatMm(front.diamOD)} | Diametro OE: ${formatMm(front.diamOE)}` : null,
     `Palpebra OD: ${formatMm(front.palpebraOD)} | Palpebra OE: ${formatMm(front.palpebraOE)}`,
     `Distancia vertice: ${formatMm(profile.vertexDistance)} | Angulo pantoscopico: ${formatMm(profile.pantoscopicAngle, 'deg')}`,
     alerts.length > 0 ? `Alertas: ${alerts.join('; ')}` : null,

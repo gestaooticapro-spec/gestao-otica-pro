@@ -38,7 +38,7 @@ import {
 import { documentDigits } from '@/lib/customer-document'
 import { getExpressPaymentError } from '@/lib/express-payment'
 import { formatExpressCpfNote } from '@/lib/express-attempt-body'
-import { validateIndicatedByInput, type IndicatedByInput } from '@/lib/tenant-features'
+import { parseIndicatedByInlineValue, validateIndicatedByInput, type IndicatedByInput } from '@/lib/tenant-features'
 import { getTenantFeatureSettingsForStore } from '@/lib/actions/tenant-features.actions'
 import { randomUUID, createHash } from 'node:crypto'
 import { cookies } from 'next/headers'
@@ -5220,6 +5220,115 @@ export async function updateVendaExperimentalFields(
   } catch (e: any) {
     console.error("Erro ao atualizar campos experimentais:", e)
     return { success: false, message: e.message }
+  }
+}
+
+export async function updateVendaIndicatedBy(
+  vendaId: number,
+  storeId: number,
+  rawName: string | null
+): Promise<{
+  success: boolean
+  message: string
+  data?: { indicado_por_status: 'informed' | 'none_explicit'; indicado_por: string | null }
+}> {
+  if (!Number.isSafeInteger(vendaId) || vendaId <= 0 || !Number.isSafeInteger(storeId) || storeId <= 0) {
+    return { success: false, message: 'Venda ou loja inválida.' }
+  }
+
+  try {
+    const { db, tenantId } = await operationalAccess({ storeId })
+
+    const { data: featureSettings, error: featureError } = await (db.from('tenant_feature_settings') as any)
+      .select('indicated_by_enabled')
+      .eq('tenant_id', tenantId)
+      .maybeSingle()
+
+    if (featureError) {
+      return { success: false, message: 'Não foi possível verificar as configurações da empresa.' }
+    }
+    if (featureSettings?.indicated_by_enabled !== true) {
+      return { success: false, message: 'O campo "Indicado por" está desativado para esta empresa.' }
+    }
+
+    const { data: sale, error: saleError } = await (db.from('vendas') as any)
+      .select('id, status, is_historical_import, indicado_por_status, indicado_por')
+      .eq('id', vendaId)
+      .eq('store_id', storeId)
+      .eq('tenant_id', tenantId)
+      .maybeSingle()
+
+    if (saleError) {
+      return { success: false, message: 'Não foi possível consultar a venda.' }
+    }
+    if (!sale) {
+      return { success: false, message: 'Venda não encontrada nesta loja.' }
+    }
+    if (sale.is_historical_import === true) {
+      return { success: false, message: 'Não é possível alterar "Indicado por" em venda histórica importada.' }
+    }
+    if (sale.status !== 'Em Aberto') {
+      return { success: false, message: 'Só é possível alterar "Indicado por" enquanto a venda estiver Em Aberto.' }
+    }
+
+    const candidate = parseIndicatedByInlineValue(rawName)
+    const validation = validateIndicatedByInput(true, candidate)
+    if (!validation.ok) {
+      return { success: false, message: validation.message }
+    }
+
+    if (
+      sale.indicado_por_status === validation.status &&
+      (sale.indicado_por ?? null) === (validation.name ?? null)
+    ) {
+      return {
+        success: true,
+        message: 'Indicado por mantido.',
+        data: {
+          indicado_por_status: validation.status!,
+          indicado_por: validation.name,
+        },
+      }
+    }
+
+    const { data: updated, error: updateError } = await (db.from('vendas') as any)
+      .update({
+        indicado_por_status: validation.status,
+        indicado_por: validation.name,
+      })
+      .eq('id', vendaId)
+      .eq('store_id', storeId)
+      .eq('tenant_id', tenantId)
+      .eq('status', 'Em Aberto')
+      .select('id, indicado_por_status, indicado_por')
+      .maybeSingle()
+
+    if (updateError) {
+      return { success: false, message: updateError.message || 'Erro ao atualizar "Indicado por".' }
+    }
+    if (!updated) {
+      return { success: false, message: 'A venda não está mais Em Aberto para alterar "Indicado por".' }
+    }
+
+    revalidatePath(`/dashboard/loja/${storeId}/vendas`)
+    revalidatePath(`/dashboard/loja/${storeId}/vendas/${vendaId}/experimental`)
+    revalidatePath(`/dashboard/loja/${storeId}/financeiro/relatorios`, 'layout')
+    revalidatePath(`/dashboard/loja/${storeId}/financeiro/fechamento-diario`)
+
+    return {
+      success: true,
+      message: validation.status === 'informed' ? 'Indicado por salvo.' : 'Marcado como "Não houve indicação".',
+      data: {
+        indicado_por_status: updated.indicado_por_status,
+        indicado_por: updated.indicado_por,
+      },
+    }
+  } catch (e: unknown) {
+    console.error('Erro ao atualizar Indicado por:', e)
+    return {
+      success: false,
+      message: e instanceof Error ? e.message : 'Erro ao atualizar "Indicado por".',
+    }
   }
 }
 

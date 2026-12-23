@@ -31,6 +31,14 @@ export function normalizeIndicatedByName(value: string | null | undefined): stri
   return normalized ? normalized : null
 }
 
+export function parseIndicatedByInlineValue(rawText: string | null | undefined): IndicatedByInput {
+  const normalized = normalizeIndicatedByName(rawText)
+  if (!normalized) {
+    return { status: 'none_explicit', name: null }
+  }
+  return { status: 'informed', name: normalized }
+}
+
 export function validateIndicatedByInput(
   enabled: boolean,
   input: IndicatedByInput | null | undefined
