@@ -1,4 +1,11 @@
 import {
+  BIRTHDAY_GREETING_OPT_OUT_FALLBACK_MS,
+  buildBirthdayGreetingContextFromRow,
+  readBirthdayGreetingContextFromMetadata,
+  type BirthdayGreetingContext,
+  type BirthdayGreetingHistoryRow,
+} from './birthday-greeting'
+import {
   buildPaymentReminderContextFromRow,
   INSTALLMENT_REMINDER_OPT_OUT_FALLBACK_MS,
   installmentReminderPreferenceCommand,
@@ -342,6 +349,112 @@ export function isInstallmentReminderPreferenceCandidate(value: string | null | 
     /\bdeixar de receber\b/,
     /\bsuspender\b/,
   ].some((pattern) => pattern.test(normalized))
+}
+
+async function setBirthdayGreetingPreference(input: {
+  channel: ChannelRow
+  remotePhone: string
+  enabled: boolean
+  changedAt: string
+}) {
+  const supabase = createAdminClient()
+  const phoneVariants = [...getPhoneVariants(input.remotePhone)]
+  const { data: existingRows, error: loadError } = await (supabase.from('whatsapp_message_preferences') as any)
+    .select('id, remote_phone')
+    .eq('store_id', input.channel.store_id)
+    .in('remote_phone', phoneVariants)
+
+  if (loadError) throw loadError
+
+  const matchingRows = (existingRows ?? [])
+    .filter((row: { remote_phone?: string | null }) => phonesMatch(row.remote_phone, input.remotePhone))
+
+  const values = {
+    birthday_greetings_enabled: input.enabled,
+    birthday_greetings_changed_at: input.changedAt,
+    updated_at: input.changedAt,
+  }
+
+  if (matchingRows.length > 0) {
+    for (const row of matchingRows as Array<{ id: number }>) {
+      const { error } = await (supabase.from('whatsapp_message_preferences') as any)
+        .update(values)
+        .eq('id', row.id)
+        .lte('birthday_greetings_changed_at', input.changedAt)
+
+      if (error) throw error
+    }
+    return
+  }
+
+  const { error } = await (supabase.from('whatsapp_message_preferences') as any)
+    .insert({
+      tenant_id: input.channel.tenant_id,
+      store_id: input.channel.store_id,
+      remote_phone: input.remotePhone,
+      ...values,
+    })
+
+  if (error) throw error
+}
+
+async function loadCustomerMessagePreferences(storeId: number, remotePhone: string): Promise<{
+  installmentRemindersEnabled: boolean
+  birthdayGreetingsEnabled: boolean
+} | null> {
+  const supabase = createAdminClient()
+  const phoneVariants = [...getPhoneVariants(remotePhone)]
+  if (!phoneVariants.length) return null
+
+  const { data, error } = await (supabase.from('whatsapp_message_preferences') as any)
+    .select('remote_phone, installment_reminders_enabled, birthday_greetings_enabled')
+    .eq('store_id', storeId)
+    .in('remote_phone', phoneVariants)
+
+  if (error) {
+    if (error.code === '42703') return null
+    throw error
+  }
+
+  const match = (data ?? []).find((row: { remote_phone?: string | null }) => phonesMatch(row.remote_phone, remotePhone))
+  if (!match) return null
+
+  return {
+    installmentRemindersEnabled: match.installment_reminders_enabled !== false,
+    birthdayGreetingsEnabled: match.birthday_greetings_enabled !== false,
+  }
+}
+
+async function findRecentSentBirthdayGreetingContext(
+  channel: ChannelRow,
+  phone: string,
+  nowMs = Date.now()
+): Promise<BirthdayGreetingContext | null> {
+  const phoneVariants = [...getPhoneVariants(phone)]
+  if (!phoneVariants.length) return null
+
+  const supabase = createAdminClient()
+  const cutoffIso = new Date(nowMs - BIRTHDAY_GREETING_OPT_OUT_FALLBACK_MS).toISOString()
+  const { data, error } = await (supabase.from('whatsapp_birthday_greetings') as any)
+    .select('id, customer_id, outbound_message_id, remote_phone, birthday_date, birthday_year, sent_at, status')
+    .eq('channel_id', channel.id)
+    .eq('store_id', channel.store_id)
+    .eq('tenant_id', channel.tenant_id)
+    .eq('status', 'sent')
+    .in('remote_phone', phoneVariants)
+    .gte('sent_at', cutoffIso)
+    .order('sent_at', { ascending: false })
+    .limit(5)
+
+  if (error) {
+    if (error.code === '42P01' || error.code === 'PGRST205') return null
+    throw error
+  }
+
+  const match = ((data ?? []) as BirthdayGreetingHistoryRow[]).find((row) =>
+    phonesMatch(row.remote_phone, phone)
+  )
+  return buildBirthdayGreetingContextFromRow(match, nowMs)
 }
 
 async function setInstallmentReminderPreference(input: {
@@ -3158,32 +3271,124 @@ async function resolveCustomerStatusInternal(
   const preferenceCommand = installmentReminderPreferenceCommand(effectiveMessageText)
   const preferenceState = await findConversationState(channel.id, normalizedPhone)
   const liveReminderContext = readPaymentReminderContext(preferenceState?.metadata)
+  const liveBirthdayContext = readBirthdayGreetingContextFromMetadata(preferenceState?.metadata)
   const needsReminderContextFallback = !liveReminderContext && (
     Boolean(preferenceCommand?.requiresReminderContext)
     || (!preferenceCommand && isInstallmentReminderPreferenceCandidate(effectiveMessageText))
   )
+  const needsBirthdayContextFallback = !liveBirthdayContext && Boolean(preferenceCommand?.requiresReminderContext)
   const preferenceReminderContext = liveReminderContext ?? (
     needsReminderContextFallback
       ? await findRecentSentInstallmentReminderContext(channel, normalizedPhone)
       : null
   )
+  const preferenceBirthdayContext = liveBirthdayContext ?? (
+    needsBirthdayContextFallback
+      ? await findRecentSentBirthdayGreetingContext(channel, normalizedPhone)
+      : null
+  )
   const hasReminderContext = Boolean(preferenceReminderContext)
-  if (preferenceCommand && (!preferenceCommand.requiresReminderContext || hasReminderContext)) {
-    const enabled = preferenceCommand.action === 'opt_in'
-    await setInstallmentReminderPreference({
-      channel,
-      remotePhone: normalizedPhone,
-      enabled,
-      changedAt: preferenceChangedAt(input.providerCreatedAt),
-    })
+  const hasBirthdayContext = Boolean(preferenceBirthdayContext)
+  if (preferenceCommand) {
+    if (preferenceCommand.action === 'opt_out' && (hasBirthdayContext || hasReminderContext)) {
+      const birthdaySentMs = preferenceBirthdayContext?.sentAt ? Date.parse(preferenceBirthdayContext.sentAt) : 0
+      const reminderSentMs = preferenceReminderContext?.sentAt ? Date.parse(preferenceReminderContext.sentAt) : 0
+      const prefersBirthdayOptOut = hasBirthdayContext && (!hasReminderContext || birthdaySentMs >= reminderSentMs)
 
-    const text = enabled
-      ? 'Tudo certo. Você voltará a receber lembretes automáticos de vencimento por WhatsApp.'
-      : 'Tudo certo. Você não receberá mais lembretes automáticos de vencimento por WhatsApp. Se quiser voltar a receber no futuro, envie VOLTAR a qualquer momento.'
+      if (prefersBirthdayOptOut) {
+        await setBirthdayGreetingPreference({
+          channel,
+          remotePhone: normalizedPhone,
+          enabled: false,
+          changedAt: preferenceChangedAt(input.providerCreatedAt),
+        })
 
-    return createOutbound(channel, inbound.id, normalizedPhone, text, enabled ? 'installment_reminder_opt_in' : 'installment_reminder_opt_out', {
-      installmentRemindersEnabled: enabled,
-    }, inbound.id)
+        return createOutbound(
+          channel,
+          inbound.id,
+          normalizedPhone,
+          'Tudo certo. Você não receberá mais mensagens automáticas de aniversário por WhatsApp. Se quiser voltar a receber no futuro, envie VOLTAR a qualquer momento.',
+          'birthday_greeting_opt_out',
+          { birthdayGreetingsEnabled: false },
+          inbound.id
+        )
+      }
+
+      await setInstallmentReminderPreference({
+        channel,
+        remotePhone: normalizedPhone,
+        enabled: false,
+        changedAt: preferenceChangedAt(input.providerCreatedAt),
+      })
+
+      return createOutbound(
+        channel,
+        inbound.id,
+        normalizedPhone,
+        'Tudo certo. Você não receberá mais lembretes automáticos de vencimento por WhatsApp. Se quiser voltar a receber no futuro, envie VOLTAR a qualquer momento.',
+        'installment_reminder_opt_out',
+        { installmentRemindersEnabled: false },
+        inbound.id
+      )
+    }
+
+    if (preferenceCommand.action === 'opt_in') {
+      const changedAt = preferenceChangedAt(input.providerCreatedAt)
+      const currentPrefs = await loadCustomerMessagePreferences(channel.store_id, normalizedPhone)
+      const birthdayOff = currentPrefs?.birthdayGreetingsEnabled === false
+      const remindersOff = currentPrefs?.installmentRemindersEnabled === false
+
+      if (birthdayOff && !remindersOff) {
+        await setBirthdayGreetingPreference({
+          channel,
+          remotePhone: normalizedPhone,
+          enabled: true,
+          changedAt,
+        })
+        return createOutbound(
+          channel,
+          inbound.id,
+          normalizedPhone,
+          'Tudo certo. Você voltará a receber mensagens automáticas de aniversário por WhatsApp.',
+          'birthday_greeting_opt_in',
+          { birthdayGreetingsEnabled: true },
+          inbound.id
+        )
+      }
+
+      if (birthdayOff && remindersOff) {
+        await Promise.all([
+          setInstallmentReminderPreference({ channel, remotePhone: normalizedPhone, enabled: true, changedAt }),
+          setBirthdayGreetingPreference({ channel, remotePhone: normalizedPhone, enabled: true, changedAt }),
+        ])
+        return createOutbound(
+          channel,
+          inbound.id,
+          normalizedPhone,
+          'Tudo certo. Você voltará a receber lembretes automáticos de vencimento e mensagens de aniversário por WhatsApp.',
+          'installment_reminder_opt_in',
+          { installmentRemindersEnabled: true, birthdayGreetingsEnabled: true },
+          inbound.id
+        )
+      }
+
+      await setInstallmentReminderPreference({
+        channel,
+        remotePhone: normalizedPhone,
+        enabled: true,
+        changedAt,
+      })
+
+      return createOutbound(
+        channel,
+        inbound.id,
+        normalizedPhone,
+        'Tudo certo. Você voltará a receber lembretes automáticos de vencimento por WhatsApp.',
+        'installment_reminder_opt_in',
+        { installmentRemindersEnabled: true },
+        inbound.id
+      )
+    }
   }
 
   if (!preferenceCommand && hasReminderContext && isInstallmentReminderPreferenceCandidate(effectiveMessageText)) {

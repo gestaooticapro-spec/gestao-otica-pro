@@ -24,9 +24,14 @@ import {
   buildManualWhatsAppMessagesSettings,
   type WhatsAppManualMessagesConfig,
 } from '@/lib/whatsapp/manual-messages'
+import {
+  buildBirthdayGreetingSettings,
+  DEFAULT_BIRTHDAY_GREETING_TEMPLATE,
+} from '@/lib/whatsapp/birthday-greeting'
 import type {
   StoreSettings,
   WhatsAppAiResponderSettings,
+  WhatsAppBirthdayGreetingSettings,
   WhatsAppInstallmentDueReminderSettings,
   WhatsAppAutomationOsOnDemandSettings,
   WhatsAppManualMessagesSettings,
@@ -85,6 +90,7 @@ export type WhatsAppOsResponderSettingsResult = {
 
 export type WhatsAppInstallmentReminderSettings = Required<WhatsAppInstallmentDueReminderSettings>
 export type WhatsAppPostSaleFollowupControlSettings = Required<WhatsAppPostSaleFollowupSettings>
+export type WhatsAppBirthdayGreetingControlSettings = Required<WhatsAppBirthdayGreetingSettings>
 
 export type WhatsAppInstallmentReminderSettingsResult = {
   success: boolean
@@ -96,6 +102,12 @@ export type WhatsAppPostSaleFollowupSettingsResult = {
   success: boolean
   message: string
   settings?: WhatsAppPostSaleFollowupControlSettings
+}
+
+export type WhatsAppBirthdayGreetingSettingsResult = {
+  success: boolean
+  message: string
+  settings?: WhatsAppBirthdayGreetingControlSettings
 }
 
 export type WhatsAppAiResponderControlSettings = Required<WhatsAppAiResponderSettings>
@@ -160,6 +172,12 @@ const PostSaleFollowupSettingsSchema = z.object({
   template: z.string().trim().min(20, 'Informe um texto para o pos-venda.').max(1200),
   daysAfterDelivery: z.coerce.number().int().min(1).max(60),
   businessHoursOnly: z.boolean(),
+})
+
+const BirthdayGreetingSettingsSchema = z.object({
+  storeId: z.coerce.number().int().positive(),
+  enabled: z.boolean(),
+  template: z.string().trim().min(10, 'Informe um texto para a mensagem de aniversário.').max(1200),
 })
 
 const AutomationControlSettingsSchema = z.object({
@@ -455,6 +473,24 @@ export async function getWhatsAppPostSaleFollowupSettings(storeId: number): Prom
   }
 }
 
+export async function getWhatsAppBirthdayGreetingSettings(storeId: number): Promise<WhatsAppBirthdayGreetingSettingsResult> {
+  if (!await getAuthorizedProfile(storeId)) {
+    return { success: false, message: 'Acesso negado.' }
+  }
+
+  try {
+    const settings = await loadStoreSettings(storeId)
+    return {
+      success: true,
+      message: '',
+      settings: buildBirthdayGreetingSettings(settings.whatsapp_automation?.birthday_greeting),
+    }
+  } catch (error) {
+    console.error('[WhatsApp] Failed to load birthday greeting settings:', error)
+    return { success: false, message: 'Não foi possível carregar as mensagens de aniversário.' }
+  }
+}
+
 export async function getWhatsAppAiResponderSettings(storeId: number): Promise<WhatsAppAiResponderSettingsResult> {
   if (!await getAuthorizedProfile(storeId)) {
     return { success: false, message: 'Acesso negado.' }
@@ -658,6 +694,49 @@ export async function saveWhatsAppPostSaleFollowupSettings(input: {
   } catch (error) {
     console.error('[WhatsApp] Failed to save post-sale follow-up settings:', error)
     return { success: false, message: 'Nao foi possivel salvar o pos-venda automatico.' }
+  }
+}
+
+export async function saveWhatsAppBirthdayGreetingSettings(input: {
+  storeId: number
+  enabled: boolean
+  template: string
+}): Promise<WhatsAppBirthdayGreetingSettingsResult> {
+  const parsed = BirthdayGreetingSettingsSchema.safeParse(input)
+  if (!parsed.success) {
+    return { success: false, message: parsed.error.issues[0]?.message || 'Dados inválidos.' }
+  }
+
+  const profile = await getAuthorizedProfile(parsed.data.storeId)
+  if (!profile) return { success: false, message: 'Acesso negado.' }
+
+  try {
+    const currentSettings = await loadStoreSettings(parsed.data.storeId)
+    const nextSettings: Partial<StoreSettings> = {
+      whatsapp_automation: {
+        ...(currentSettings.whatsapp_automation || {}),
+        birthday_greeting: {
+          enabled: parsed.data.enabled,
+          template: parsed.data.template || DEFAULT_BIRTHDAY_GREETING_TEMPLATE,
+        },
+      },
+    }
+
+    const result = await updateStoreSettings(parsed.data.storeId, nextSettings)
+    if (!result.success) {
+      return { success: false, message: result.message }
+    }
+
+    return {
+      success: true,
+      message: parsed.data.enabled
+        ? 'Mensagem de aniversário ativada para esta loja.'
+        : 'Mensagem de aniversário salva (desativada para esta loja).',
+      settings: buildBirthdayGreetingSettings(nextSettings.whatsapp_automation?.birthday_greeting),
+    }
+  } catch (error) {
+    console.error('[WhatsApp] Failed to save birthday greeting settings:', error)
+    return { success: false, message: 'Não foi possível salvar a mensagem de aniversário.' }
   }
 }
 

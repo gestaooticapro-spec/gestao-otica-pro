@@ -26,6 +26,7 @@ import {
 import {
   disconnectWhatsAppChannel,
   getWhatsAppAiResponderSettings,
+  getWhatsAppBirthdayGreetingSettings,
   getWhatsAppChannel,
   getWhatsAppAutomationControlSettings,
   getWhatsAppInstallmentReminderSettings,
@@ -36,6 +37,7 @@ import {
   requestWhatsAppQrCode,
   saveWhatsAppAiResponderSettings,
   saveWhatsAppAutomationControlSettings,
+  saveWhatsAppBirthdayGreetingSettings,
   saveWhatsAppInstallmentReminderSettings,
   saveWhatsAppManualMessagesSettings,
   saveWhatsAppOsResponderSettings,
@@ -43,6 +45,7 @@ import {
   startWhatsAppActivation,
   type WhatsAppAiResponderControlSettings,
   type WhatsAppAutomationControlSettings,
+  type WhatsAppBirthdayGreetingControlSettings,
   type WhatsAppChannel,
   type WhatsAppInstallmentReminderSettings,
   type WhatsAppManualMessagesControlSettings,
@@ -53,6 +56,10 @@ import {
   DEFAULT_MANUAL_READY_PICKUP_TEMPLATE,
   renderManualReadyPickupMessage,
 } from '@/lib/whatsapp/manual-messages'
+import {
+  DEFAULT_BIRTHDAY_GREETING_TEMPLATE,
+  renderBirthdayGreetingMessage,
+} from '@/lib/whatsapp/birthday-greeting'
 
 const statusLabels: Record<WhatsAppChannel['connection_status'], string> = {
   unknown: 'Aguardando ativação',
@@ -76,13 +83,6 @@ const automationPlaceholders = [
     placeholder: 'Ex.: Oi, {nome}! Identificamos uma parcela em aberto e estamos entrando em contato para ajudar na regularização.',
     icon: HandCoins,
   },
-  {
-    id: 'birthday_greeting',
-    title: 'Enviar felicitações de aniversário',
-    description: 'Mensagem de aniversário da loja para o cliente.',
-    placeholder: 'Ex.: Oi, {nome}! Toda a equipe da loja deseja um aniversário cheio de saúde e alegrias.',
-    icon: Cake,
-  },
 ] as const
 
 export default function WhatsAppChannelPanel({ storeId }: { storeId: number }) {
@@ -95,6 +95,7 @@ export default function WhatsAppChannelPanel({ storeId }: { storeId: number }) {
   const [manualMessagesSettings, setManualMessagesSettings] = useState<WhatsAppManualMessagesControlSettings | null>(null)
   const [installmentReminderSettings, setInstallmentReminderSettings] = useState<WhatsAppInstallmentReminderSettings | null>(null)
   const [postSaleFollowupSettings, setPostSaleFollowupSettings] = useState<WhatsAppPostSaleFollowupControlSettings | null>(null)
+  const [birthdayGreetingSettings, setBirthdayGreetingSettings] = useState<WhatsAppBirthdayGreetingControlSettings | null>(null)
   const [aiResponderSettings, setAiResponderSettings] = useState<WhatsAppAiResponderControlSettings | null>(null)
   const [isRiskModalOpen, setIsRiskModalOpen] = useState(false)
   const [isQrModalOpen, setIsQrModalOpen] = useState(false)
@@ -121,13 +122,14 @@ export default function WhatsAppChannelPanel({ storeId }: { storeId: number }) {
   const loadChannel = () => {
     setIsLoading(true)
     startTransition(async () => {
-      const [channelResult, automationControlResult, osSettingsResult, manualMessagesResult, installmentReminderResult, postSaleFollowupResult, aiResponderResult] = await Promise.all([
+      const [channelResult, automationControlResult, osSettingsResult, manualMessagesResult, installmentReminderResult, postSaleFollowupResult, birthdayGreetingResult, aiResponderResult] = await Promise.all([
         getWhatsAppChannel(storeId),
         getWhatsAppAutomationControlSettings(storeId),
         getWhatsAppOsResponderSettings(storeId),
         getWhatsAppManualMessagesSettings(storeId),
         getWhatsAppInstallmentReminderSettings(storeId),
         getWhatsAppPostSaleFollowupSettings(storeId),
+        getWhatsAppBirthdayGreetingSettings(storeId),
         getWhatsAppAiResponderSettings(storeId),
       ])
 
@@ -172,10 +174,17 @@ export default function WhatsAppChannelPanel({ storeId }: { storeId: number }) {
         setMessage({ kind: 'error', text: postSaleFollowupResult.message })
       }
 
-      if (aiResponderResult.success) {
-        setAiResponderSettings(aiResponderResult.settings ?? null)
+      if (birthdayGreetingResult.success) {
+        setBirthdayGreetingSettings(birthdayGreetingResult.settings ?? null)
         if (channelResult.success && automationControlResult.success && osSettingsResult.success && installmentReminderResult.success && postSaleFollowupResult.success) setMessage(null)
       } else if (!channelResult.success && !automationControlResult.success && !osSettingsResult.success && !installmentReminderResult.success && !postSaleFollowupResult.success) {
+        setMessage({ kind: 'error', text: birthdayGreetingResult.message })
+      }
+
+      if (aiResponderResult.success) {
+        setAiResponderSettings(aiResponderResult.settings ?? null)
+        if (channelResult.success && automationControlResult.success && osSettingsResult.success && installmentReminderResult.success && postSaleFollowupResult.success && birthdayGreetingResult.success) setMessage(null)
+      } else if (!channelResult.success && !automationControlResult.success && !osSettingsResult.success && !installmentReminderResult.success && !postSaleFollowupResult.success && !birthdayGreetingResult.success) {
         setMessage({ kind: 'error', text: aiResponderResult.message })
       }
       setIsLoading(false)
@@ -475,6 +484,51 @@ export default function WhatsAppChannelPanel({ storeId }: { storeId: number }) {
         setMessage({ kind: 'success', text: result.message })
       } else {
         setPostSaleFollowupSettings(previousSettings)
+        setMessage({ kind: 'error', text: result.message })
+      }
+    })
+  }
+
+  const handleSaveBirthdayGreeting = () => {
+    if (!birthdayGreetingSettings) return
+    setMessage(null)
+
+    startTransition(async () => {
+      const result = await saveWhatsAppBirthdayGreetingSettings({
+        storeId,
+        enabled: birthdayGreetingSettings.enabled,
+        template: birthdayGreetingSettings.template,
+      })
+
+      if (result.success) {
+        setBirthdayGreetingSettings(result.settings ?? null)
+        setMessage({ kind: 'success', text: result.message })
+      } else {
+        setMessage({ kind: 'error', text: result.message })
+      }
+    })
+  }
+
+  const handleToggleBirthdayGreeting = (enabled: boolean) => {
+    if (!birthdayGreetingSettings) return
+
+    const previousSettings = birthdayGreetingSettings
+    const nextSettings = { ...birthdayGreetingSettings, enabled }
+    setBirthdayGreetingSettings(nextSettings)
+    setMessage(null)
+
+    startTransition(async () => {
+      const result = await saveWhatsAppBirthdayGreetingSettings({
+        storeId,
+        enabled,
+        template: nextSettings.template,
+      })
+
+      if (result.success) {
+        setBirthdayGreetingSettings(result.settings ?? nextSettings)
+        setMessage({ kind: 'success', text: result.message })
+      } else {
+        setBirthdayGreetingSettings(previousSettings)
         setMessage({ kind: 'error', text: result.message })
       }
     })
@@ -1189,6 +1243,115 @@ export default function WhatsAppChannelPanel({ storeId }: { storeId: number }) {
                   {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardCheck className="h-4 w-4" />}
                   Salvar pós-venda
                 </button>
+              </div>
+            </>
+          )}
+        </section>
+
+        <section className="mt-6 rounded-xl border border-pink-400/20 bg-pink-400/[0.06] p-5">
+          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-pink-300/20 bg-pink-400/10">
+                <Cake className="h-5 w-5 text-pink-200" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-black text-white">Enviar mensagem de aniversário</h4>
+                  <span className="rounded-lg border border-pink-300/20 bg-pink-400/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.2em] text-pink-100">
+                    Configurável
+                  </span>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                  Envia felicitações de aniversário automaticamente no dia do cliente, em horário comercial, com opção PARAR e sem repetir no mesmo ano. O texto também é usado nos botões manuais de Aniversariantes.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-3">
+              <label className="inline-flex items-center">
+                <input
+                  type="checkbox"
+                  checked={Boolean(birthdayGreetingSettings?.enabled)}
+                  onChange={(event) => handleToggleBirthdayGreeting(event.target.checked)}
+                  disabled={!birthdayGreetingSettings || isPending || isLoading || !automationEnabled}
+                  className="h-5 w-5 rounded border-white/20 bg-slate-900 text-pink-400 focus:ring-pink-400"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => toggleAutomationCard('birthday_greeting')}
+                aria-expanded={Boolean(expandedAutomationCards.birthday_greeting)}
+                className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 text-[10px] font-black uppercase tracking-[0.16em] text-slate-300 transition hover:bg-white/10"
+              >
+                {expandedAutomationCards.birthday_greeting ? 'Recolher' : 'Expandir'}
+                <ChevronDown className={`h-4 w-4 transition-transform ${expandedAutomationCards.birthday_greeting ? 'rotate-180' : ''}`} />
+              </button>
+            </div>
+          </div>
+
+          {birthdayGreetingSettings && expandedAutomationCards.birthday_greeting && (
+            <>
+              <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="rounded-xl border border-white/10 bg-black/20 p-4">
+                  <label className="mb-2 block text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                    Texto da mensagem de aniversário
+                  </label>
+                  <textarea
+                    value={birthdayGreetingSettings.template}
+                    onChange={(event) => {
+                      const value = event.target.value
+                      setBirthdayGreetingSettings((current) => current ? { ...current, template: value } : current)
+                    }}
+                    disabled={isPending || isLoading}
+                    rows={5}
+                    maxLength={1200}
+                    className="w-full rounded-xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm leading-relaxed text-slate-200 outline-none transition focus:border-pink-300/40 focus:ring-2 focus:ring-pink-300/10 disabled:opacity-50"
+                  />
+                </div>
+
+                <div className="rounded-xl border border-white/10 bg-black/20 p-4">
+                  <p className="mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                    Prévia (exemplo)
+                  </p>
+                  <p className="whitespace-pre-wrap rounded-xl border border-pink-400/20 bg-pink-500/10 px-4 py-3 text-xs leading-relaxed text-pink-50">
+                    {renderBirthdayGreetingMessage(birthdayGreetingSettings.template, {
+                      customerName: 'Maria Silva',
+                    })}
+                  </p>
+                  <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+                    Nos botões manuais de Aniversariantes, a linha automática de <span className="font-mono text-slate-200">PARAR</span> é omitida.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <p className="text-[11px] leading-relaxed text-slate-400">
+                  Marcadores disponíveis: <span className="font-mono text-slate-200">{'{cliente}'}</span> ou <span className="font-mono text-slate-200">{'{nome}'}</span> (primeiro nome do cliente) e <span className="font-mono text-slate-200">{'{titular}'}</span> (nome completo).
+                </p>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBirthdayGreetingSettings((current) => current ? {
+                        ...current,
+                        template: DEFAULT_BIRTHDAY_GREETING_TEMPLATE,
+                      } : current)
+                    }}
+                    disabled={isPending || isLoading}
+                    className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 text-xs font-black uppercase tracking-wider text-slate-300 transition hover:bg-white/10 disabled:opacity-50"
+                  >
+                    Restaurar padrão
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveBirthdayGreeting}
+                    disabled={isPending || isLoading}
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-pink-400 px-5 text-xs font-black uppercase tracking-wider text-pink-950 shadow-lg shadow-pink-500/20 transition hover:bg-pink-300 disabled:opacity-50"
+                  >
+                    {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardCheck className="h-4 w-4" />}
+                    Salvar aniversário
+                  </button>
+                </div>
               </div>
             </>
           )}

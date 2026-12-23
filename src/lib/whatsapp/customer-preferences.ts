@@ -15,6 +15,7 @@ export type CustomerWhatsAppPreferencesAvailability = {
   available: boolean
   installmentRemindersAvailable: boolean
   postSaleFollowupsAvailable: boolean
+  birthdayGreetingsAvailable: boolean
 }
 
 export function canAccessStoreCustomerPreferences(input: {
@@ -44,10 +45,14 @@ export function computeCustomerWhatsAppPreferencesAvailability(input: {
     automationAvailable &&
     modules.postSales &&
     input.settings.whatsapp_automation?.post_sale_followup?.enabled === true
+  const birthdayGreetingsAvailable =
+    automationAvailable &&
+    input.settings.whatsapp_automation?.birthday_greeting?.enabled === true
 
   return {
-    available: installmentRemindersAvailable || postSaleFollowupsAvailable,
+    available: installmentRemindersAvailable || postSaleFollowupsAvailable || birthdayGreetingsAvailable,
     installmentRemindersAvailable,
     postSaleFollowupsAvailable,
+    birthdayGreetingsAvailable,
   }
 }

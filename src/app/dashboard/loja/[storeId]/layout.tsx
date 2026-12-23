@@ -14,6 +14,7 @@ import { TenantFeaturesProvider } from '@/lib/contexts/TenantFeaturesContext';
 import { DEFAULT_TENANT_FEATURE_FLAGS } from '@/lib/tenant-features';
 import { StoreSettings, getStoreModules } from '@/lib/store-modules';
 import { buildManualWhatsAppMessagesSettings } from '@/lib/whatsapp/manual-messages';
+import { buildBirthdayGreetingSettings } from '@/lib/whatsapp/birthday-greeting';
 import { getStoreLogoPublicUrl } from '@/lib/store-logo';
 import BillingStatusBanner from '@/components/billing/BillingStatusBanner';
 import { syncStoreWithBillingGateway } from '@/lib/billing/integracao-asaas';
@@ -110,6 +111,9 @@ export default async function StoreLayout(
   const readyPickupMessageTemplate = buildManualWhatsAppMessagesSettings(
     typedSettings?.whatsapp_manual_messages
   ).ready_for_pickup;
+  const birthdayGreetingTemplate = buildBirthdayGreetingSettings(
+    typedSettings?.whatsapp_automation?.birthday_greeting
+  ).template;
   let logoFile: string | null = null;
   const preSaleAnalysisEnabled = typedSettings?.pre_sale_analysis_enabled === true;
   const deliveryDateEnabled = typedSettings?.delivery_date_enabled !== false;
@@ -136,7 +140,7 @@ export default async function StoreLayout(
   if (userRole === 'store_operator') {
     return (
       <TenantFeaturesProvider features={tenantFeatures} currentUserId={user.id}>
-      <StoreModulesProvider externalAssembly={typedSettings?.has_own_lab === false} readyPickupMessageTemplate={readyPickupMessageTemplate} modules={storeModules}>
+      <StoreModulesProvider externalAssembly={typedSettings?.has_own_lab === false} readyPickupMessageTemplate={readyPickupMessageTemplate} birthdayGreetingTemplate={birthdayGreetingTemplate} modules={storeModules}>
         <ModalsProvider storeId={storeIdParam}>
           <WhatsAppSoundAlertMonitor storeId={storeIdParam} />
           <BillingStatusBanner storeId={storeIdParam} />
@@ -154,7 +158,7 @@ export default async function StoreLayout(
   if (userRole === 'manager') {
     return (
       <TenantFeaturesProvider features={tenantFeatures} currentUserId={user.id}>
-      <StoreModulesProvider externalAssembly={typedSettings?.has_own_lab === false} readyPickupMessageTemplate={readyPickupMessageTemplate} modules={storeModules}>
+      <StoreModulesProvider externalAssembly={typedSettings?.has_own_lab === false} readyPickupMessageTemplate={readyPickupMessageTemplate} birthdayGreetingTemplate={birthdayGreetingTemplate} modules={storeModules}>
         <ModalsProvider storeId={storeIdParam}>
           <WhatsAppSoundAlertMonitor storeId={storeIdParam} />
           <BillingStatusBanner storeId={storeIdParam} />

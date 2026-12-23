@@ -163,6 +163,7 @@ export default function StoreClientPage() {
     const [whatsAppPreferences, setWhatsAppPreferences] = useState<CustomerWhatsAppMessagePreferences | null>(null);
     const [installmentRemindersEnabled, setInstallmentRemindersEnabled] = useState(true);
     const [postSaleFollowupsEnabled, setPostSaleFollowupsEnabled] = useState(true);
+    const [birthdayGreetingsEnabled, setBirthdayGreetingsEnabled] = useState(true);
 
     const currentCustomer = (currentIndex >= 0 && currentIndex < customers.length) ? customers[currentIndex] : undefined;
     const isDepTab = activeTab === 'dependentes';
@@ -281,6 +282,7 @@ export default function StoreClientPage() {
                 setWhatsAppPreferences(preferences);
                 setInstallmentRemindersEnabled(preferences.installmentRemindersEnabled);
                 setPostSaleFollowupsEnabled(preferences.postSaleFollowupsEnabled);
+                setBirthdayGreetingsEnabled(preferences.birthdayGreetingsEnabled);
             })
             .catch((error) => {
                 console.error('Não foi possível carregar as preferências de WhatsApp:', error);
@@ -386,8 +388,10 @@ export default function StoreClientPage() {
         formData.set('whatsapp_preferences_enabled', String(Boolean(whatsAppPreferences?.available)));
         formData.set('installment_reminders_available', String(Boolean(whatsAppPreferences?.installmentRemindersAvailable)));
         formData.set('post_sale_followups_available', String(Boolean(whatsAppPreferences?.postSaleFollowupsAvailable)));
+        formData.set('birthday_greetings_available', String(Boolean(whatsAppPreferences?.birthdayGreetingsAvailable)));
         formData.set('installment_reminders_enabled', String(installmentRemindersEnabled));
         formData.set('post_sale_followups_enabled', String(postSaleFollowupsEnabled));
+        formData.set('birthday_greetings_enabled', String(birthdayGreetingsEnabled));
 
         // Aba Detalhes
         formData.set('pai', pai);
@@ -704,8 +708,10 @@ export default function StoreClientPage() {
                                                 preferences={whatsAppPreferences}
                                                 installmentRemindersEnabled={installmentRemindersEnabled}
                                                 postSaleFollowupsEnabled={postSaleFollowupsEnabled}
+                                                birthdayGreetingsEnabled={birthdayGreetingsEnabled}
                                                 onInstallmentRemindersChange={setInstallmentRemindersEnabled}
                                                 onPostSaleFollowupsChange={setPostSaleFollowupsEnabled}
+                                                onBirthdayGreetingsChange={setBirthdayGreetingsEnabled}
                                                 isSaving={isSaving}
                                             />
                                         </div>
@@ -1011,15 +1017,19 @@ function AbaMensagens({
     preferences,
     installmentRemindersEnabled,
     postSaleFollowupsEnabled,
+    birthdayGreetingsEnabled,
     onInstallmentRemindersChange,
     onPostSaleFollowupsChange,
+    onBirthdayGreetingsChange,
     isSaving,
 }: {
     preferences: CustomerWhatsAppMessagePreferences;
     installmentRemindersEnabled: boolean;
     postSaleFollowupsEnabled: boolean;
+    birthdayGreetingsEnabled: boolean;
     onInstallmentRemindersChange: (enabled: boolean) => void;
     onPostSaleFollowupsChange: (enabled: boolean) => void;
+    onBirthdayGreetingsChange: (enabled: boolean) => void;
     isSaving: boolean;
 }) {
     const lastChanged = preferences.updatedAt
@@ -1048,6 +1058,11 @@ function AbaMensagens({
             <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${preferences.postSaleFollowupsAvailable ? 'border-white/10 bg-white/5 hover:bg-white/10' : 'cursor-not-allowed border-white/5 bg-black/10 opacity-50'}`}>
                 <input type="checkbox" checked={postSaleFollowupsEnabled} onChange={(event) => onPostSaleFollowupsChange(event.target.checked)} disabled={isSaving || !preferences.postSaleFollowupsAvailable} className="mt-0.5 h-4 w-4 rounded border-white/30 bg-slate-950 text-indigo-500" />
                 <span><span className="block text-xs font-bold text-slate-200">Acompanhamento pós-venda</span><span className="mt-1 block text-[11px] leading-4 text-slate-400">Mensagens automáticas para saber como está a adaptação após a retirada dos óculos.</span></span>
+            </label>
+
+            <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${preferences.birthdayGreetingsAvailable ? 'border-white/10 bg-white/5 hover:bg-white/10' : 'cursor-not-allowed border-white/5 bg-black/10 opacity-50'}`}>
+                <input type="checkbox" checked={birthdayGreetingsEnabled} onChange={(event) => onBirthdayGreetingsChange(event.target.checked)} disabled={isSaving || !preferences.birthdayGreetingsAvailable} className="mt-0.5 h-4 w-4 rounded border-white/30 bg-slate-950 text-pink-500" />
+                <span><span className="block text-xs font-bold text-slate-200">Mensagens de aniversário</span><span className="mt-1 block text-[11px] leading-4 text-slate-400">Felicitações automáticas de aniversário enviadas no dia do cliente pelo WhatsApp.</span></span>
             </label>
 
             <p className="text-[10px] text-slate-500">Última preferência registrada: {lastChanged}.</p>

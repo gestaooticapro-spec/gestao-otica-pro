@@ -1,6 +1,6 @@
 # Base de conhecimento do MB Optical
 
-Referência para conhecer o produto, apoiar futuras peças de apresentação e orientar investigações sobre o uso do sistema. Base revisada em 22/12/2026 a partir do README e do código local. A presença de uma função no código não comprova, por si só, que ela esteja publicada, configurada ou homologada em todas as lojas.
+Referência para conhecer o produto, apoiar futuras peças de apresentação e orientar investigações sobre o uso do sistema. Base revisada em 23/12/2026 a partir do README e do código local. A presença de uma função no código não comprova, por si só, que ela esteja publicada, configurada ou homologada em todas as lojas.
 
 ## Escopo e leitura da base
 
@@ -31,6 +31,22 @@ Esta seção descreve caminhos e procedimentos identificados no código local. O
 
 Para uma futura assistente: explique o caminho e depois os passos; use apenas destinos confirmados nesta base e os dados da loja ativa. Não invente botões, permissões, resultados ou identificadores. Um link para uma página não autoriza o acesso: respeite os mesmos controles do sistema. Não peça senha ou PIN na conversa; a identificação deve ser feita somente na janela própria do sistema. A assistente não deve afirmar que registrou, enviou, recebeu ou confirmou uma operação que o usuário ainda precisa realizar.
 
+### Como abrir chamado no suporte técnico e autorizar acesso remoto?
+
+Em **Loja Vazia**, no canto inferior direito, clique no botão **Suporte** (ícone de fone). Quando há chamado aberto, o botão fica destacado em verde; quando há resposta nova do suporte, ele pulsa em âmbar com a quantidade de mensagens não lidas.
+
+Na janela **Suporte técnico**, escolha o tipo, escreva a mensagem (com opção de anexar imagem) e envie para abrir um chamado e receber o protocolo `ST-...`. Se já houver um chamado ativo, abrir o botão continua a mesma conversa em tempo real.
+
+Para autorizar o acesso remoto:
+
+1. O acesso remoto só acontece dentro de um chamado aberto e depois que a equipe de suporte envia o pedido.
+2. Na janela **Suporte técnico**, aparece o card **Acesso remoto** com os botões **Autorizar** e **Recusar**. A autorização tem validade curta se não for usada.
+3. Se o computador **já foi preparado** em um atendimento anterior, basta clicar em **Autorizar** — não é preciso baixar nem instalar nada novamente (se aparecer um aviso do Windows pedindo confirmação na tela, basta aceitar).
+4. Se o computador **ainda não foi preparado** (ou aparecer desconectado porque foi executado apenas de forma temporária antes), após autorizar use o ícone de download **Baixar suporte remoto** no topo da janela para baixar e executar o instalador de suporte remoto uma única vez (se já estiver instalado, há também o botão de confirmação **Já foi instalado**).
+5. A loja vê quando há acesso remoto autorizado e pode encerrá-lo a qualquer momento clicando no botão **×** (**Encerrar autorização**) no card **Acesso remoto**.
+
+Fontes: `src/components/operator-menu/OperatorMenuLojaVazia.tsx`.
+
 ### Mapa de páginas e atalhos
 
 Os endereços abaixo são **modelos de rota**, não links prontos: `{storeId}` representa a loja ativa autorizada. Só construir um endereço de registro específico quando o sistema fornecer o identificador certo e verificar o acesso. Não substituir o identificador por um número adivinhado, nem criar um link direto para uma janela que não possui rota própria.
@@ -50,7 +66,7 @@ Os endereços abaixo são **modelos de rota**, não links prontos: `{storeId}` r
 | Tabela de Preços / Tabelas Globais | **Atendimento → Tabela de Preços** ou **Loja Vazia → Tabelas Globais** | `/dashboard/loja/{storeId}/tabela-precos` | Tabelas globais habilitadas e catálogo disponível. |
 | Laboratório | **Loja Vazia → Laboratório** | `/dashboard/loja/{storeId}/laboratorio` | Conforme o acesso da pessoa. |
 | Gaveta | **Loja Vazia → Gaveta** | `/dashboard/loja/{storeId}/gaveta` | Consulta dos óculos prontos que aguardam retirada. |
-| Histórico de vendas | **Loja Vazia → Histórico (Vendas)** | `/dashboard/loja/{storeId}/vendas?mode=historico` | Há filtros de período; o acesso depende do perfil. |
+| Histórico de vendas | **Loja Vazia → Histórico (Vendas)** | `/dashboard/loja/{storeId}/vendas?mode=historico` | Traz filtros de período, 3 filtros de status (**Não mostrar canceladas** como padrão, **Só fechadas** e **Só abertas**) e barra inferior fixa com os totais filtrados; o acesso depende do perfil. |
 | Cobrança | **Loja Vazia → Cobrança** | `/dashboard/loja/{storeId}/cobranca` | Módulo de parcelamento e acesso permitido. |
 | Consulta de parcelas | **Loja Vazia → Parcelamentos** | `/dashboard/loja/{storeId}/financeiro/parcelas` | Módulo de parcelamento e acesso permitido. É a consulta, distinta do modal de recebimento do Atendimento. |
 | Pós-venda | **Loja Vazia → Pós-Venda** | `/dashboard/loja/{storeId}/pos-venda` | Módulo de pós-venda e acesso permitido. |
@@ -61,6 +77,7 @@ Os endereços abaixo são **modelos de rota**, não links prontos: `{storeId}` r
 | Livro caixa | **Loja Vazia → Caixa** | `/dashboard/loja/{storeId}/financeiro/caixa` | Conforme o acesso da pessoa e a situação do caixa. |
 | Fechamento Diário | **Loja Vazia → Fechamento Diário**, no grupo Financeiro | `/dashboard/loja/{storeId}/financeiro/fechamento-diario` | Recurso da empresa ativado e acesso de administrador, gerente ou operador da loja. |
 | Minha Comissão | **Loja Vazia → Comissão**, no fim do card Financeiro | Abre janela com o próprio PIN, sem página própria. | Qualquer funcionário ativo da loja pode consultar as próprias comissões por mês com o próprio PIN. |
+| Suporte técnico | **Loja Vazia → Suporte** (canto inferior direito) | Abre janela de chamado, chat e autorização de acesso remoto, sem página própria. | Disponível na tela Loja Vazia para abrir ou continuar chamados e autorizar acesso remoto. |
 | Contas a pagar | **Gerência → Contas a Pagar** | `/dashboard/loja/{storeId}/financeiro/contas` | Acesso gerencial. |
 | Comissões | **Gerência → Comissões** | `/dashboard/loja/{storeId}/financeiro/comissoes` | Acesso gerencial. |
 | Relatórios | **Gerência → Central de Relatórios** | `/dashboard/loja/{storeId}/reports` | Acesso gerencial; alguns relatórios dependem de módulos. |
@@ -376,7 +393,7 @@ Fontes: `src/app/dashboard/loja/[storeId]/estoque/movimentacoes/_components/Stoc
 - **Comissão do colaborador:** em **Loja Vazia → Comissão** (linha compacta no fim do card Financeiro), qualquer funcionário ativo pode consultar suas próprias comissões por mês informando o **próprio PIN** na janela do sistema.
 - **Contas a pagar** e **Comissões (gestão)** ficam em **Gerência** e só aparecem para administração e gerência. Não descreva o cálculo da comissão sem a configuração da loja.
 - **Relatórios:** abra **Gerência → Central de Relatórios**. O acesso é de administração e gerência. Escolha a visão e o período. Alguns relatórios dependem de módulo. O resultado mostra o que está registrado, não uma previsão. No **Relatório de Vendas**, há impressão direta e PDF em **A4 paisagem e tons de cinza** (com cabeçalho em cada página, filtros aplicados e produtos em uma linha), listas longas de produtos resumidas/expansíveis ao clicar, **Pago** somando pagamentos diretos, parcelas recebidas e **permutas** registradas (passe o mouse para ver a composição) e **Devedor** incluindo parcelas em aberto. No **Estoque Detalhado**, a tela abre com todas as marcas (inclusive sem marca), permite filtrar **Somente estoque positivo** e oferece impressão direta ou PDF em **A4 paisagem e tons de cinza** com todos os produtos filtrados e totais.
-- **Configurações:** abra **Gerência → Configuração**, também só para administração e gerência. As abas são **Dados da Loja**, **WhatsApp**, **Horários**, **Recursos**, **Equipe & Acesso** e **Senhas**. Em **Dados da Loja**, o envio do Certificado Digital A1 (`.pfx`/`.p12` e senha) atualiza o status para **Configurado** com a data de validade e limpa os campos após salvar. Em **WhatsApp**, é possível personalizar a mensagem de aviso de óculos pronto. Em **Equipe & Acesso**, ao desbloquear um funcionário, é possível definir e salvar o novo PIN na mesma etapa. Confirme a loja antes de salvar. Vendedor, técnico e operação não alteram essa tela.
+- **Configurações:** abra **Gerência → Configuração**, também só para administração e gerência. As abas são **Dados da Loja**, **WhatsApp**, **Horários**, **Recursos**, **Equipe & Acesso** e **Senhas**. Em **Dados da Loja**, os dados cadastrais gerais são salvos normalmente mesmo sem certificado digital; ao enviar ou trocar o Certificado Digital A1 (`.pfx`/`.p12` e senha) ou alterar dados fiscais/emitente, o sistema sincroniza com o serviço fiscal (e, no envio do certificado, atualiza o status para **Configurado** com a data de validade e limpa os campos após salvar). Em **WhatsApp**, é possível personalizar a mensagem de aviso de óculos pronto e configurar o card expansível **Enviar mensagem de aniversário** (liga/desliga por loja, texto editável com `{cliente}` / `{nome}` / `{titular}`, envio automático diário em horário comercial com opção `PARAR`/`VOLTAR` e sem repetir no mesmo ano; o texto também é usado nos botões manuais de Aniversariantes). Em **Equipe & Acesso**, ao desbloquear um funcionário, é possível definir e salvar o novo PIN na mesma etapa. Confirme a loja antes de salvar. Vendedor, técnico e operação não alteram essa tela.
 - **Módulos ou opções ausentes:** o perfil pode esconder o menu. Com acesso à configuração, **Recursos** liga fiscal, parcelamento, pós-venda, avaliação, tabelas globais, venda rápida, etiquetas, **Encargos de atraso do carnê**, **Kanban por laboratório** (com padrões de VS e multifocal), **A loja possui laboratório próprio** e **Pré-atendimento**. WhatsApp, Pix e fiscal ainda dependem do serviço configurado. Sem o menu, peça ao responsável. Não invente outro caminho.
 
 Fontes: `src/components/financeiro/CaixaInterface.tsx`, `src/app/dashboard/loja/[storeId]/reports/page.tsx`, `src/components/config/ConfigInterface.tsx`, `src/lib/store-modules.ts`.
@@ -410,6 +427,7 @@ Fontes: `src/components/financeiro/ParcelasInterface.tsx`, `src/components/finan
 - **“A entrega pede fechamento.”** **Ir para Fechamento** significa que a venda está **Em Aberto**. Abra a Venda de Receituário e conclua o fechamento. A entrega só é confirmada quando o botão for **Confirmar Entrega**.
 - **“O recibo ou WhatsApp não funcionou.”** Confira a mensagem de erro e o recurso utilizado. Impressão depende do navegador e da impressora; envio depende do canal e dos dados de contato. Não afirme que um envio chegou ao cliente apenas porque houve uma tentativa.
 - **“O Pix ou a nota está pendente.”** Acompanhe o estado exibido na própria tela e procure a pessoa responsável pela operação ou configuração. Não registre outro pagamento para o mesmo compromisso sem conferir a cobrança existente; uma tentativa fiscal não equivale a nota autorizada.
+- **“O suporte pediu para entrar no meu computador (acesso remoto). O que faço?”** Abra **Loja Vazia → Suporte** no canto inferior direito, entre no chamado em andamento e clique em **Autorizar** no card **Acesso remoto**. Se o computador já recebeu suporte remoto antes, normalmente não precisa baixar nada de novo (basta autorizar e aceitar eventual aviso na tela). Se o técnico avisar que o computador não aparece conectado ou é a primeira vez, clique no ícone **Baixar suporte remoto** no topo da janela e execute o arquivo. Ao final, clique em **×** (**Encerrar autorização**) se quiser encerrar o acesso.
 - **“Não encontro uma função ou a tela difere.”** Pergunte qual loja está ativa e o nome que aparece na tela. Nunca recomende contornar permissões ou usar credenciais de outra pessoa.
 
 As orientações acima foram conferidas por leitura de código e documentação; não são uma homologação interativa de todos os perfis, configurações, integrações ou ambientes. Se a base não confirmar uma etapa, diga que é necessário conferi-la na tela ou com o responsável.

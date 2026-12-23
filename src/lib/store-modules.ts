@@ -61,6 +61,11 @@ export type WhatsAppPostSaleFollowupSettings = {
   business_hours_only?: boolean
 }
 
+export type WhatsAppBirthdayGreetingSettings = {
+  enabled?: boolean
+  template?: string
+}
+
 export type WhatsAppAiResponderSettings = {
   enabled?: boolean
   prompt?: string
@@ -84,6 +89,7 @@ export type WhatsAppAutomationSettings = {
   os_on_demand?: WhatsAppAutomationOsOnDemandSettings
   installment_due_reminder?: WhatsAppInstallmentDueReminderSettings
   post_sale_followup?: WhatsAppPostSaleFollowupSettings
+  birthday_greeting?: WhatsAppBirthdayGreetingSettings
   ai_responder?: WhatsAppAiResponderSettings
   ai_redesign?: WhatsAppAiRedesignSettings
   [key: string]: Json | undefined

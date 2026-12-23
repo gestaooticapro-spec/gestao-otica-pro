@@ -609,7 +609,12 @@ function StoreDataForm({ storeId }: { storeId: number }) {
                                             </p>
                                         </div>
                                     ) : (
-                                        <p className="text-[10px] text-red-400 font-bold mt-1">Não configurado</p>
+                                        <div className="mt-1">
+                                            <p className="text-[10px] text-red-400 font-bold">Não configurado</p>
+                                            <p className="text-[10px] text-slate-400 mt-1 leading-tight">
+                                                Opcional para salvar dados cadastrais; necessário para sincronizar e emitir notas na Nuvem Local.
+                                            </p>
+                                        </div>
                                     )}
                                 </div>
                             </div>

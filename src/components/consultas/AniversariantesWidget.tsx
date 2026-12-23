@@ -4,8 +4,11 @@ import { useState } from 'react'
 import { Gift, ChevronDown, ChevronUp } from 'lucide-react'
 import { Aniversariante } from '@/lib/actions/consultas.actions'
 import { sendManualWhatsAppFromClient } from '@/lib/whatsapp/manual-client'
+import { useBirthdayGreetingTemplate } from '@/lib/contexts/StoreModulesContext'
+import { renderBirthdayGreetingMessage } from '@/lib/whatsapp/birthday-greeting'
 
 export default function AniversariantesWidget({ clientes, storeId }: { clientes: Aniversariante[], storeId: number }) {
+    const birthdayGreetingTemplate = useBirthdayGreetingTemplate()
     const [isOpen, setIsOpen] = useState(false)
     const [sendingWhatsAppId, setSendingWhatsAppId] = useState<number | null>(null)
 
@@ -14,7 +17,10 @@ export default function AniversariantesWidget({ clientes, storeId }: { clientes:
         const fone = cliente.fone
         const nome = cliente.nome
         if (!fone) return
-        const msg = `Oi ${nome.split(' ')[0]}! Sabemos que esse é um dia especial pra você. Te desejamos toda a felicidade do mundo!`
+        const msg = renderBirthdayGreetingMessage(birthdayGreetingTemplate, {
+            customerName: nome,
+            stripOptOutLine: true,
+        })
         setSendingWhatsAppId(cliente.id)
         try {
             await sendManualWhatsAppFromClient({

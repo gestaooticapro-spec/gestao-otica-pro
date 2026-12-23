@@ -100,6 +100,7 @@ test('computeCustomerWhatsAppPreferencesAvailability ignores transient connectio
       enabled: true,
       installment_due_reminder: { enabled: true },
       post_sale_followup: { enabled: true },
+      birthday_greeting: { enabled: true },
     },
   } as any
 
@@ -112,6 +113,7 @@ test('computeCustomerWhatsAppPreferencesAvailability ignores transient connectio
       available: true,
       installmentRemindersAvailable: true,
       postSaleFollowupsAvailable: true,
+      birthdayGreetingsAvailable: true,
     }
   )
 
@@ -124,6 +126,7 @@ test('computeCustomerWhatsAppPreferencesAvailability ignores transient connectio
       available: false,
       installmentRemindersAvailable: false,
       postSaleFollowupsAvailable: false,
+      birthdayGreetingsAvailable: false,
     }
   )
 
@@ -135,6 +138,7 @@ test('computeCustomerWhatsAppPreferencesAvailability ignores transient connectio
           enabled: false,
           installment_due_reminder: { enabled: true },
           post_sale_followup: { enabled: true },
+          birthday_greeting: { enabled: true },
         },
       } as any,
     }),
@@ -142,6 +146,7 @@ test('computeCustomerWhatsAppPreferencesAvailability ignores transient connectio
       available: false,
       installmentRemindersAvailable: false,
       postSaleFollowupsAvailable: false,
+      birthdayGreetingsAvailable: false,
     }
   )
 
@@ -153,6 +158,7 @@ test('computeCustomerWhatsAppPreferencesAvailability ignores transient connectio
           enabled: true,
           installment_due_reminder: { enabled: true },
           post_sale_followup: { enabled: false },
+          birthday_greeting: { enabled: false },
         },
       } as any,
     }),
@@ -160,6 +166,27 @@ test('computeCustomerWhatsAppPreferencesAvailability ignores transient connectio
       available: true,
       installmentRemindersAvailable: true,
       postSaleFollowupsAvailable: false,
+      birthdayGreetingsAvailable: false,
+    }
+  )
+
+  assert.deepEqual(
+    computeCustomerWhatsAppPreferencesAvailability({
+      hasActiveChannel: true,
+      settings: {
+        whatsapp_automation: {
+          enabled: true,
+          installment_due_reminder: { enabled: false },
+          post_sale_followup: { enabled: false },
+          birthday_greeting: { enabled: true },
+        },
+      } as any,
+    }),
+    {
+      available: true,
+      installmentRemindersAvailable: false,
+      postSaleFollowupsAvailable: false,
+      birthdayGreetingsAvailable: true,
     }
   )
 })

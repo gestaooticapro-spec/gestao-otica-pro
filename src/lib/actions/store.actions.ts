@@ -7,7 +7,8 @@ import { createAdminClient, getProfileByAdmin } from '@/lib/supabase/admin'
 import { Database, Json } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
 import { syncStoreFiscalData } from './fiscal.actions'
-import { StoreSettings } from '@/lib/store-modules'
+import { getStoreModules, StoreSettings } from '@/lib/store-modules'
+import { evaluateStoreFiscalSync } from '@/lib/fiscal-certificate'
 import { sanitizeAiSuggestionConfig } from '@/lib/ai-suggestion-config'
 import { getStoreLogoPublicUrl, STORE_LOGOS_BUCKET } from '@/lib/store-logo'
 import { isSicrediPilotStoreCnpj } from '@/lib/pix/sicredi-availability'
@@ -213,8 +214,22 @@ export async function updateStoreProfile(
         if (certificateFile && !certificatePassword) {
             return { success: false, message: 'Informe a senha do certificado digital para enviá-lo.' }
         }
+        if (certificateFile && !updateData.cnpj) {
+            return { success: false, message: 'Informe o CNPJ da loja para enviar o certificado digital.' }
+        }
 
-        if (updateData.cnpj) {
+        const fiscalModuleEnabled = getStoreModules(currentStore.settings as StoreSettings | null).fiscal
+        const syncDecision = evaluateStoreFiscalSync({
+            current: currentStore,
+            next: updateData,
+            hasCertificateUpload: Boolean(certificateFile),
+            fiscalModuleEnabled,
+        })
+
+        let syncedWithFiscal = false
+        let fiscalSyncPendingWarning = false
+
+        if (syncDecision.shouldSync && updateData.cnpj) {
             const syncResult = await syncStoreFiscalData(
                 { ...currentStore, ...updateData, cnpj: updateData.cnpj },
                 certificateFile,
@@ -228,15 +243,19 @@ export async function updateStoreProfile(
                         `${result.env ? `${result.env}: ` : ''}${result.error || 'falha desconhecida'}`
                     )
                 console.error('Erro na sincronizacao fiscal:', syncResult.results)
-                return {
-                    success: false,
-                    message: `A loja nao foi salva porque a sincronizacao fiscal falhou. ${errors.join(' | ')}`
+                if (syncDecision.requireSuccess) {
+                    return {
+                        success: false,
+                        message: `A loja nao foi salva porque a sincronizacao fiscal falhou. ${errors.join(' | ')}`
+                    }
                 }
-            }
-
-            if (syncResult.thumbprint) {
-                updateData.certificate_thumbprint = syncResult.thumbprint
-                updateData.certificate_valid_until = syncResult.valid_until ?? null
+                fiscalSyncPendingWarning = true
+            } else {
+                syncedWithFiscal = true
+                if (syncResult.thumbprint) {
+                    updateData.certificate_thumbprint = syncResult.thumbprint
+                    updateData.certificate_valid_until = syncResult.valid_until ?? null
+                }
             }
         }
 
@@ -251,6 +270,15 @@ export async function updateStoreProfile(
         revalidatePath(`/dashboard/loja/${id}`)
         revalidatePath(`/dashboard/loja/${id}`, 'layout')
         revalidatePath(`/dashboard/loja/${id}/avaliacao`)
+        if (syncedWithFiscal) {
+            return { success: true, message: 'Dados da loja atualizados e sincronizados com a Nuvem Local!' }
+        }
+        if (fiscalSyncPendingWarning) {
+            return {
+                success: true,
+                message: 'Dados da loja salvos localmente! A sincronização com a Nuvem Local ficou pendente até cadastrar o certificado digital.'
+            }
+        }
         return { success: true, message: 'Dados da loja atualizados!' }
     } catch (error: unknown) {
         return { success: false, message: toErrorMessage(error, 'Erro ao atualizar loja.') }

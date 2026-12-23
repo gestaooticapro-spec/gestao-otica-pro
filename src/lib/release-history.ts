@@ -8,10 +8,12 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
+  'No Histórico de Vendas, o botão superior de vendas abertas foi removido e substituído por três filtros de status (Não mostrar canceladas como padrão, Só fechadas e Só abertas), além de uma barra inferior fixa e opaca com os totais filtrados.',
+  'Na aba WhatsApp das Configurações, foi adicionado o card expansível Enviar mensagem de aniversário (liga/desliga por loja) com texto configurável, opção PARAR/VOLTAR no envio automático diário, preferência individual na aba Mensagens do cliente e uso do mesmo texto nos botões manuais de Aniversariantes.',
   'Na Venda Experimental em aberto, clicar sobre o campo "Indicado por" no cabeçalho permite editar o nome diretamente e salvar ao sair do campo, alternando para "Não houve indicação" quando ficar vazio.',
-  'A base de conhecimento e o contexto da ajuda por IA foram atualizados com os recursos recentes do sistema e passaram a considerar as configurações ativas da loja e da empresa antes de responder.',
+  'A base de conhecimento e o contexto da ajuda por IA foram atualizados com os recursos recentes do sistema (incluindo suporte técnico e acesso remoto) e passaram a considerar as configurações ativas da loja e da empresa antes de responder.',
   'O Portal da Torre recebe medidas sem cálculo de diâmetro do bloco e mantém os diâmetros já registrados nos atendimentos antigos.',
-  'Na tela de Configurações da loja, o envio do certificado digital A1 passa a atualizar o status para Configurado com a data de validade e limpar os campos de arquivo e senha após salvar.',
+  'Na tela de Configurações da loja, os dados cadastrais podem ser salvos localmente mesmo sem certificado digital (a sincronização com a Nuvem Local ocorre ao enviar/trocar o certificado ou alterar dados fiscais), e o envio do certificado A1 passa a atualizar o status para Configurado com a data de validade e limpar os campos de arquivo e senha após salvar.',
   'Na Discovery 1, foi adicionada a forma de pagamento BonusCred nas vendas, no recebimento de parcelas, na alteração pelo Livro Caixa e na emissão fiscal (código 03), com parcelamento em até 12x.',
   'Na tela de Etiquetas, foi adicionado o modelo térmico para impressora Zebra GC420t (95×12 mm) com código de barras real, calibração de medidas, geração em PDF ou ZPL, busca de produtos por marca e geração automática de código para produtos sem código ao adicioná-los à fila.',
   'Na aba WhatsApp das Configurações, a loja pode personalizar a mensagem enviada pelo botão de aviso de óculos pronto nas telas de Entrega, Gaveta, Laboratório, Rastreio e NFC.',

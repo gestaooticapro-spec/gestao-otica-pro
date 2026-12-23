@@ -12,7 +12,8 @@ import {
 import { getWhatsAppLink } from '@/lib/utils';
 import { sendManualWhatsAppFromClient } from '@/lib/whatsapp/manual-client';
 import Link from 'next/link';
-import { useStoreModules } from '@/lib/contexts/StoreModulesContext';
+import { useStoreModules, useBirthdayGreetingTemplate } from '@/lib/contexts/StoreModulesContext';
+import { renderBirthdayGreetingMessage } from '@/lib/whatsapp/birthday-greeting';
 import { useTenantFeatures } from '@/lib/contexts/TenantFeaturesContext';
 import {
     clearOperatorWhatsAppWakePingAudit,
@@ -154,6 +155,7 @@ export default function OperatorMenuLojaVazia({
 }: OperatorMenuLojaVaziaProps) {
     const { preference } = useBackgroundPreference();
     const modules = useStoreModules();
+    const birthdayGreetingTemplate = useBirthdayGreetingTemplate();
     const tenantFeatures = useTenantFeatures();
 
     const [tooltip, setTooltip] = useState<{ visible: boolean, x: number, y: number, text: string }>({ visible: false, x: 0, y: 0, text: '' });
@@ -334,7 +336,10 @@ export default function OperatorMenuLojaVazia({
     const handleZapAniversario = async (fone: string | null, nome: string) => {
         if (sendingWhatsAppKey) return;
         if (!fone) return alert(`${nome.split(' ')[0]} não tem celular cadastrado.`);
-        const msg = `Oi ${nome.split(' ')[0]}! Sabemos que esse é um dia especial pra você. Te desejamos toda a felicidade do mundo!`;
+        const msg = renderBirthdayGreetingMessage(birthdayGreetingTemplate, {
+            customerName: nome,
+            stripOptOutLine: true,
+        });
         const key = `birthday:${fone}`;
         setSendingWhatsAppKey(key);
         try {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { extractCertificateSyncMetadata } from '../src/lib/fiscal-certificate'
+import { evaluateStoreFiscalSync, extractCertificateSyncMetadata } from '../src/lib/fiscal-certificate'
 
 test('extrai serialNumber e validUntil da resposta aninhada da Nuvem Local', () => {
     const result = extractCertificateSyncMetadata({
@@ -66,4 +66,109 @@ test('retorna nulos para null, undefined ou objeto vazio', () => {
     assert.deepEqual(extractCertificateSyncMetadata(null), { thumbprint: null, valid_until: null })
     assert.deepEqual(extractCertificateSyncMetadata(undefined), { thumbprint: null, valid_until: null })
     assert.deepEqual(extractCertificateSyncMetadata({}), { thumbprint: null, valid_until: null })
+})
+
+const baseStore = {
+    cnpj: '11.222.333/0001-81',
+    razao_social: 'Otica Exemplo LTDA',
+    name: 'Otica Exemplo',
+    email: 'loja@exemplo.com',
+    inscricao_estadual: '1234567890',
+    cep: '85900-000',
+    street: 'Rua Principal',
+    number: '100',
+    neighborhood: 'Centro',
+    city: 'Toledo',
+    state: 'PR',
+    codigo_municipio_ibge: '4127700',
+    regime_tributario: null,
+    csc_homologacao: null,
+    csc_id_homologacao: null,
+    csc_producao: null,
+    csc_id_producao: null,
+    certificate_thumbprint: null,
+}
+
+test('evaluateStoreFiscalSync pula sincronização em alterações não fiscais sem certificado', () => {
+    const decision = evaluateStoreFiscalSync({
+        current: baseStore,
+        next: { ...baseStore, cnpj: '11222333000181', regime_tributario: '1' },
+        hasCertificateUpload: false,
+        fiscalModuleEnabled: true,
+    })
+
+    assert.deepEqual(decision, { shouldSync: false, requireSuccess: false, reason: 'skip' })
+})
+
+test('evaluateStoreFiscalSync pula sincronização em alterações não fiscais com certificado', () => {
+    const decision = evaluateStoreFiscalSync({
+        current: { ...baseStore, certificate_thumbprint: 'THUMB-123' },
+        next: { ...baseStore, cnpj: '11222333000181', regime_tributario: '1', certificate_thumbprint: 'THUMB-123' },
+        hasCertificateUpload: false,
+        fiscalModuleEnabled: true,
+    })
+
+    assert.deepEqual(decision, { shouldSync: false, requireSuccess: false, reason: 'skip' })
+})
+
+test('evaluateStoreFiscalSync exige sucesso no envio de certificado', () => {
+    const decision = evaluateStoreFiscalSync({
+        current: baseStore,
+        next: baseStore,
+        hasCertificateUpload: true,
+        fiscalModuleEnabled: false,
+    })
+
+    assert.deepEqual(decision, { shouldSync: true, requireSuccess: true, reason: 'certificate_upload' })
+})
+
+test('evaluateStoreFiscalSync exige sucesso ao alterar emitente ou fiscal de loja com certificado', () => {
+    const addressDecision = evaluateStoreFiscalSync({
+        current: { ...baseStore, certificate_thumbprint: 'THUMB-123' },
+        next: { ...baseStore, street: 'Rua Nova', certificate_thumbprint: 'THUMB-123' },
+        hasCertificateUpload: false,
+        fiscalModuleEnabled: true,
+    })
+    assert.deepEqual(addressDecision, { shouldSync: true, requireSuccess: true, reason: 'active_emitter_change' })
+
+    const cscDecision = evaluateStoreFiscalSync({
+        current: { ...baseStore, certificate_thumbprint: 'THUMB-123' },
+        next: { ...baseStore, csc_producao: 'NOVO-CSC', certificate_thumbprint: 'THUMB-123' },
+        hasCertificateUpload: false,
+        fiscalModuleEnabled: true,
+    })
+    assert.deepEqual(cscDecision, { shouldSync: true, requireSuccess: true, reason: 'active_emitter_change' })
+})
+
+test('evaluateStoreFiscalSync tenta sem bloquear quando loja sem certificado altera campo fiscal', () => {
+    const decision = evaluateStoreFiscalSync({
+        current: baseStore,
+        next: { ...baseStore, inscricao_estadual: '9999999999' },
+        hasCertificateUpload: false,
+        fiscalModuleEnabled: true,
+    })
+
+    assert.deepEqual(decision, { shouldSync: true, requireSuccess: false, reason: 'fiscal_fields_change' })
+})
+
+test('evaluateStoreFiscalSync pula quando loja sem certificado tem módulo fiscal desligado', () => {
+    const decision = evaluateStoreFiscalSync({
+        current: baseStore,
+        next: { ...baseStore, csc_producao: 'NOVO-CSC' },
+        hasCertificateUpload: false,
+        fiscalModuleEnabled: false,
+    })
+
+    assert.deepEqual(decision, { shouldSync: false, requireSuccess: false, reason: 'skip' })
+})
+
+test('evaluateStoreFiscalSync pula quando loja sem certificado altera apenas endereço ou nome fantasia', () => {
+    const decision = evaluateStoreFiscalSync({
+        current: baseStore,
+        next: { ...baseStore, name: 'Nova Otica', street: 'Avenida B' },
+        hasCertificateUpload: false,
+        fiscalModuleEnabled: true,
+    })
+
+    assert.deepEqual(decision, { shouldSync: false, requireSuccess: false, reason: 'skip' })
 })

@@ -3193,19 +3193,11 @@ export async function getSalesList(storeId: number, options?: SalesFilterOptions
   const saleNumber = mode === 'historico' && search && /^\d+$/.test(search) ? search : null
 
   try {
-    let query = supabaseAdmin
-      .from('vendas')
-      .select(`
-        *,
-        customers ( full_name ),
-        service_orders ( id, protocolo_fisico )
-      `)
-      .eq('store_id', storeId)
-
+    // 1. Buscar IDs de clientes que batem com a busca e OSs antes do loop paginado
+    let searchConditions: string[] | null = null
     if (search) {
       const isNumeric = /^\d+$/.test(search)
       
-      // 1. Buscar IDs de clientes que batem com a busca
       const { data: customersData } = await supabaseAdmin
         .from('customers')
         .select('id')
@@ -3214,7 +3206,6 @@ export async function getSalesList(storeId: number, options?: SalesFilterOptions
       
       const customerIds = customersData?.map((c: any) => c.id) || []
 
-      // 2. Buscar IDs de vendas baseados nas ordens de serviço (protocolo ou ID)
       let osQuery = supabaseAdmin
         .from('service_orders')
         .select('venda_id')
@@ -3229,8 +3220,7 @@ export async function getSalesList(storeId: number, options?: SalesFilterOptions
       const { data: osData } = await osQuery
       const vendaIdsFromOS = osData?.map((os: any) => os.venda_id).filter((id: any) => id != null) || []
 
-      // 3. Montar a query principal usando os IDs encontrados
-      const conditions = []
+      const conditions: string[] = []
       
       if (isNumeric) {
         conditions.push(`id.eq.${search}`)
@@ -3244,48 +3234,77 @@ export async function getSalesList(storeId: number, options?: SalesFilterOptions
       }
       
       if (vendaIdsFromOS.length > 0) {
-        // Usar um Set para remover duplicatas e evitar string muito grande se houver muitos
         const uniqueVendaIds = Array.from(new Set(vendaIdsFromOS))
         conditions.push(`id.in.(${uniqueVendaIds.join(',')})`)
       }
 
-      // Se não encontrou nada na busca prévia e não é numérico, retorna array vazio
       if (conditions.length === 0) {
-         return { success: true, data: [] }
+        return { success: true, data: [] }
       }
 
-      query = query.or(conditions.join(','))
+      searchConditions = conditions
     }
 
-    if (mode === 'pendencias') {
-      // MODO PENDÃŠNCIAS: Traz tudo que está aberto, ignorando data (Prioridade Total)
-      query = query.eq('status', 'Em Aberto')
-        .order('created_at', { ascending: true }) // Mais antigas primeiro (para resolver logo)
-    } else {
-      // MODO HISTÃ“RICO: Traz tudo (Aberto, Fechada, Cancelada) dentro do prazo
-      if (!search && options?.startDate) {
-        const start = `${options.startDate}T00:00:00`
-        query = query.gte('created_at', start)
+    const buildQuery = () => {
+      let query = supabaseAdmin
+        .from('vendas')
+        .select(`
+          *,
+          customers ( full_name ),
+          service_orders ( id, protocolo_fisico )
+        `)
+        .eq('store_id', storeId)
+
+      if (searchConditions) {
+        query = query.or(searchConditions.join(','))
       }
-      if (!search && options?.endDate) {
-        const end = `${options.endDate}T23:59:59`
-        query = query.lte('created_at', end)
+
+      if (mode === 'pendencias') {
+        // MODO PENDÊNCIAS: Traz tudo que está aberto, ignorando data (Prioridade Total)
+        query = query
+          .eq('status', 'Em Aberto')
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+      } else {
+        // MODO HISTÓRICO: Traz tudo (Aberto, Fechada, Cancelada, Devolvida) dentro do prazo
+        if (!search && options?.startDate) {
+          const start = `${options.startDate}T00:00:00`
+          query = query.gte('created_at', start)
+        }
+        if (!search && options?.endDate) {
+          const end = `${options.endDate}T23:59:59`
+          query = query.lte('created_at', end)
+        }
+        query = query
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
       }
-      // No histórico, queremos ver as mais recentes primeiro
-      query = query.order('created_at', { ascending: false })
+
+      return query
     }
 
-    const { data, error } = await query
+    const PAGE_SIZE = 1000
+    const MAX_PAGES = 10
+    const allRows: any[] = []
 
-    if (error) throw error
-    if (saleNumber && data) {
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const from = page * PAGE_SIZE
+      const to = from + PAGE_SIZE - 1
+      const { data: chunk, error } = await buildQuery().range(from, to)
+      if (error) throw error
+      if (!chunk || chunk.length === 0) break
+      allRows.push(...chunk)
+      if (chunk.length < PAGE_SIZE) break
+    }
+
+    if (saleNumber && allRows.length > 0) {
       const exactMatch = (sale: { id: number; import_source_system: string | null; import_source_record_key: string | null }) =>
         String(sale.id) === saleNumber ||
         (sale.import_source_system === 'ssotica' && sale.import_source_record_key === saleNumber)
-      data.sort((a, b) => Number(exactMatch(b)) - Number(exactMatch(a)))
+      allRows.sort((a, b) => Number(exactMatch(b)) - Number(exactMatch(a)))
     }
 
-    return { success: true, data }
+    return { success: true, data: allRows }
   } catch (error: any) {
     return { success: false, message: error.message }
   }

@@ -109,10 +109,17 @@ export type CustomerWhatsAppMessagePreferences = {
   available: boolean
   installmentRemindersAvailable: boolean
   postSaleFollowupsAvailable: boolean
+  birthdayGreetingsAvailable: boolean
   remotePhone: string | null
   installmentRemindersEnabled: boolean
   postSaleFollowupsEnabled: boolean
+  birthdayGreetingsEnabled: boolean
   updatedAt: string | null
+}
+
+function isMissingBirthdayPreferenceColumn(error: unknown) {
+  const err = error as { code?: string; message?: string } | null
+  return err?.code === '42703' || String(err?.message || '').includes('birthday_greetings_enabled')
 }
 
 function readCheckboxValue(formData: FormData, key: string) {
@@ -125,8 +132,10 @@ async function upsertCustomerWhatsAppPreferences(input: {
   phone: string | null | undefined
   installmentRemindersAvailable: boolean
   postSaleFollowupsAvailable: boolean
+  birthdayGreetingsAvailable: boolean
   installmentRemindersEnabled: boolean
   postSaleFollowupsEnabled: boolean
+  birthdayGreetingsEnabled: boolean
 }) {
   const remotePhone = toEvolutionNumber(input.phone)
   if (!remotePhone) return
@@ -151,28 +160,49 @@ async function upsertCustomerWhatsAppPreferences(input: {
     values.post_sale_followups_enabled = input.postSaleFollowupsEnabled
     values.post_sale_followups_changed_at = now
   }
+  if (input.birthdayGreetingsAvailable) {
+    values.birthday_greetings_enabled = input.birthdayGreetingsEnabled
+    values.birthday_greetings_changed_at = now
+  }
   const matching = (rows || []).filter((row: { remote_phone?: string | null }) => phonesMatch(row.remote_phone, remotePhone))
   if (matching.length) {
     for (const row of matching as Array<{ id: number }>) {
-      const { error } = await (supabaseAdmin.from('whatsapp_message_preferences') as any)
+      let { error } = await (supabaseAdmin.from('whatsapp_message_preferences') as any)
         .update(values)
         .eq('id', row.id)
+      if (error && isMissingBirthdayPreferenceColumn(error)) {
+        const legacyValues = { ...values }
+        delete legacyValues.birthday_greetings_enabled
+        delete legacyValues.birthday_greetings_changed_at
+        ;({ error } = await (supabaseAdmin.from('whatsapp_message_preferences') as any)
+          .update(legacyValues)
+          .eq('id', row.id))
+      }
       if (error) throw error
     }
     return
   }
 
-  const { error } = await (supabaseAdmin.from('whatsapp_message_preferences') as any)
-    .insert({
-      tenant_id: input.tenantId,
-      store_id: input.storeId,
-      remote_phone: remotePhone,
-      installment_reminders_enabled: input.installmentRemindersAvailable ? input.installmentRemindersEnabled : true,
-      installment_reminders_changed_at: now,
-      post_sale_followups_enabled: input.postSaleFollowupsAvailable ? input.postSaleFollowupsEnabled : true,
-      post_sale_followups_changed_at: now,
-      updated_at: now,
-    })
+  const insertPayload: Record<string, unknown> = {
+    tenant_id: input.tenantId,
+    store_id: input.storeId,
+    remote_phone: remotePhone,
+    installment_reminders_enabled: input.installmentRemindersAvailable ? input.installmentRemindersEnabled : true,
+    installment_reminders_changed_at: now,
+    post_sale_followups_enabled: input.postSaleFollowupsAvailable ? input.postSaleFollowupsEnabled : true,
+    post_sale_followups_changed_at: now,
+    birthday_greetings_enabled: input.birthdayGreetingsAvailable ? input.birthdayGreetingsEnabled : true,
+    birthday_greetings_changed_at: now,
+    updated_at: now,
+  }
+  let { error } = await (supabaseAdmin.from('whatsapp_message_preferences') as any)
+    .insert(insertPayload)
+  if (error && isMissingBirthdayPreferenceColumn(error)) {
+    delete insertPayload.birthday_greetings_enabled
+    delete insertPayload.birthday_greetings_changed_at
+    ;({ error } = await (supabaseAdmin.from('whatsapp_message_preferences') as any)
+      .insert(insertPayload))
+  }
   if (error) throw error
 }
 
@@ -211,6 +241,7 @@ export async function getCustomerWhatsAppMessagePreferences(
     available,
     installmentRemindersAvailable,
     postSaleFollowupsAvailable,
+    birthdayGreetingsAvailable,
   } = computeCustomerWhatsAppPreferencesAvailability({
     hasActiveChannel: Boolean(channels?.length),
     settings,
@@ -222,17 +253,25 @@ export async function getCustomerWhatsAppMessagePreferences(
       available,
       installmentRemindersAvailable,
       postSaleFollowupsAvailable,
+      birthdayGreetingsAvailable,
       remotePhone: remotePhone || null,
       installmentRemindersEnabled: true,
       postSaleFollowupsEnabled: true,
+      birthdayGreetingsEnabled: true,
       updatedAt: null,
     }
   }
 
-  const { data: rows, error } = await (supabaseAdmin.from('whatsapp_message_preferences') as any)
-    .select('remote_phone, installment_reminders_enabled, post_sale_followups_enabled, updated_at')
+  let { data: rows, error } = await (supabaseAdmin.from('whatsapp_message_preferences') as any)
+    .select('remote_phone, installment_reminders_enabled, post_sale_followups_enabled, birthday_greetings_enabled, updated_at')
     .eq('store_id', storeId)
     .in('remote_phone', [...getPhoneVariants(remotePhone)])
+  if (error && isMissingBirthdayPreferenceColumn(error)) {
+    ;({ data: rows, error } = await (supabaseAdmin.from('whatsapp_message_preferences') as any)
+      .select('remote_phone, installment_reminders_enabled, post_sale_followups_enabled, updated_at')
+      .eq('store_id', storeId)
+      .in('remote_phone', [...getPhoneVariants(remotePhone)]))
+  }
   if (error) throw error
   const preference = (rows || []).find((row: { remote_phone?: string | null }) => phonesMatch(row.remote_phone, remotePhone))
 
@@ -240,9 +279,11 @@ export async function getCustomerWhatsAppMessagePreferences(
     available: true,
     installmentRemindersAvailable,
     postSaleFollowupsAvailable,
+    birthdayGreetingsAvailable,
     remotePhone,
     installmentRemindersEnabled: preference?.installment_reminders_enabled !== false,
     postSaleFollowupsEnabled: preference?.post_sale_followups_enabled !== false,
+    birthdayGreetingsEnabled: preference?.birthday_greetings_enabled !== false,
     updatedAt: preference?.updated_at || null,
   }
 }
@@ -498,8 +539,10 @@ export async function saveCustomerDetails(
         phone: dataToSave.fone_movel || dataToSave.phone,
         installmentRemindersAvailable: formData.get('installment_reminders_available') === 'true',
         postSaleFollowupsAvailable: formData.get('post_sale_followups_available') === 'true',
+        birthdayGreetingsAvailable: formData.get('birthday_greetings_available') === 'true',
         installmentRemindersEnabled: readCheckboxValue(formData, 'installment_reminders_enabled'),
         postSaleFollowupsEnabled: readCheckboxValue(formData, 'post_sale_followups_enabled'),
+        birthdayGreetingsEnabled: readCheckboxValue(formData, 'birthday_greetings_enabled'),
       })
     }
 
