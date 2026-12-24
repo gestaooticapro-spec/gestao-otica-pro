@@ -26,6 +26,8 @@ export type LabOSResult = {
     dt_montado_no_lab: string | null
     dt_recebido_na_loja: string | null
     dt_entregue_em: string | null
+    dt_aviso_pronto_em?: string | null
+    aviso_pronto_count?: number
     laboratorio_id?: number | null
     lab_revision?: number
     lab_nome: string | null
@@ -90,7 +92,7 @@ export async function searchOSForLab(storeId: number, query: string): Promise<La
             .from('service_orders')
             .select(`
                 id, venda_id, customer_id, created_at, protocolo_fisico,
-                dt_pedido_em, dt_lente_chegou, dt_montado_em, dt_montado_no_lab, dt_recebido_na_loja, dt_entregue_em, laboratorio_id, lab_revision, lab_nome, lab_pedido_por_id,
+                dt_pedido_em, dt_lente_chegou, dt_montado_em, dt_montado_no_lab, dt_recebido_na_loja, dt_entregue_em, dt_aviso_pronto_em, aviso_pronto_count, laboratorio_id, lab_revision, lab_nome, lab_pedido_por_id,
                 armacao_com_cliente, os_enviada_ao_lab,
                 customers ( full_name, fone_movel, phone ),
                 dependentes ( full_name ),
@@ -108,7 +110,7 @@ export async function searchOSForLab(storeId: number, query: string): Promise<La
             .from('service_orders')
             .select(`
                 id, venda_id, customer_id, created_at, protocolo_fisico,
-                dt_pedido_em, dt_lente_chegou, dt_montado_em, dt_montado_no_lab, dt_recebido_na_loja, dt_entregue_em, laboratorio_id, lab_revision, lab_nome, lab_pedido_por_id,
+                dt_pedido_em, dt_lente_chegou, dt_montado_em, dt_montado_no_lab, dt_recebido_na_loja, dt_entregue_em, dt_aviso_pronto_em, aviso_pronto_count, laboratorio_id, lab_revision, lab_nome, lab_pedido_por_id,
                 armacao_com_cliente, os_enviada_ao_lab,
                 customers ( full_name, fone_movel, phone ),
                 dependentes ( full_name ),
@@ -127,7 +129,7 @@ export async function searchOSForLab(storeId: number, query: string): Promise<La
         .from('service_orders')
         .select(`
             id, venda_id, customer_id, created_at,
-            dt_pedido_em, dt_lente_chegou, dt_montado_em, dt_montado_no_lab, dt_recebido_na_loja, dt_entregue_em, laboratorio_id, lab_revision, lab_nome, lab_pedido_por_id,
+            dt_pedido_em, dt_lente_chegou, dt_montado_em, dt_montado_no_lab, dt_recebido_na_loja, dt_entregue_em, dt_aviso_pronto_em, aviso_pronto_count, laboratorio_id, lab_revision, lab_nome, lab_pedido_por_id,
             armacao_com_cliente, os_enviada_ao_lab,
             customers!inner ( full_name, fone_movel, phone ),
             dependentes ( full_name ),
@@ -146,7 +148,7 @@ export async function searchOSForLab(storeId: number, query: string): Promise<La
             .from('service_orders')
             .select(`
                 id, venda_id, customer_id, created_at,
-                dt_pedido_em, dt_lente_chegou, dt_montado_em, dt_montado_no_lab, dt_recebido_na_loja, dt_entregue_em, laboratorio_id, lab_revision, lab_nome, lab_pedido_por_id,
+                dt_pedido_em, dt_lente_chegou, dt_montado_em, dt_montado_no_lab, dt_recebido_na_loja, dt_entregue_em, dt_aviso_pronto_em, aviso_pronto_count, laboratorio_id, lab_revision, lab_nome, lab_pedido_por_id,
                 armacao_com_cliente, os_enviada_ao_lab,
                 customers ( full_name, fone_movel, phone ),
                 dependentes!inner ( full_name ),
@@ -183,6 +185,8 @@ export async function searchOSForLab(storeId: number, query: string): Promise<La
         dt_montado_no_lab: os.dt_montado_no_lab,
         dt_recebido_na_loja: os.dt_recebido_na_loja,
         dt_entregue_em: os.dt_entregue_em,
+        dt_aviso_pronto_em: os.dt_aviso_pronto_em ?? null,
+        aviso_pronto_count: Number(os.aviso_pronto_count ?? 0),
         laboratorio_id: os.laboratorio_id,
         lab_revision: os.lab_revision,
         lab_nome: os.lab_nome,
@@ -209,6 +213,8 @@ export async function getReadyOSForDelivery(storeId: number): Promise<LabOSResul
             dt_montado_no_lab,
             dt_recebido_na_loja,
             dt_entregue_em,
+            dt_aviso_pronto_em,
+            aviso_pronto_count,
             os_enviada_ao_lab, armacao_com_cliente, laboratorio_id, lab_revision, lab_nome,
             lab_pedido_por_id,
             customers ( full_name, fone_movel, phone ),
@@ -243,6 +249,8 @@ export async function getReadyOSForDelivery(storeId: number): Promise<LabOSResul
         dt_montado_no_lab: os.dt_montado_no_lab,
         dt_recebido_na_loja: os.dt_recebido_na_loja,
         dt_entregue_em: os.dt_entregue_em,
+        dt_aviso_pronto_em: os.dt_aviso_pronto_em ?? null,
+        aviso_pronto_count: Number(os.aviso_pronto_count ?? 0),
         os_enviada_ao_lab: os.os_enviada_ao_lab, armacao_com_cliente: os.armacao_com_cliente,
         laboratorio_id: os.laboratorio_id,
         lab_revision: os.lab_revision,
@@ -269,6 +277,8 @@ export async function getOpenLabOS(storeId: number): Promise<LabOSResult[]> {
                 dt_montado_no_lab,
                 dt_recebido_na_loja,
                 dt_entregue_em,
+                dt_aviso_pronto_em,
+                aviso_pronto_count,
                 laboratorio_id, lab_revision, lab_nome,
                 lab_pedido_por_id,
                 armacao_com_cliente,
@@ -303,6 +313,8 @@ export async function getOpenLabOS(storeId: number): Promise<LabOSResult[]> {
         dt_montado_no_lab: os.dt_montado_no_lab,
         dt_recebido_na_loja: os.dt_recebido_na_loja,
         dt_entregue_em: os.dt_entregue_em,
+        dt_aviso_pronto_em: os.dt_aviso_pronto_em ?? null,
+        aviso_pronto_count: Number(os.aviso_pronto_count ?? 0),
         laboratorio_id: os.laboratorio_id,
         lab_revision: os.lab_revision,
         lab_nome: os.lab_nome,

@@ -6,8 +6,11 @@ import { renderManualReadyPickupMessage } from '@/lib/whatsapp/manual-messages'
 import { formatLabDate, serializeLabDates } from '@/lib/lab-input-date'
 import { useState, useEffect, useTransition } from 'react'
 import { createPortal } from 'react-dom'
+import Link from 'next/link'
 import { Search, X, Loader2, Save, Truck, User, Microscope, MessageCircle } from 'lucide-react'
+import { buildDeliveryOsShortcutHref } from '@/lib/delivery-navigation'
 import { sendManualWhatsAppFromClient } from '@/lib/whatsapp/manual-client'
+import { ReadyPickupNoticeBadge } from '@/components/ui/ReadyPickupNoticeBadge'
 import {
     searchOSForLab,
     updateLabTracking,
@@ -122,7 +125,7 @@ export default function LabTrackingModal({ isOpen, onClose, storeId }: Props) {
 
         setSendingWhatsApp(true)
         try {
-            await sendManualWhatsAppFromClient({
+            const result = await sendManualWhatsAppFromClient({
                 storeId,
                 remotePhone: currentPhone,
                 messageText: message,
@@ -133,6 +136,30 @@ export default function LabTrackingModal({ isOpen, onClose, storeId }: Props) {
                     vendaId: selectedOS.venda_id,
                 },
             })
+
+            if (result.success && result.readyPickupNotice) {
+                const notice = result.readyPickupNotice
+                setSelectedOS((current) =>
+                    current && current.id === selectedOS.id
+                        ? {
+                              ...current,
+                              dt_aviso_pronto_em: notice.notifiedAt,
+                              aviso_pronto_count: notice.notifiedCount,
+                          }
+                        : current
+                )
+                setResults((current) =>
+                    current.map((entry) =>
+                        entry.id === selectedOS.id
+                            ? {
+                                  ...entry,
+                                  dt_aviso_pronto_em: notice.notifiedAt,
+                                  aviso_pronto_count: notice.notifiedCount,
+                              }
+                            : entry
+                    )
+                )
+            }
         } finally {
             setSendingWhatsApp(false)
         }
@@ -198,6 +225,12 @@ export default function LabTrackingModal({ isOpen, onClose, storeId }: Props) {
                                                 <span>↳ Dep: {os.dependente_name}</span>
                                             </div>
                                         )}
+                                        <ReadyPickupNoticeBadge
+                                            notifiedAt={os.dt_aviso_pronto_em}
+                                            count={os.aviso_pronto_count}
+                                            size="sm"
+                                            className="ml-6 mt-1 w-fit"
+                                        />
                                     </div>
                                 </button>
                             ))}
@@ -335,6 +368,12 @@ export default function LabTrackingModal({ isOpen, onClose, storeId }: Props) {
                                             onChange={e => setSelectedOS({ ...selectedOS, dt_montado_em: e.target.value || null })}
                                             className="w-full rounded-lg px-3 py-2 text-xs font-bold bg-black/20 border border-orange-500/20 text-white shadow-inner focus:ring-1 focus:ring-orange-500/50 outline-none"
                                         />
+                                        <ReadyPickupNoticeBadge
+                                            notifiedAt={selectedOS.dt_aviso_pronto_em}
+                                            count={selectedOS.aviso_pronto_count}
+                                            size="sm"
+                                            className="mt-1.5"
+                                        />
                                     </div>
 
                                     <div className="space-y-1">
@@ -350,21 +389,35 @@ export default function LabTrackingModal({ isOpen, onClose, storeId }: Props) {
                             </div>
                         </div>
 
-                        <div className="p-4 border-t border-white/10 bg-slate-800/60 backdrop-blur-md flex justify-end gap-3 shrink-0">
-                            <button
-                                type="button"
-                                onClick={() => setStep('search')}
-                                className="px-4 py-2 text-slate-400 font-bold hover:bg-white/10 rounded-lg transition-colors"
-                            >
-                                Voltar
-                            </button>
-                            <button
-                                disabled={isPending}
-                                className="px-6 py-2 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-lg shadow-lg flex items-center gap-2 transition-colors border border-white/10"
-                            >
-                                {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                                Salvar
-                            </button>
+                        <div className="p-4 border-t border-white/10 bg-slate-800/60 backdrop-blur-md flex items-center justify-between gap-3 shrink-0">
+                            <div>
+                                {selectedOS.dt_montado_em && (
+                                    <Link
+                                        href={buildDeliveryOsShortcutHref(storeId, selectedOS.id)}
+                                        onClick={onClose}
+                                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 border border-amber-500/30 transition-colors"
+                                    >
+                                        <Truck className="h-4 w-4" />
+                                        Registrar entrega do óculos
+                                    </Link>
+                                )}
+                            </div>
+                            <div className="flex items-center gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setStep('search')}
+                                    className="px-4 py-2 text-slate-400 font-bold hover:bg-white/10 rounded-lg transition-colors"
+                                >
+                                    Voltar
+                                </button>
+                                <button
+                                    disabled={isPending}
+                                    className="px-6 py-2 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-lg shadow-lg flex items-center gap-2 transition-colors border border-white/10"
+                                >
+                                    {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                                    Salvar
+                                </button>
+                            </div>
                         </div>
                     </form>
                 )}

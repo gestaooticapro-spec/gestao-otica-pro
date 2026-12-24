@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
-import { ArrowRight, ChevronLeft, GripVertical, PackageCheck } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowRight, ChevronLeft, GripVertical, PackageCheck, Truck } from 'lucide-react'
 import { toast } from 'sonner'
 import { moveLab } from '@/lib/actions/laboratories.actions'
 import { advanceLabStage, regressLabStage, type LabOSResult } from '@/lib/actions/lab.actions'
@@ -12,6 +13,8 @@ import {
     type LabStage,
 } from '@/lib/lab-stages'
 import type { Laboratory } from '@/lib/laboratories'
+import { ReadyPickupNoticeBadge } from '@/components/ui/ReadyPickupNoticeBadge'
+import { buildDeliveryOsShortcutHref } from '@/lib/delivery-navigation'
 
 type Props = {
     storeId: number
@@ -22,9 +25,10 @@ type Props = {
     stages: Record<LabStage, { title: string }>
     open: (os: LabOSResult) => void
     reload: () => Promise<void>
+    returnTo?: string
 }
 
-export default function LabBoard({ storeId, labs, items, visible, external, stages, open, reload }: Props) {
+export default function LabBoard({ storeId, labs, items, visible, external, stages, open, reload, returnTo }: Props) {
     const [drag, setDrag] = useState<LabOSResult>()
     const [hover, setHover] = useState<number>()
     const [busy, setBusy] = useState(false)
@@ -164,8 +168,16 @@ export default function LabBoard({ storeId, labs, items, visible, external, stag
                                             {(isReady || lab.id === pending) && os.lab_nome && (
                                                 <small className="mt-2 block text-slate-300">{os.lab_nome}</small>
                                             )}
+                                            {isReady && (
+                                                <ReadyPickupNoticeBadge
+                                                    notifiedAt={os.dt_aviso_pronto_em}
+                                                    count={os.aviso_pronto_count}
+                                                    size="sm"
+                                                    className="mt-2"
+                                                />
+                                            )}
                                         </button>
-                                        <div className="mt-3 flex items-center gap-2 border-t border-white/10 pt-2 text-xs">
+                                        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-2 text-xs">
                                             {previous && (
                                                 <button
                                                     type="button"
@@ -190,13 +202,13 @@ export default function LabBoard({ storeId, labs, items, visible, external, stag
                                                 </button>
                                             )}
                                             {isReady && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => open(os)}
-                                                    className="ml-auto text-emerald-300"
+                                                <Link
+                                                    href={buildDeliveryOsShortcutHref(storeId, os.id, returnTo)}
+                                                    className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-amber-400/30 bg-amber-500/10 px-2.5 py-1.5 font-bold text-amber-300 hover:bg-amber-500/20 transition-colors"
                                                 >
-                                                    Ver entrega
-                                                </button>
+                                                    <Truck size={14} />
+                                                    Registrar entrega do óculos
+                                                </Link>
                                             )}
                                         </div>
                                     </article>

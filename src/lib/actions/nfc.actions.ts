@@ -60,6 +60,8 @@ type NfcDatabase = {
           dt_montado_em: string | null
           dt_montado_no_lab: string | null
           dt_recebido_na_loja: string | null
+          dt_aviso_pronto_em: string | null
+          aviso_pronto_count: number
           os_enviada_ao_lab: boolean
         }
         Insert: Record<string, never>
@@ -129,6 +131,8 @@ export type OSContext = {
   dt_montado_em: string | null
   dt_montado_no_lab: string | null
   dt_recebido_na_loja: string | null
+  dt_aviso_pronto_em?: string | null
+  aviso_pronto_count?: number
   os_enviada_ao_lab: boolean
   customer_name?: string | null
   customer_phone?: string | null
@@ -472,7 +476,7 @@ export async function getTrayContext(
 
   const { data: osData, error: osError } = await supabaseAdmin
     .from('service_orders')
-    .select('id,store_id,dt_pedido_em,dt_lente_chegou,dt_montado_em,dt_montado_no_lab,dt_recebido_na_loja,os_enviada_ao_lab')
+    .select('id,store_id,dt_pedido_em,dt_lente_chegou,dt_montado_em,dt_montado_no_lab,dt_recebido_na_loja,dt_aviso_pronto_em,aviso_pronto_count,os_enviada_ao_lab')
     .eq('id', typedTray.current_service_order_id)
     .eq('store_id', storeId)
     .maybeSingle()
@@ -509,6 +513,8 @@ export async function getTrayContext(
     dt_montado_em: osData.dt_montado_em,
     dt_montado_no_lab: osData.dt_montado_no_lab,
     dt_recebido_na_loja: osData.dt_recebido_na_loja,
+    dt_aviso_pronto_em: osData.dt_aviso_pronto_em ?? null,
+    aviso_pronto_count: Number(osData.aviso_pronto_count ?? 0),
     os_enviada_ao_lab: osData.os_enviada_ao_lab ?? false,
   }
 

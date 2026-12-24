@@ -24,6 +24,11 @@ import {
 } from '@/lib/actions/customer-history.actions'
 import { installmentReceiptAmount } from '@/lib/installment-receipt-amount'
 import { buildCarneReceiptSummary } from '@/lib/carne-receipt-summary'
+import {
+  extractReadyPickupOsId,
+  isReadyPickupWhatsAppSource,
+  type ReadyPickupNoticeState,
+} from '@/lib/whatsapp/ready-pickup-notice'
 
 const ALLOWED_ROLES = ['admin', 'manager', 'store_operator', 'vendedor', 'tecnico']
 
@@ -59,6 +64,7 @@ export type SendManualWhatsAppResult = {
   externalUrl?: string
   fallbackReason?: string
   shouldOpenExternal?: boolean
+  readyPickupNotice?: ReadyPickupNoticeState
 }
 
 export type SendManualWhatsAppMediaInput = {
@@ -100,6 +106,7 @@ export type SendCustomerPrescriptionSummaryWhatsAppInput = {
 type AccessProfile = {
   role: string
   store_id: number | null
+  tenant_id?: string | null
 }
 
 function formatActionError(error: unknown, fallback: string) {
@@ -159,6 +166,7 @@ function fallbackResult(input: {
   messageText: string
   reason: string
   outboundMessageId?: number
+  readyPickupNotice?: ReadyPickupNoticeState
 }): SendManualWhatsAppResult {
   return {
     success: true,
@@ -168,6 +176,48 @@ function fallbackResult(input: {
     outboundMessageId: input.outboundMessageId,
     fallbackReason: input.reason,
     shouldOpenExternal: true,
+    ...(input.readyPickupNotice ? { readyPickupNotice: input.readyPickupNotice } : {}),
+  }
+}
+
+async function recordReadyPickupNoticeIfApplicable(input: {
+  supabaseAdmin: ReturnType<typeof createAdminClient>
+  source: string
+  metadata: Json | null
+  storeId: number
+  tenantId?: string | null
+}): Promise<ReadyPickupNoticeState | undefined> {
+  if (!isReadyPickupWhatsAppSource(input.source)) return undefined
+
+  const osId = extractReadyPickupOsId(input.metadata)
+  const tenantId = typeof input.tenantId === 'string' ? input.tenantId.trim() : ''
+  if (!osId || !tenantId) return undefined
+
+  try {
+    const { data, error } = await (input.supabaseAdmin.rpc as any)(
+      'record_service_order_ready_pickup_notice',
+      {
+        p_os_id: osId,
+        p_store_id: input.storeId,
+        p_tenant_id: tenantId,
+      }
+    )
+
+    if (error) {
+      console.error('[Manual WhatsApp] Could not record ready pickup notice:', error)
+      return undefined
+    }
+
+    const row = Array.isArray(data) ? data[0] : data
+    if (!row?.dt_aviso_pronto_em) return undefined
+
+    return {
+      notifiedAt: String(row.dt_aviso_pronto_em),
+      notifiedCount: Number(row.aviso_pronto_count ?? 1),
+    }
+  } catch (error) {
+    console.error('[Manual WhatsApp] Could not record ready pickup notice:', error)
+    return undefined
   }
 }
 
@@ -290,7 +340,7 @@ export async function sendManualWhatsApp(input: SendManualWhatsAppInput): Promis
       }
     }
 
-    const { supabaseAdmin } = await getSendContext(storeId)
+    const { profile, supabaseAdmin } = await getSendContext(storeId)
     const { data: channel, error: channelError } = await (supabaseAdmin.from('whatsapp_store_channels') as any)
       .select('id, tenant_id, store_id, instance_key, is_active, connection_status')
       .eq('store_id', storeId)
@@ -312,10 +362,19 @@ export async function sendManualWhatsApp(input: SendManualWhatsAppInput): Promis
     }
 
     if (!channel?.id || !channel?.instance_key) {
+      const readyPickupNotice = await recordReadyPickupNoticeIfApplicable({
+        supabaseAdmin,
+        source,
+        metadata,
+        storeId,
+        tenantId: profile.tenant_id,
+      })
+
       return fallbackResult({
         phone: remotePhone,
         messageText,
         reason: 'channel_not_configured',
+        readyPickupNotice,
       })
     }
 
@@ -342,11 +401,20 @@ export async function sendManualWhatsApp(input: SendManualWhatsAppInput): Promis
 
       if (outboundError) throw outboundError
 
+      const readyPickupNotice = await recordReadyPickupNoticeIfApplicable({
+        supabaseAdmin,
+        source,
+        metadata,
+        storeId,
+        tenantId: channel.tenant_id || profile.tenant_id,
+      })
+
       return fallbackResult({
         phone: remotePhone,
         messageText,
         reason: 'channel_disconnected',
         outboundMessageId: outbound.id,
+        readyPickupNotice,
       })
     }
 
@@ -405,11 +473,20 @@ export async function sendManualWhatsApp(input: SendManualWhatsAppInput): Promis
         })
         .eq('id', outbound.id)
 
+      const readyPickupNotice = await recordReadyPickupNoticeIfApplicable({
+        supabaseAdmin,
+        source,
+        metadata,
+        storeId,
+        tenantId: channel.tenant_id || profile.tenant_id,
+      })
+
       return fallbackResult({
         phone: remotePhone,
         messageText,
         reason: 'send_failed',
         outboundMessageId: outbound.id,
+        readyPickupNotice,
       })
     }
 
@@ -420,11 +497,20 @@ export async function sendManualWhatsApp(input: SendManualWhatsAppInput): Promis
       })
       .eq('id', outbound.id)
 
+    const readyPickupNotice = await recordReadyPickupNoticeIfApplicable({
+      supabaseAdmin,
+      source,
+      metadata,
+      storeId,
+      tenantId: channel.tenant_id || profile.tenant_id,
+    })
+
     return {
       success: true,
       routeUsed: 'vps',
       message: 'Mensagem enviada via WhatsApp da loja.',
       outboundMessageId: outbound.id,
+      ...(readyPickupNotice ? { readyPickupNotice } : {}),
     }
   } catch (error) {
     console.error('[Manual WhatsApp] Failed to send manual message:', error)

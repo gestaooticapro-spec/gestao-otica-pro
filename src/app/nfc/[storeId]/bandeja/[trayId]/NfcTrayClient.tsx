@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CheckCircle2, Loader2, MessageCircle } from 'lucide-react'
 import {
   OSContext,
@@ -12,6 +12,7 @@ import {
 } from '@/lib/actions/nfc.actions'
 import { sendManualWhatsAppFromClient } from '@/lib/whatsapp/manual-client'
 import { renderManualReadyPickupMessage } from '@/lib/whatsapp/manual-messages'
+import { ReadyPickupNoticeBadge } from '@/components/ui/ReadyPickupNoticeBadge'
 
 function buildReadyPickupMessage(os?: OSContext, template?: string) {
   const patientName = os?.dependente_name || os?.customer_name || 'Consumidor'
@@ -33,34 +34,57 @@ function ReadyPickupWhatsAppButton({
   disabled?: boolean
 }) {
   const [sending, setSending] = useState(false)
+  const [notifiedAt, setNotifiedAt] = useState<string | null>(os?.dt_aviso_pronto_em ?? null)
+  const [notifiedCount, setNotifiedCount] = useState<number>(os?.aviso_pronto_count ?? 0)
   const phone = os?.customer_phone || ''
+
+  useEffect(() => {
+    setNotifiedAt(os?.dt_aviso_pronto_em ?? null)
+    setNotifiedCount(os?.aviso_pronto_count ?? 0)
+  }, [os?.id, os?.dt_aviso_pronto_em, os?.aviso_pronto_count])
 
   if (!os?.id || !phone) return null
 
   return (
-    <button
-      type="button"
-      disabled={disabled || sending}
-      onClick={() => {
-        if (sending) return
-        setSending(true)
-        void sendManualWhatsAppFromClient({
-          storeId,
-          remotePhone: phone,
-          messageText: buildReadyPickupMessage(os, messageTemplate),
-          messageType: 'service_order',
-          source: 'nfc.ready_pickup_button',
-          metadata: {
-            osId: os.id,
-            stage: 'oculos_montado',
-          },
-        }).finally(() => setSending(false))
-      }}
-      className="w-full bg-emerald-600 text-white font-bold text-lg py-5 rounded-2xl shadow-lg active:scale-95 transition-transform disabled:opacity-50 flex items-center justify-center gap-2"
-    >
-      {sending ? <Loader2 className="animate-spin" /> : <MessageCircle className="h-5 w-5" />}
-      {sending ? 'Enviando...' : 'Avisar no WhatsApp'}
-    </button>
+    <div className="w-full space-y-2">
+      <div className="flex justify-center">
+        <ReadyPickupNoticeBadge
+          notifiedAt={notifiedAt}
+          count={notifiedCount}
+          tone="light"
+        />
+      </div>
+      <button
+        type="button"
+        disabled={disabled || sending}
+        onClick={() => {
+          if (sending) return
+          setSending(true)
+          void sendManualWhatsAppFromClient({
+            storeId,
+            remotePhone: phone,
+            messageText: buildReadyPickupMessage(os, messageTemplate),
+            messageType: 'service_order',
+            source: 'nfc.ready_pickup_button',
+            metadata: {
+              osId: os.id,
+              stage: 'oculos_montado',
+            },
+          })
+            .then((result) => {
+              if (result.success && result.readyPickupNotice) {
+                setNotifiedAt(result.readyPickupNotice.notifiedAt)
+                setNotifiedCount(result.readyPickupNotice.notifiedCount)
+              }
+            })
+            .finally(() => setSending(false))
+        }}
+        className="w-full bg-emerald-600 text-white font-bold text-lg py-5 rounded-2xl shadow-lg active:scale-95 transition-transform disabled:opacity-50 flex items-center justify-center gap-2"
+      >
+        {sending ? <Loader2 className="animate-spin" /> : <MessageCircle className="h-5 w-5" />}
+        {sending ? 'Enviando...' : 'Avisar no WhatsApp'}
+      </button>
+    </div>
   )
 }
 

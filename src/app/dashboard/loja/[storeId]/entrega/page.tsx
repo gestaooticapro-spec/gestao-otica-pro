@@ -23,10 +23,12 @@ import {
     Truck,
     User,
     Wallet,
-    Wrench
+    Wrench,
+    X
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { BackgroundToggle, useBackgroundPreference } from '@/components/ui/BackgroundToggle'
+import { ReadyPickupNoticeBadge } from '@/components/ui/ReadyPickupNoticeBadge'
 import { sendManualWhatsAppFromClient } from '@/lib/whatsapp/manual-client'
 import {
     EmployeeSimple,
@@ -36,6 +38,10 @@ import {
     updateLabTracking
 } from '@/lib/actions/lab.actions'
 import { currentPathWithSearch, withReturnTo } from '@/lib/return-navigation'
+import {
+    parseDeliveryOsFilter,
+    removeDeliveryOsFilterFromUrl
+} from '@/lib/delivery-navigation'
 
 
 function formatForInput(isoString: string | null) {
@@ -62,14 +68,27 @@ export default function EntregaPage() {
     const { preference } = useBackgroundPreference()
     const currentUrl = currentPathWithSearch(pathname, searchParams)
     const backHref = searchParams.get('returnTo') || `/dashboard/loja/${storeId}?menu=atendimento`
+    const urlOsId = useMemo(() => parseDeliveryOsFilter(searchParams.get('os')), [searchParams])
 
     const [items, setItems] = useState<LabOSResult[]>([])
     const [employees, setEmployees] = useState<EmployeeSimple[]>([])
     const [selectedOS, setSelectedOS] = useState<LabOSResult | null>(null)
     const [search, setSearch] = useState('')
+    const [focusedOsId, setFocusedOsId] = useState<number | null>(urlOsId)
     const [loading, setLoading] = useState(true)
     const [sendingWhatsAppId, setSendingWhatsAppId] = useState<number | null>(null)
     const [isPending, startTransition] = useTransition()
+
+    useEffect(() => {
+        setFocusedOsId(urlOsId)
+    }, [urlOsId])
+
+    const clearOsFilter = () => {
+        setFocusedOsId(null)
+        if (searchParams.get('os') !== null) {
+            router.replace(removeDeliveryOsFilterFromUrl(pathname, searchParams), { scroll: false })
+        }
+    }
 
     async function loadData() {
         setLoading(true)
@@ -119,6 +138,10 @@ export default function EntregaPage() {
     }, [storeId, selectedOS, isPending])
 
     const filteredItems = useMemo(() => {
+        if (focusedOsId !== null) {
+            return items.filter((item) => item.id === focusedOsId)
+        }
+
         const term = search.trim().toLowerCase()
         if (!term) return items
 
@@ -133,7 +156,7 @@ export default function EntregaPage() {
                 String(item.id).includes(term)
             )
         })
-    }, [items, search])
+    }, [items, search, focusedOsId])
 
     const handleSelect = (item: LabOSResult) => {
         if (item.status === 'Em Aberto') {
@@ -160,6 +183,9 @@ export default function EntregaPage() {
 
             toast.success('Entrega confirmada.')
             setItems((current) => current.filter((item) => item.id !== selectedOS.id))
+            if (focusedOsId === selectedOS.id) {
+                clearOsFilter()
+            }
             setSelectedOS(null)
         })
     }
@@ -169,7 +195,7 @@ export default function EntregaPage() {
         setSendingWhatsAppId(item.id)
 
         try {
-            await sendManualWhatsAppFromClient({
+            const result = await sendManualWhatsAppFromClient({
                 storeId,
                 remotePhone: phone,
                 messageText: message,
@@ -182,6 +208,30 @@ export default function EntregaPage() {
                     diasEspera,
                 },
             })
+
+            if (result.success && result.readyPickupNotice) {
+                const notice = result.readyPickupNotice
+                setItems((current) =>
+                    current.map((entry) =>
+                        entry.id === item.id
+                            ? {
+                                  ...entry,
+                                  dt_aviso_pronto_em: notice.notifiedAt,
+                                  aviso_pronto_count: notice.notifiedCount,
+                              }
+                            : entry
+                    )
+                )
+                setSelectedOS((current) =>
+                    current && current.id === item.id
+                        ? {
+                              ...current,
+                              dt_aviso_pronto_em: notice.notifiedAt,
+                              aviso_pronto_count: notice.notifiedCount,
+                          }
+                        : current
+                )
+            }
         } finally {
             setSendingWhatsAppId(null)
         }
@@ -232,7 +282,12 @@ export default function EntregaPage() {
                             <input
                                 type="text"
                                 value={search}
-                                onChange={(e) => setSearch(e.target.value)}
+                                onChange={(e) => {
+                                    if (focusedOsId !== null) {
+                                        clearOsFilter()
+                                    }
+                                    setSearch(e.target.value)
+                                }}
                                 placeholder="Buscar por OS, protocolo, cliente ou dependente..."
                                 className="w-full rounded-2xl bg-black/30 border border-white/10 pl-11 pr-4 py-3 text-sm font-medium text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500/30 transition-all"
                             />
@@ -241,6 +296,21 @@ export default function EntregaPage() {
                             Clique no card para decidir o próximo passo
                         </div>
                     </div>
+                    {focusedOsId !== null && (
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200">
+                            <span className="font-bold">
+                                Exibindo apenas a OS #{focusedOsId}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={clearOsFilter}
+                                className="inline-flex items-center gap-1 rounded-lg border border-amber-400/30 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-100 hover:bg-amber-500/25 transition-colors"
+                            >
+                                <X className="h-3.5 w-3.5" />
+                                Mostrar todas
+                            </button>
+                        </div>
+                    )}
                 </div>
 
                 {loading ? (
@@ -260,8 +330,22 @@ export default function EntregaPage() {
                     <div className={`grid gap-6 ${selectedOS ? 'xl:grid-cols-[minmax(0,1fr)_420px]' : 'grid-cols-1'}`}>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 content-start">
                             {filteredItems.length === 0 ? (
-                                <div className="md:col-span-2 bg-white/5 backdrop-blur-sm rounded-3xl border border-white/10 p-12 text-center text-slate-500">
-                                    Nenhuma OS encontrada para esse filtro.
+                                <div className="md:col-span-2 bg-white/5 backdrop-blur-sm rounded-3xl border border-white/10 p-12 text-center text-slate-500 space-y-3">
+                                    <p>
+                                        {focusedOsId !== null
+                                            ? `A OS #${focusedOsId} não está na lista de entregas pendentes.`
+                                            : 'Nenhuma OS encontrada para esse filtro.'}
+                                    </p>
+                                    {focusedOsId !== null && (
+                                        <button
+                                            type="button"
+                                            onClick={clearOsFilter}
+                                            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/15 px-4 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/25 transition-colors"
+                                        >
+                                            <X className="h-3.5 w-3.5" />
+                                            Mostrar todas as entregas
+                                        </button>
+                                    )}
                                 </div>
                             ) : (
                                 filteredItems.map((item) => {
@@ -315,6 +399,11 @@ export default function EntregaPage() {
                                                             Protocolo: {item.protocolo_fisico}
                                                         </p>
                                                     )}
+                                                    <ReadyPickupNoticeBadge
+                                                        notifiedAt={item.dt_aviso_pronto_em}
+                                                        count={item.aviso_pronto_count}
+                                                        className="ml-7 mt-2"
+                                                    />
                                                 </div>
 
                                                 <div className="flex items-center justify-between gap-3">

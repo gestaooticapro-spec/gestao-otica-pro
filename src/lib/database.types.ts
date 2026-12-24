@@ -2490,6 +2490,8 @@ export interface Database {
           dt_montado_no_lab: string | null
           dt_recebido_na_loja: string | null
           dt_entregue_em: string | null
+          dt_aviso_pronto_em: string | null
+          aviso_pronto_count: number
           dt_prometido_para: string | null
           obs_os: string | null
           protocolo_fisico: string | null

@@ -4,8 +4,10 @@ import { renderManualReadyPickupMessage } from '@/lib/whatsapp/manual-messages'
 
 import { getGavetaItems } from '@/lib/actions/gaveta.actions'
 import Link from 'next/link'
-import { Archive, User, DollarSign, MessageCircle, Clock, AlertTriangle, ArrowLeft } from 'lucide-react'
+import { Archive, User, DollarSign, MessageCircle, Clock, AlertTriangle, ArrowLeft, Truck } from 'lucide-react'
+import { buildDeliveryOsShortcutHref } from '@/lib/delivery-navigation'
 import { useBackgroundPreference, BackgroundToggle } from '@/components/ui/BackgroundToggle'
+import { ReadyPickupNoticeBadge } from '@/components/ui/ReadyPickupNoticeBadge'
 import { useEffect, useState } from 'react';
 import { sendManualWhatsAppFromClient } from '@/lib/whatsapp/manual-client'
 
@@ -44,7 +46,7 @@ export default function GavetaPage(
     setSendingWhatsAppId(item.id)
 
     try {
-      await sendManualWhatsAppFromClient({
+      const result = await sendManualWhatsAppFromClient({
         storeId,
         remotePhone: phone,
         messageText: message,
@@ -56,6 +58,21 @@ export default function GavetaPage(
           diasEspera,
         },
       })
+
+      if (result.success && result.readyPickupNotice) {
+        const notice = result.readyPickupNotice
+        setItens((current) =>
+          current.map((entry) =>
+            entry.id === item.id
+              ? {
+                  ...entry,
+                  dt_aviso_pronto_em: notice.notifiedAt,
+                  aviso_pronto_count: notice.notifiedCount,
+                }
+              : entry
+          )
+        )
+      }
     } finally {
       setSendingWhatsAppId(null)
     }
@@ -157,6 +174,11 @@ export default function GavetaPage(
                       <p className="text-xs text-slate-500 pl-7 mt-1">
                         {externalAssembly ? 'Chegou em' : 'Montado em'}: {new Date(item.dt_montado_em).toLocaleDateString('pt-BR')}
                       </p>
+                      <ReadyPickupNoticeBadge
+                        notifiedAt={item.dt_aviso_pronto_em}
+                        count={item.aviso_pronto_count}
+                        className="ml-7 mt-2"
+                      />
                     </div>
 
                     {/* Ações */}
@@ -185,6 +207,14 @@ export default function GavetaPage(
                           Sem Whats
                         </button>
                       )}
+
+                      <Link
+                        href={buildDeliveryOsShortcutHref(storeId, item.id, `/dashboard/loja/${storeId}/gaveta`)}
+                        className="col-span-2 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 border border-amber-500/30 transition-all"
+                      >
+                        <Truck className="h-4 w-4" />
+                        Registrar entrega do óculos
+                      </Link>
                     </div>
                   </div>
                 </div>

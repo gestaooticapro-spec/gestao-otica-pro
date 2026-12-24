@@ -33,7 +33,9 @@ import {
 import { toast } from 'sonner'
 import { BackgroundToggle, useBackgroundPreference } from '@/components/ui/BackgroundToggle'
 import { sendManualWhatsAppFromClient } from '@/lib/whatsapp/manual-client'
+import { ReadyPickupNoticeBadge } from '@/components/ui/ReadyPickupNoticeBadge'
 import { currentPathWithSearch, withReturnTo } from '@/lib/return-navigation'
+import { buildDeliveryOsShortcutHref } from '@/lib/delivery-navigation'
 import {
     EmployeeSimple,
     LabOSResult,
@@ -343,7 +345,7 @@ export default function LaboratorioPage() {
         if (sendingWhatsAppKey) return
         setSendingWhatsAppKey(input.key)
         try {
-            await sendManualWhatsAppFromClient({
+            const result = await sendManualWhatsAppFromClient({
                 storeId,
                 remotePhone: input.phone,
                 messageText: input.message,
@@ -354,6 +356,30 @@ export default function LaboratorioPage() {
                     stage: input.stage,
                 },
             })
+
+            if (result.success && result.readyPickupNotice) {
+                const notice = result.readyPickupNotice
+                setItems((current) =>
+                    current.map((entry) =>
+                        entry.id === input.osId
+                            ? {
+                                  ...entry,
+                                  dt_aviso_pronto_em: notice.notifiedAt,
+                                  aviso_pronto_count: notice.notifiedCount,
+                              }
+                            : entry
+                    )
+                )
+                setSelectedOS((current) =>
+                    current && current.id === input.osId
+                        ? {
+                              ...current,
+                              dt_aviso_pronto_em: notice.notifiedAt,
+                              aviso_pronto_count: notice.notifiedCount,
+                          }
+                        : current
+                )
+            }
         } finally {
             setSendingWhatsAppKey(null)
         }
@@ -524,7 +550,7 @@ export default function LaboratorioPage() {
                     </div>
                 ) : showLabs ? (
                     <LabBoard storeId={storeId} labs={directory.labs} items={items} visible={filteredItems}
-                        external={externalAssembly} stages={stageMeta} open={setSelectedOS} reload={loadData}/>
+                        external={externalAssembly} stages={stageMeta} open={setSelectedOS} reload={loadData} returnTo={currentLabUrl}/>
                 ) : items.length === 0 ? (
                     <div className="flex-1 flex flex-col items-center justify-center text-slate-500 border-2 border-dashed border-white/10 rounded-3xl bg-white/5 backdrop-blur-sm px-6 py-16">
                         <PackageCheck className="h-16 w-16 mb-4 opacity-20" />
@@ -714,26 +740,43 @@ export default function LaboratorioPage() {
                                                                         Avisar para trazer armação
                                                                     </button>
                                                                 )}
-                                                                {currentStage === 'oculos_montado' && customerPhone && (
-                                                                    <button
-                                                                        type="button"
-                                                                        disabled={sendingWhatsAppKey === `lab-ready:${item.id}`}
-                                                                        onClick={(event) => {
-                                                                            event.stopPropagation()
-                                                                            void sendLabWhatsApp({
-                                                                                key: `lab-ready:${item.id}`,
-                                                                                phone: customerPhone,
-                                                                                message: whatsappMessage,
-                                                                                source: 'laboratorio.ready_pickup_button',
-                                                                                osId: item.id,
-                                                                                stage: currentStage,
-                                                                            })
-                                                                        }}
-                                                                        className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/20 transition-colors disabled:cursor-wait disabled:opacity-50"
-                                                                    >
-                                                                        <MessageCircle className="h-3.5 w-3.5" />
-                                                                        Avisar no WhatsApp
-                                                                    </button>
+                                                                {currentStage === 'oculos_montado' && (
+                                                                    <div className="flex flex-wrap items-center gap-2">
+                                                                        <ReadyPickupNoticeBadge
+                                                                            notifiedAt={item.dt_aviso_pronto_em}
+                                                                            count={item.aviso_pronto_count}
+                                                                            size="sm"
+                                                                        />
+                                                                        {customerPhone && (
+                                                                            <button
+                                                                                type="button"
+                                                                                disabled={sendingWhatsAppKey === `lab-ready:${item.id}`}
+                                                                                onClick={(event) => {
+                                                                                    event.stopPropagation()
+                                                                                    void sendLabWhatsApp({
+                                                                                        key: `lab-ready:${item.id}`,
+                                                                                        phone: customerPhone,
+                                                                                        message: whatsappMessage,
+                                                                                        source: 'laboratorio.ready_pickup_button',
+                                                                                        osId: item.id,
+                                                                                        stage: currentStage,
+                                                                                    })
+                                                                                }}
+                                                                                className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/20 transition-colors disabled:cursor-wait disabled:opacity-50"
+                                                                            >
+                                                                                <MessageCircle className="h-3.5 w-3.5" />
+                                                                                Avisar no WhatsApp
+                                                                            </button>
+                                                                        )}
+                                                                        <Link
+                                                                            href={buildDeliveryOsShortcutHref(storeId, item.id, currentLabUrl)}
+                                                                            onClick={(event) => event.stopPropagation()}
+                                                                            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] font-bold text-amber-300 hover:bg-amber-500/20 transition-colors"
+                                                                        >
+                                                                            <Truck className="h-3.5 w-3.5" />
+                                                                            Registrar entrega do óculos
+                                                                        </Link>
+                                                                    </div>
                                                                 )}
                                                             </div>
                                                         </div>
@@ -900,7 +943,7 @@ export default function LaboratorioPage() {
                                             type="button"
                                             onClick={() => {
                                                 if (getLabStage(selectedOS, externalAssembly) === 'oculos_montado') {
-                                                    router.push(`/dashboard/loja/${storeId}/entrega`)
+                                                    router.push(buildDeliveryOsShortcutHref(storeId, selectedOS.id, currentLabUrl))
                                                 } else if (selectedOS.venda_id) {
                                                     router.push(withReturnTo(
                                                         `/dashboard/loja/${storeId}/vendas/${selectedOS.venda_id}/os?os_id=${selectedOS.id}`,
