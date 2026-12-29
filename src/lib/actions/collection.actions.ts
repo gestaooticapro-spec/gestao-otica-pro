@@ -8,20 +8,27 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { isStoreModuleEnabledForStore } from '@/lib/store-modules.server'
 import { getInstallmentOutstanding } from '@/lib/installment-balance'
+import { currentCollection } from '@/lib/whatsapp/collection-message'
+import { canScheduleCollection } from '@/lib/whatsapp/installment-reminders'
 
 // --- Tipos ---
+type Cotacao = { balance: number; fine: number; interest: number }
 export type DevedorResumo = {
     customer_id: number
     full_name: string
     fone_movel: string | null
     is_spc: boolean
     total_atrasado: number
+    multa: number
+    juros: number
+    parcelas: Record<number, Cotacao>
     dias_atraso: number
     quantidade_parcelas_atrasadas: number
     vendas_afetadas: number[]
 }
 
 export type CobrancaHistoricoItem = Database['public']['Tables']['cobranca_historico']['Row'] & {
+    whatsapp_status?: string | null
     profiles?: { full_name: string } | null
 }
 
@@ -44,7 +51,7 @@ export async function getInadimplentes(storeId: number, filtro: 'cobrar' | 'ja_c
     const hoje = new Intl.DateTimeFormat('fr-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 
     try {
-        let query = (supabaseAdmin
+        const query = (supabaseAdmin
             .from('financiamento_parcelas') as any)
             .select(`
                 id,
@@ -52,6 +59,7 @@ export async function getInadimplentes(storeId: number, filtro: 'cobrar' | 'ja_c
                 valor_pago,
                 valor_transferido_entrada,
                 valor_transferido_saida,
+                valor_renegociado_saida,
                 data_vencimento,
                 customer_id,
                 status,
@@ -60,23 +68,18 @@ export async function getInadimplentes(storeId: number, filtro: 'cobrar' | 'ja_c
             `)
             .eq('store_id', storeId)
             .eq('status', 'Pendente')
-            .gt('valor_parcela', 0.01)
             .lt('data_vencimento', hoje)
             .order('data_vencimento', { ascending: true })
+            .order('id')
 
-        const { data, error } = await query
-
-        console.log("DEBUG: getInadimplentes storeId:", storeId, "filtro:", filtro)
-        if (error) {
-            console.error("DEBUG: Error fetching data:", error)
-            throw error
-        }
-        console.log("DEBUG: Raw data count:", data?.length)
-        if (data && data.length > 0) {
-            console.log("DEBUG: Sample customer:", data[0].customers)
+        const data: any[] = []
+        for (let start = 0; ; start += 500) {
+            const { data: page, error } = await query.range(start, start + 499)
+            if (error) throw error
+            data.push(...page)
+            if (page.length < 500) break
         }
 
-        if (!data) return []
         const parcelasDeVendasAtivas = data.filter((parcela: any) =>
             String(parcela.financiamento_loja?.vendas?.status || '').toLowerCase() !== 'cancelada'
         )
@@ -107,6 +110,15 @@ export async function getInadimplentes(storeId: number, filtro: 'cobrar' | 'ja_c
         }
 
         const mapaClientes = new Map<number, DevedorResumo>()
+        const cotacoes = new Map<number, Cotacao | null>()
+        for (let i = 0; i < parcelasDeVendasAtivas.length; i += 200) {
+            const ids = parcelasDeVendasAtivas.slice(i, i + 200).map(p => p.id)
+            const { data: rows, error } = await (supabaseAdmin as any).rpc('quote_collection_installments', {
+                p_store: storeId, p_ids: ids, p_day: hoje,
+            })
+            if (error) throw error
+            for (const row of rows) cotacoes.set(row.installment_id, row.charges)
+        }
 
         parcelasDeVendasAtivas.forEach((parcela: any) => {
             const cust = parcela.customers
@@ -134,10 +146,12 @@ export async function getInadimplentes(storeId: number, filtro: 'cobrar' | 'ja_c
 
             // --- Montagem do Objeto de Resumo ---
             const vendaId = parcela.financiamento_loja?.venda_id;
-            const vencimento = new Date(parcela.data_vencimento)
-            const hojeDate = new Date()
-            const diffTime = Math.abs(hojeDate.getTime() - vencimento.getTime())
-            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+            const diffDays = (Date.parse(hoje) - Date.parse(parcela.data_vencimento)) / 86400000
+            const quote = cotacoes.get(parcela.id)
+            if (quote === undefined) throw new Error('Parcela alterada durante a consulta. Atualize a cobrança.')
+            // Carnês sem taxas contratadas usam o modo manual do recebimento.
+            const valores = quote ?? { balance: getInstallmentOutstanding(parcela), fine: 0, interest: 0 }
+            if (valores.balance <= 0) return
 
             if (!mapaClientes.has(cust.id)) {
                 mapaClientes.set(cust.id, {
@@ -146,6 +160,9 @@ export async function getInadimplentes(storeId: number, filtro: 'cobrar' | 'ja_c
                     fone_movel: cust.fone_movel,
                     is_spc: cust.is_spc ?? false,
                     total_atrasado: 0,
+                    multa: 0,
+                    juros: 0,
+                    parcelas: {},
                     dias_atraso: 0,
                     quantidade_parcelas_atrasadas: 0,
                     vendas_afetadas: []
@@ -153,7 +170,10 @@ export async function getInadimplentes(storeId: number, filtro: 'cobrar' | 'ja_c
             }
 
             const current = mapaClientes.get(cust.id)!
-            current.total_atrasado += getInstallmentOutstanding(parcela)
+            current.parcelas[parcela.id] = valores
+            current.multa = Math.round((current.multa + valores.fine) * 100) / 100
+            current.juros = Math.round((current.juros + valores.interest) * 100) / 100
+            current.total_atrasado = Math.round((current.total_atrasado + valores.balance + valores.fine + valores.interest) * 100) / 100
             current.quantidade_parcelas_atrasadas += 1
 
             if (diffDays > current.dias_atraso) current.dias_atraso = diffDays
@@ -167,7 +187,7 @@ export async function getInadimplentes(storeId: number, filtro: 'cobrar' | 'ja_c
 
     } catch (error: any) {
         console.error('Erro ao buscar inadimplentes:', error)
-        return []
+        throw new Error('Não foi possível calcular os valores de cobrança. Atualize a página.')
     }
 }
 
@@ -219,8 +239,26 @@ export async function registrarCobranca(prevState: any, formData: FormData) {
     const supabaseAdmin = createAdminClient()
 
     try {
-        // registrado_por_id é UUID no banco — sempre usar o UUID do usuário logado
+        let schedule = {}
+        const auto = formData.get('reenviar') === '1'
+        if (auto) {
+            const { customer_id, venda_id, proxima_acao } = validated.data
+            if (!profile.tenant_id || Number(formData.get('loja')) !== profile.store_id || !venda_id || !proxima_acao) {
+                return { success: false, message: 'Confira a loja, a venda e a data do reenvio.' }
+            }
+            const quote = await currentCollection({ store: profile.store_id, tenant: profile.tenant_id,
+                customer: customer_id, sale: venda_id, phone: String(formData.get('telefone') || '') })
+            if (!quote) return { success: false, message: 'Sem parcelas vencidas ou telefone alterado. Atualize a cobrança.' }
+            if (!z.string().date().safeParse(proxima_acao).success || proxima_acao <= quote.day) {
+                return { success: false, message: 'Escolha uma data futura para o reenvio.' }
+            }
+            if (!await canScheduleCollection(profile.store_id, profile.tenant_id, quote.phone)) {
+                return { success: false, message: 'Confira o canal, a automação de lembretes e a preferência de WhatsApp do cliente.' }
+            }
+            schedule = { whatsapp_status: 'scheduled', whatsapp_phone: quote.phone, whatsapp_installments: quote.ids }
+        }
         const { error: insertError } = await (supabaseAdmin.from('cobranca_historico') as any).insert({
+            ...schedule,
             tenant_id: profile.tenant_id,
             store_id: profile.store_id,
             registrado_por_id: user.id,
@@ -237,7 +275,7 @@ export async function registrarCobranca(prevState: any, formData: FormData) {
         }
 
         revalidatePath(`/dashboard/loja/${profile.store_id}/cobranca`)
-        return { success: true, message: 'Contato registrado!' }
+        return { success: true, message: auto ? 'Contato registrado e reenvio agendado!' : 'Contato registrado!' }
     } catch (e: any) {
         return { success: false, message: e.message }
     }
@@ -276,7 +314,7 @@ export async function getHistoricoCobranca(customerId: number) {
         if (!customer?.store_id || !(await isStoreModuleEnabledForStore(customer.store_id, 'installments'))) return []
 
         const { data, error } = await (supabaseAdmin.from('cobranca_historico') as any)
-            .select('*')
+            .select('id,created_at,tenant_id,store_id,customer_id,venda_id,tipo_contato,resumo_conversa,proxima_acao,registrado_por_id,whatsapp_status')
             .eq('customer_id', customerId)
             .order('created_at', { ascending: false })
 
@@ -352,6 +390,7 @@ export async function getDetalhesDivida(customerId: number, storeId: number) {
                     valor_pago,
                     valor_transferido_entrada,
                     valor_transferido_saida,
+                    valor_renegociado_saida,
                     status,
                     data_pagamento
                 )

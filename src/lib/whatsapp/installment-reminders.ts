@@ -7,6 +7,7 @@ import { getStoreModules, StoreSettings, WhatsAppInstallmentDueReminderSettings 
 import { getPhoneVariants, phonesMatch, toEvolutionNumber } from '@/lib/whatsapp/phone'
 import { recordAutomatedOutboundConversationContext } from '@/lib/whatsapp/automated-conversation-context'
 import { isOperatorPauseActive } from '@/lib/whatsapp/human-control-policy'
+import { currentCollection } from './collection-message'
 
 const SAO_PAULO_TIME_ZONE = 'America/Sao_Paulo'
 const DEFAULT_DAYS_BEFORE_DUE = 2
@@ -608,6 +609,13 @@ async function dispatchDueReminders(
       continue
     }
 
+    // Uma fila atrasada de pré-vencimento não autoriza uma cobrança pós-vencimento.
+    if (currentInstallment.data_vencimento.slice(0, 10) < zonedParts(now).date) {
+      await (supabase.from('whatsapp_installment_reminders') as any)
+        .update({ status: 'cancelled', error_message: 'Prazo do aviso de vencimento expirado.' })
+        .eq('id', reminder.id)
+      continue
+    }
     const currentSettings = ((reminder.stores?.settings || {}) as StoreSettings) || {}
     const currentReminderSettings = buildInstallmentDueReminderSettings(
       currentSettings.whatsapp_automation?.installment_due_reminder
@@ -1150,6 +1158,87 @@ export async function triggerStoreOneInstallmentReminderTest(input: {
   return { outcome: 'not_sent', reason: 'delivery_pending_review' }
 }
 
+async function collectionChannel(store: number, tenant: string, phone: string) {
+  const db = createAdminClient({ noStore: true })
+  const { data, error } = await (db.from('whatsapp_store_channels') as any)
+    .select('id,store_id,tenant_id,instance_key,stores(settings)')
+    .eq('store_id', store).eq('tenant_id', tenant).eq('provider', 'evolution')
+    .eq('is_active', true).eq('connection_status', 'connected').maybeSingle()
+  if (error) throw error
+  if (!data?.instance_key || !reminderSettingsFromChannel(data)) return null
+  const blocked = await loadInstallmentReminderOptOutPhones(store)
+  return blocked.some(number => phonesMatch(number, phone)) ? null : data as ChannelRow
+}
+
+export async function canScheduleCollection(store: number, tenant: string, phone: string) {
+  return !!await collectionChannel(store, tenant, phone)
+}
+
+async function dispatchCollection(now: Date) {
+  const db = createAdminClient({ noStore: true })
+  const history = () => db.from('cobranca_historico') as any
+  const day = zonedParts(now).date
+  const { data: due, error } = await history().select('id,proxima_acao')
+    .eq('whatsapp_status', 'scheduled').lte('proxima_acao', day)
+    .order('proxima_acao').order('id').limit(1).maybeSingle()
+  if (error) throw error
+  if (!due) return
+  // Somente um processo pode reservar o retorno. Nunca repetir automaticamente um envio incerto.
+  const { data: row, error: claimError } = await history().update({ whatsapp_status: 'sending' })
+    .eq('id', due.id).eq('whatsapp_status', 'scheduled').eq('proxima_acao', due.proxima_acao)
+    .select('id,tenant_id,store_id,customer_id,venda_id,whatsapp_phone,whatsapp_installments').maybeSingle()
+  if (claimError) throw claimError
+  if (!row) return
+  const { store_id: store, tenant_id: tenant, customer_id: customer, whatsapp_phone: phone } = row
+  const finish = async (status: 'cancelled' | 'failed' | 'sent') => {
+    const { error } = await history().update({ whatsapp_status: status })
+      .eq('id', row.id).eq('whatsapp_status', 'sending')
+    if (error) throw error
+    return status
+  }
+  let accepted = false
+  try {
+    if (!row.venda_id || !phone || !row.whatsapp_installments?.length) return finish('cancelled')
+    const channel = await collectionChannel(store, tenant, phone)
+    if (!channel || await isCustomerForcedToHuman(channel.id, phone)) return finish('cancelled')
+    const { data: states, error: stateError } = await (db.from('whatsapp_conversation_states') as any)
+      .select('state,updated_at,metadata').eq('channel_id', channel.id).in('remote_phone', [...getPhoneVariants(phone)])
+    if (stateError) throw stateError
+    if (states.some((s: {state:string; updated_at:string; metadata:Json}) => isOperatorPauseActive({
+      state: s.state, updatedAt: s.updated_at, metadata: s.metadata, nowMs: now.getTime(), pauseMs: 7200000,
+    }))) return finish('cancelled')
+
+    const { data: latest, error: latestError } = await history().select('id,proxima_acao')
+      .eq('store_id', store).eq('tenant_id', tenant).eq('customer_id', customer)
+      .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(1).maybeSingle()
+    if (latestError) throw latestError
+    if (latest?.id !== row.id || latest.proxima_acao !== due.proxima_acao) return finish('cancelled')
+    const quote = await currentCollection({ store, tenant, customer, phone, sale: row.venda_id, ids: row.whatsapp_installments })
+    if (!quote || quote.day !== day) return finish('cancelled')
+    const text = quote.text + '\n\nPara não receber mais lembretes, responda PARAR.'
+    const { data: outbound, error: outboundError } = await (db.from('whatsapp_outbound_messages') as any)
+      .insert({
+        tenant_id: tenant, store_id: store, channel_id: channel.id, remote_phone: quote.phone,
+        message_text: text, message_type: 'billing_reminder', status: 'pending',
+        payload: { source: 'cobranca.reenvio', historyId: row.id, customerId: customer,
+          installmentIds: quote.ids, amount: quote.total, day: quote.day },
+      }).select('id').single()
+    if (outboundError) throw outboundError
+    const { error: linkError } = await history().update({ whatsapp_outbound_id: outbound.id })
+      .eq('id', row.id).eq('whatsapp_status', 'sending').eq('proxima_acao', due.proxima_acao).select('id').single()
+    if (linkError) throw linkError
+    const receipt = await automationSendRequest({ instanceKey: channel.instance_key, phone: quote.phone,
+      text, outboundMessageId: outbound.id })
+    if (receipt?.sent !== true) throw new Error('Envio não confirmado.')
+    accepted = true
+    return await finish('sent')
+  } catch (error) {
+    console.error('[WhatsApp] Falha no reenvio de cobrança', row.id, error instanceof Error ? error.name : 'erro')
+    if (accepted) throw error
+    return finish('failed')
+  }
+}
+
 export async function runInstallmentReminderJob(now = new Date()): Promise<InstallmentReminderJobResult> {
   if (!isBusinessTime(now)) {
     return {
@@ -1163,6 +1252,12 @@ export async function runInstallmentReminderJob(now = new Date()): Promise<Insta
 
   const schedule = await scheduleReminders(now)
   const dispatch = await dispatchDueReminders(now)
+  const collection = await dispatchCollection(now)
+  if (collection) {
+    dispatch.attempted++
+    if (collection === 'sent') dispatch.sent++
+    if (collection === 'failed') dispatch.failed++
+  }
 
   return {
     ok: true,

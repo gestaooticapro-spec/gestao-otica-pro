@@ -9,6 +9,8 @@ import { createClient } from '@/lib/supabase/server'
 import type { Json } from '@/lib/database.types'
 import { getWhatsAppLink } from '@/lib/utils'
 import { digitsOnly, toEvolutionNumber } from '@/lib/whatsapp/phone'
+import { currentCollection } from '@/lib/whatsapp/collection-message'
+import { isStoreModuleEnabledForStore } from '@/lib/store-modules.server'
 import { markStoreInitiatedConversation } from '@/lib/whatsapp/customer-status'
 import {
   generateInstallmentReceiptPDF,
@@ -296,10 +298,10 @@ async function markManualConversationActivity(input: Parameters<typeof markStore
 
 export async function sendManualWhatsApp(input: SendManualWhatsAppInput): Promise<SendManualWhatsAppResult> {
   const storeId = Number(input.storeId)
-  const remotePhone = normalizeRemotePhone(String(input.remotePhone || ''))
-  const messageText = String(input.messageText || '').trim()
+  let remotePhone = normalizeRemotePhone(String(input.remotePhone || ''))
+  let messageText = String(input.messageText || '').trim()
   const source = String(input.source || '').trim() || 'unknown'
-  const metadata = input.metadata ?? null
+  let metadata = input.metadata ?? null
 
   try {
     if (!Number.isFinite(storeId) || storeId <= 0) {
@@ -320,6 +322,18 @@ export async function sendManualWhatsApp(input: SendManualWhatsAppInput): Promis
       }
     }
 
+    const { profile, supabaseAdmin } = await getSendContext(storeId)
+    if (source === 'cobranca.quick_action') {
+      const customer = Number((metadata as { customerId?: number } | null)?.customerId)
+      if (!profile.tenant_id || !Number.isSafeInteger(customer) || !await isStoreModuleEnabledForStore(storeId, 'installments')) {
+        throw new Error('Cobrança indisponível.')
+      }
+      const quote = await currentCollection({ store: storeId, tenant: profile.tenant_id, customer, phone: remotePhone })
+      if (!quote) throw new Error('Sem saldo vencido ou telefone alterado. Atualize a cobrança.')
+      remotePhone = quote.phone
+      messageText = quote.text
+      metadata = { customerId: customer, totalAtrasado: quote.total, parcelas: quote.ids, data: quote.day }
+    }
     if (!messageText) {
       return {
         success: false,
@@ -340,7 +354,6 @@ export async function sendManualWhatsApp(input: SendManualWhatsAppInput): Promis
       }
     }
 
-    const { profile, supabaseAdmin } = await getSendContext(storeId)
     const { data: channel, error: channelError } = await (supabaseAdmin.from('whatsapp_store_channels') as any)
       .select('id, tenant_id, store_id, instance_key, is_active, connection_status')
       .eq('store_id', storeId)

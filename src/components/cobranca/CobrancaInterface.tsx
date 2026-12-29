@@ -104,6 +104,7 @@ export default function CobrancaInterface({
     const [tipoContato, setTipoContato] = useState('Whatsapp')
     const [resumo, setResumo] = useState('')
     const [proximaAcao, setProximaAcao] = useState('')
+    const [reenviar, setReenviar] = useState(false)
     const [selectedVendaId, setSelectedVendaId] = useState<number | ''>('')
     const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('')
     const [employees, setEmployees] = useState<any[]>([])
@@ -140,6 +141,9 @@ export default function CobrancaInterface({
 
     // --- AÇÕES ---
     async function handleSelectCustomer(customer: DevedorResumo) {
+        setReenviar(false)
+        setProximaAcao('')
+        setSelectedVendaId('')
         setSelectedCustomer(customer)
         setLoadingDetails(true)
         setHistorico([])
@@ -177,12 +181,18 @@ export default function CobrancaInterface({
         formData.append('resumo', resumo)
         if (finalVendaId) formData.append('venda_id', String(finalVendaId))
         if (proximaAcao) formData.append('proxima_acao', proximaAcao)
+        if (proximaAcao && reenviar) {
+            formData.append('reenviar', '1')
+            formData.append('telefone', selectedCustomer.fone_movel || '')
+            formData.append('loja', String(storeId))
+        }
         if (selectedEmployeeId) formData.append('registrado_por_id', selectedEmployeeId)
 
         startTransition(async () => {
             const res = await registrarCobranca(null, formData)
             if (res.success) {
-                toast.success("Contato registrado!")
+                toast.success(res.message)
+                setReenviar(false)
                 setResumo('')
                 setProximaAcao('')
                 setSelectedVendaId('')
@@ -496,8 +506,12 @@ export default function CobrancaInterface({
                                             </div>
                                         </div>
                                         <div className="text-right">
-                                            <p className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-1">Dívida Total</p>
+                                            <p className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-1">Total em atraso atualizado</p>
                                             <p className="text-3xl font-black text-white drop-shadow-lg">{formatMoney(selectedCustomer.total_atrasado)}</p>
+                                            <p className="text-xs text-slate-300">
+                                                Saldo {formatMoney(selectedCustomer.total_atrasado - selectedCustomer.multa - selectedCustomer.juros)}
+                                                {' · '}Multa {formatMoney(selectedCustomer.multa)} · Juros {formatMoney(selectedCustomer.juros)}
+                                            </p>
                                         </div>
                                     </div>
 
@@ -507,18 +521,16 @@ export default function CobrancaInterface({
                                             onClick={async () => {
                                                 if (sendingWhatsApp) return
                                                 if (selectedCustomer.fone_movel) {
-                                                    const msg = `Olá ${selectedCustomer.full_name.split(' ')[0]}, estamos entrando em contato referente à sua pendência na Ótica.`
                                                     setSendingWhatsApp(true)
                                                     try {
                                                         await sendManualWhatsAppFromClient({
                                                             storeId,
                                                             remotePhone: selectedCustomer.fone_movel,
-                                                            messageText: msg,
+                                                            messageText: '', // O servidor consulta e formata o saldo no envio.
                                                             messageType: 'billing_reminder',
                                                             source: 'cobranca.quick_action',
                                                             metadata: {
                                                                 customerId: selectedCustomer.customer_id,
-                                                                totalAtrasado: selectedCustomer.total_atrasado,
                                                             },
                                                         })
                                                     } finally {
@@ -628,12 +640,18 @@ export default function CobrancaInterface({
                                                     <input
                                                         type="date"
                                                         value={proximaAcao}
-                                                        onChange={e => setProximaAcao(e.target.value)}
+                                                        onChange={e => { setProximaAcao(e.target.value); setReenviar(false) }}
                                                         className="w-full bg-black/20 border border-white/10 rounded-xl p-2.5 text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-orange-500/50"
                                                     />
                                                     <p className="text-[10px] text-slate-500 mt-1 pl-1 italic">
                                                         *Ao definir uma data futura, o cliente irá para a aba &quot;Já Cobrados&quot;.
                                                     </p>
+                                                    {proximaAcao && selectedCustomer.fone_movel && (
+                                                        <label className="mt-3 flex items-start gap-2 text-xs text-slate-200">
+                                                            <input type="checkbox" checked={reenviar} onChange={e => setReenviar(e.target.checked)} />
+                                                            Reenviar uma vez pelo WhatsApp as parcelas já vencidas da venda selecionada, com multa e juros atualizados. Envio de segunda a sexta, das 9h às 18h (Brasília), a partir da data escolhida.
+                                                        </label>
+                                                    )}
                                                 </div>
 
                                                 <button
@@ -666,6 +684,9 @@ export default function CobrancaInterface({
                                                         <p className="text-sm text-slate-400 leading-relaxed bg-black/20 p-3 rounded-xl border border-white/5">
                                                             &quot;{item.resumo_conversa}&quot;
                                                         </p>
+                                                        {item.whatsapp_status && <p className="mt-2 text-xs text-slate-300">
+                                                            WhatsApp · {({scheduled:'Agendado', sending:'Em processamento', sent:'Enviado', cancelled:'Cancelado', failed:'Falha no envio'} as Record<string,string>)[item.whatsapp_status]}
+                                                        </p>}
                                                         {item.proxima_acao && (
                                                             <div className="mt-2 flex items-center gap-1.5 text-[10px] text-orange-400 font-bold bg-orange-500/10 w-fit px-2 py-1 rounded-lg border border-orange-500/10">
                                                                 <Calendar className="w-3 h-3" />
@@ -706,14 +727,17 @@ export default function CobrancaInterface({
 
                                                         <div className="space-y-2">
                                                             {financiamento.financiamento_parcelas.map((parc: any) => {
-                                                                const isAtrasado = parc.status === 'Pendente' && new Date(parc.data_vencimento) < new Date()
+                                                                const quote = parc.status === 'Pendente' ? selectedCustomer.parcelas[parc.id] : undefined
+                                                                const isAtrasado = !!quote
                                                                 return (
                                                                     <div key={parc.id} className={`flex justify-between items-center text-xs p-2 rounded-lg ${parc.status === 'Pago' ? 'bg-emerald-500/5 text-emerald-500/50 line-through' :
                                                                         isAtrasado ? 'bg-red-500/10 text-red-200 border border-red-500/20' :
                                                                             'bg-slate-700/30 text-slate-400'
                                                                         }`}>
-                                                                        <span>{parc.numero_parcela}ª Parc - {new Date(parc.data_vencimento).toLocaleDateString()}</span>
-                                                                        <span className="font-bold">{formatMoney(getInstallmentOutstanding(parc))}</span>
+                                                                        <span>{parc.numero_parcela}ª Parc - {parc.data_vencimento?.split('-').reverse().join('/')}
+                                                                            {quote && <span className="block text-[11px]">Saldo {formatMoney(quote.balance)} · Multa {formatMoney(quote.fine)} · Juros {formatMoney(quote.interest)}</span>}
+                                                                        </span>
+                                                                        <span className="font-bold">{formatMoney(quote ? quote.balance + quote.fine + quote.interest : getInstallmentOutstanding(parc))}</span>
                                                                     </div>
                                                                 )
                                                             })}
