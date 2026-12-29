@@ -200,7 +200,10 @@ export default async function TowerPlatformAdminPage({
       <div className={styles.shell}>
         <div className={styles.topBar}>
           <Link href="/admin/torres" className={styles.brand}>NeoSmart</Link>
-          <div className={styles.logout}><LogoutButton /></div>
+          <div className="flex items-center gap-3">
+            <Link href="/admin/integracoes" className={styles.action}>API Externa</Link>
+            <div className={styles.logout}><LogoutButton /></div>
+          </div>
         </div>
 
         {data ? (
