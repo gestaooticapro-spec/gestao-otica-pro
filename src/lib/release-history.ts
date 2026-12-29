@@ -8,6 +8,7 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
+  'Corrigida a geração do QR Code Pix nos carnês para chaves de celular (formato +55) e melhorada a legibilidade do código impresso.',
   'Nos cards e telas com aviso de óculos pronto (Entrega, Gaveta, Laboratório, Rastreio e NFC), foi adicionado o selo "Já avisado" com data e contagem de envios (mantendo o botão para reenvio) e um botão de atalho "Registrar entrega do óculos" que abre a tela de Entrega filtrada na OS do card.',
   'No Histórico de Vendas, o botão superior de vendas abertas foi removido e substituído por três filtros de status (Não mostrar canceladas como padrão, Só fechadas e Só abertas), além de uma barra inferior fixa e opaca com os totais filtrados.',
   'Na aba WhatsApp das Configurações, foi adicionado o card expansível Enviar mensagem de aniversário (liga/desliga por loja) com texto configurável, opção PARAR/VOLTAR no envio automático diário, preferência individual na aba Mensagens do cliente e uso do mesmo texto nos botões manuais de Aniversariantes.',

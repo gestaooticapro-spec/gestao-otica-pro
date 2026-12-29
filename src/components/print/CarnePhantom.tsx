@@ -149,8 +149,8 @@ export default function CarnePhantom({ financiamento }: CarnePhantomProps) {
                             <div className="w-[45mm] border-l border-gray-200 flex items-center justify-center bg-gray-50/30">
                                 {pixPayload ? (
                                     <div className="flex flex-col items-center gap-1">
-                                        <div className="bg-white p-1 border border-gray-300 rounded shadow-sm">
-                                            <QRCodeSVG value={pixPayload} size={80} />
+                                        <div className="bg-white p-1.5 border border-gray-300 rounded shadow-sm">
+                                            <QRCodeSVG value={pixPayload} size={104} marginSize={2} />
                                         </div>
                                         <span className="text-[8px] font-bold text-gray-500">PIX COPIA E COLA</span>
                                     </div>

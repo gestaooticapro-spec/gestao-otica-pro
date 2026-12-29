@@ -646,9 +646,9 @@ function StoreDataForm({ storeId }: { storeId: number }) {
                 <div className="grid grid-cols-2 gap-4">
                     <div>
                         <label className={labelStyle}>Chave Pix</label>
-                        <input name="pix_key" defaultValue={data.pix_key ?? ''} className={inputStyle} placeholder="CPF, CNPJ, Email ou Aleatória" />
+                        <input name="pix_key" defaultValue={data.pix_key ?? ''} className={inputStyle} placeholder="CPF, CNPJ, Celular (+55...), Email ou Aleatória" />
                         <p className="text-[9px] text-slate-500 mt-1">
-                            A chave será usada para gerar o QR Code nos carnês.
+                            A chave será usada para gerar o QR Code nos carnês. Para celular, use +55 com DDD (ex: +5544998883289).
                         </p>
                     </div>
                     <div>
