@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { prepareSaleLines, validateFiscalLines } from "@/lib/fiscal-item-values";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getNuvemLocalToken } from "@/lib/nuvem-local";
 import { isGopRecoveryCandidate } from '@/lib/fiscal-recovery-client';
@@ -605,17 +606,6 @@ export async function emitirNFCe(payload: EmissionPayload) {
             .select('id').eq('id', payload.store_id).eq('tenant_id', profile.tenant_id).single();
         if (storeAccessError || !authorizedStore) return { success: false, error: 'Loja nao encontrada no seu tenant.' };
 
-        if (payload.work_order_id) {
-            const { data: workOrder } = await adminSupabase
-                .from('service_orders')
-                .select('vendas!inner(is_historical_import)')
-                .eq('id', payload.work_order_id)
-                .maybeSingle();
-            if (workOrder?.vendas?.is_historical_import === true) {
-                return { success: false, error: 'Não é permitido emitir NFC-e para venda histórica importada.' };
-            }
-        }
-
         // 1. Validar duplicidade antes de qualquer operaÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o
         const duplicateError = isGopRecoveryCandidate(payload.store_id,env) ? null : await ensureNoActiveInvoiceForWorkOrder(adminSupabase, payload, "NFCe", env);
         if (duplicateError) {
@@ -640,9 +630,11 @@ export async function emitirNFCe(payload: EmissionPayload) {
         let recipientCustomer = null;
         if (payload.work_order_id) {
             const { data: sale, error: saleError } = await adminSupabase.from('vendas')
-                .select('customer_id').eq('id', payload.work_order_id)
+                .select('customer_id,is_historical_import,import_source_system,valor_final,venda_itens(product_id,quantidade,valor_unitario,valor_total_item,detalhes_avulsos)').eq('id', payload.work_order_id)
                 .eq('store_id', payload.store_id).eq('tenant_id', payload.organization_id).maybeSingle();
             if (saleError || !sale) throw new Error('Nao foi possivel conferir o cliente da venda para a NFC-e.');
+            if (sale.is_historical_import) throw new Error('Não é permitido emitir NFC-e para venda histórica importada.');
+            payload = { ...payload, itens: prepareSaleLines(payload.itens, sale, payload.valor_total) };
             if (sale.customer_id) {
                 const { data: customer, error: customerError } = await adminSupabase.from('customers')
                     .select('*').eq('id', sale.customer_id).eq('store_id', payload.store_id)
@@ -654,8 +646,8 @@ export async function emitirNFCe(payload: EmissionPayload) {
         payload = { ...payload, cliente: nfceRecipient(payload.cliente.cpf_cnpj,
             payload.cliente.somente_documento ? null : recipientCustomer) };
 
+        validateFiscalLines(payload.itens, payload.valor_total ?? NaN);
         const token = await getNuvemLocalToken(env);
-
         const { data: store } = await adminSupabase
             .from("stores")
             .select("*")
@@ -1141,6 +1133,15 @@ export async function emitirNFe(payload: EmissionPayload) {
     try {
         const env = payload.environment || 'production';
 
+        if (authError || !user || !payload.store_id) throw new Error('Acesso negado para emitir NF-e.');
+        if (payload.work_order_id) {
+            const { data: sale, error } = await supabase.from('vendas')
+                .select('import_source_system,valor_final,venda_itens(product_id,quantidade,valor_unitario,valor_total_item,detalhes_avulsos)')
+                .eq('id', payload.work_order_id).eq('store_id', payload.store_id).eq('tenant_id', payload.organization_id).single();
+            if (error || !sale) throw new Error('Não foi possível conferir a venda para a NF-e.');
+            payload = { ...payload, itens: prepareSaleLines(payload.itens, sale, payload.valor_total) };
+        }
+        validateFiscalLines(payload.itens, payload.valor_total ?? NaN);
         const duplicateError = isGopRecoveryCandidate(payload.store_id,env) ? null : await ensureNoActiveInvoiceForWorkOrder(adminSupabase, payload, "NFe", env);
         if (duplicateError) {
             return { success: false, error: duplicateError };

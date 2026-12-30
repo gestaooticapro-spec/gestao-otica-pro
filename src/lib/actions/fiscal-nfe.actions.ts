@@ -2,6 +2,7 @@
 import {ownRecoveryOrigin,isOwnRecoveryInvoice,specialRecoveryMetadata,returnQuantityLimits} from '@/lib/fiscal-recovery-special';
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fiscalUnit, validateFiscalLines } from "@/lib/fiscal-item-values";
 import { getNuvemLocalToken } from "@/lib/nuvem-local";
 import {isGopRecoveryCandidate} from '@/lib/fiscal-recovery-client';
 import {reserveGopPilot,completeGopPilot,pilotActionResult,type GopPilotContext} from '@/lib/fiscal-recovery.server';
@@ -1143,7 +1144,7 @@ async function ensureNoActiveDemonstrationReturnForOrigin(
     if ((data||[]).some((row:any)=>!isOwnRecoveryInvoice(row,ownOrigin))||data?.length>100) throw new Error(`Ja existe uma NF-e de retorno ativa para esta remessa de demonstracao em ${environment === "production" ? "producao" : "homologacao"}.`);
 }
 
-async function buildFiscalItems(supabase: any, saleItems: SaleItemRow[]) {
+async function buildFiscalItems(supabase: any, saleItems: SaleItemRow[], source: string | null) {
     const productIds = saleItems
         .map((item) => item.product_id)
         .filter((id): id is number => typeof id === "number");
@@ -1181,7 +1182,7 @@ async function buildFiscalItems(supabase: any, saleItems: SaleItemRow[]) {
             cfop: cleanDigits(product?.cfop) || undefined,
             unidade: normalizeFiscalUnit(product?.unidade_medida),
             quantidade: Number(item.quantidade || 0),
-            valor_unitario: money(item.valor_unitario),
+            valor_unitario: fiscalUnit(item, source, index),
             valor_total: money(item.valor_total_item),
             origem: product?.origem_mercadoria ?? 0,
         };
@@ -1200,8 +1201,8 @@ function normalizeManualItems(items: FiscalItem[] | undefined) {
         }
 
         const quantidade = Number(item.quantidade || 0);
-        const valorUnitario = money(item.valor_unitario);
-        const valorTotal = money(item.valor_total || quantidade * valorUnitario);
+        const valorUnitario = Number(item.valor_unitario);
+        const valorTotal = Number(item.valor_total ?? money(quantidade * valorUnitario));
 
         if (quantidade <= 0 || valorUnitario <= 0 || valorTotal <= 0) {
             throw new Error(`Quantidade e valores precisam ser maiores que zero. Verifique o item: ${item.descricao || item.codigo || index + 1}.`);
@@ -1727,7 +1728,7 @@ export async function emitirNFe(input: NFeSaleInput) {
                 throw new Error("A venda nao possui itens para emitir NF-e.");
             }
 
-            fiscalItems = await buildFiscalItems(supabase, saleItems);
+            fiscalItems = await buildFiscalItems(supabase, saleItems, sale.import_source_system);
             salePayments = sale.pagamentos || [];
         } else {
             fiscalItems = normalizeManualItems(input.itens);
@@ -1879,6 +1880,15 @@ export async function emitirNFe(input: NFeSaleInput) {
                         ? "SAIDA DE BRINDE SEM COBRANCA."
                         : "SAIDA EM DOACAO SEM COBRANCA.",
                 };
+        // Uma diferença não comprovada de importação não pode virar desconto ou despesa automática.
+        if (sale?.import_source_system || sale?.is_historical_import) {
+            validateFiscalLines(fiscalItems, sale.valor_final ?? NaN);
+            if (input.valor_total != null && money(input.valor_total) !== sale.valor_final) {
+                throw new Error("O total da NF-e não confere com a venda importada.");
+            }
+        } else {
+            validateFiscalLines(fiscalItems);
+        }
         const serie = Number(hydratedStore.nfe_serie || 1);
         if(isGopRecoveryCandidate(input.storeId,environment)) {
             pilot=await reserveGopPilot({organizationId,storeId:input.storeId,cnpj:cleanDigits(hydratedStore.cnpj),model:'NFe',series:serie,

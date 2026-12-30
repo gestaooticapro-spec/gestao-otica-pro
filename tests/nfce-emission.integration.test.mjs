@@ -45,14 +45,15 @@ const customer = { id: 11, tenant_id: 'tenant-a', store_id: 1, person_type: 'PF'
 const input = { organization_id: 'tenant-a', store_id: 1, work_order_id: 42, environment: 'homologation',
   cliente: { cpf_cnpj: '12345678909', nome: 'Nome forjado', somente_documento: false, email: 'forjado@example.test',
     endereco: { uf: 'SP', logradouro: 'Endereco forjado' }, razao_social: 'Razao forjada' },
-  itens: [{ codigo: 'A', descricao: 'Produto', ncm: '90031100', cfop: '5102', unidade: 'UN', quantidade: 1, valor_unitario: 100, valor_total: 100 }],
+  itens: [{ codigo: '1', descricao: 'Produto', ncm: '90031100', cfop: '5102', unidade: 'UN', quantidade: 1, valor_unitario: 100, valor_total: 100 }],
   pagamentos: [{ meio: '01', valor: 100 }], valor_total: 100 }
 
 function harness(options = {}) {
   const queries = [], writes = [], rpcs = [], requests = []
   let tokens = 0, modules = 0
   const rows = { profiles: { id: 'user', tenant_id: 'tenant-a', store_id: 1, role: 'funcionario' },
-    stores: store, vendas: { id: 42, tenant_id: 'tenant-a', store_id: 1, customer_id: 11 }, customers: customer,
+    stores: store, vendas: { id: 42, tenant_id: 'tenant-a', store_id: 1, customer_id: 11, valor_final: 100,
+      venda_itens: [{ product_id: 1, quantidade: 1, valor_unitario: 100, valor_total_item: 100 }] }, customers: customer,
     ...options.rows }
   const admin = {
     from(table) {
@@ -87,8 +88,28 @@ function harness(options = {}) {
     requests.push({ url, init, payload: JSON.parse(init.body) })
     return new Response(JSON.stringify({ id: 'synthetic-note', status: 'processando', numero: 222, serie: 2 }))
   } })
-  return { actions, queries, writes, rpcs, requests, get tokens() { return tokens }, get modules() { return modules } }
+  return { actions, admin, queries, writes, rpcs, requests, get tokens() { return tokens }, get modules() { return modules } }
 }
+
+test('NF-e de venda com divergência injustificada para antes de reservar a numeração', async () => {
+  const h = harness({ rows: {
+    vendas: { id: 42, store_id: 1, status: 'Fechada', customers: customer, valor_final: 150,
+      venda_itens: [{ id: 15, product_id: 1, quantidade: 1, valor_unitario: 100, valor_total_item: 150 }] },
+    products: [{ id: 1, ncm: '90031100', nome: 'Teste' }],
+  } })
+  const actions = load('src/lib/actions/fiscal-nfe.actions.ts', {
+    '@/lib/supabase/admin': { createAdminClient: () => h.admin },
+    '@/lib/nuvem-local': { getNuvemLocalToken: () => { throw Error('Token inesperado') } },
+    '@/lib/store-modules.server': { isStoreModuleEnabledForStore: async () => true },
+    '@/lib/fiscal-recovery-client': { isGopRecoveryCandidate: () => false },
+    '@/lib/fiscal-recovery.server': {},
+    '@/lib/actions/fiscal-db.actions': { getTenantIdByStore: async () => 'tenant-a' },
+  })
+  const result = await actions.emitirNFe({ storeId: 1, saleId: 42, operation: 'sale', environment: 'homologation' })
+  assert.equal(result.success, false)
+  assert.match(result.error, /Item 1/)
+  assert.equal(h.writes.length + h.rpcs.length, 0)
+})
 
 for (const options of [{ noUser: true }, { authError: true }]) {
   test(`sessão ausente/expirada bloqueia antes de qualquer leitura administrativa: ${JSON.stringify(options)}`, async () => {
@@ -168,6 +189,45 @@ test('somente_documento não herda o nome mesmo digitando o CPF cadastrado', asy
   payload.cliente = { ...payload.cliente, cpf_cnpj: customer.cpf, somente_documento: true }
   assert.equal((await h.actions.emitirNFCe(payload)).success, true)
   assert.deepEqual(h.requests[0].payload.infNFe.dest, { CPF: customer.cpf, indIEDest: 9 })
+})
+
+test('SSÓtica usa o valor ajustado em ambos os unitários e preserva os itens originais', async () => {
+  const venda_itens = [[399, 142.89, 541.89], [1000, 358.11, 1358.11]].map(([unit, plus, total], i) => ({
+    product_id: i + 1, quantidade: 1, valor_unitario: unit, valor_total_item: total,
+    detalhes_avulsos: { linha_origem: [...Array(19).fill(null), 1, unit, null, unit, unit, plus, null, null, total] },
+  }))
+  const vendas = { id: 42, tenant_id: 'tenant-a', store_id: 1, import_source_system: 'ssotica', venda_itens, valor_final: 1900 }
+  const payload = { ...clone(input), valor_total: 1900, pagamentos: [{ meio: '01', valor: 1900 }],
+    itens: venda_itens.map(i => ({ ...input.itens[0], codigo: String(i.product_id), valor_unitario: i.valor_unitario,
+      valor_total: i.valor_total_item })).reverse() }
+  const saved = clone({ vendas, payload })
+  const h = harness({ rows: { vendas } })
+  assert.equal((await h.actions.emitirNFCe(payload)).success, true)
+  const note = h.requests[0].payload.infNFe
+  assert.deepEqual(note.det.map(({prod:p}) => [p.vUnCom, p.vUnTrib, p.vProd]),
+    [[1358.11, 1358.11, 1358.11], [541.89, 541.89, 541.89]])
+  assert.equal(note.total.ICMSTot.vNF, 1900)
+  assert.deepEqual({ vendas, payload }, saved)
+  for (const original of [{ ...vendas, import_source_system: null }, { ...vendas, valor_final: 1901 }]) {
+    const blocked = harness({ rows: { vendas: original } })
+    assert.equal((await blocked.actions.emitirNFCe(payload)).success, false)
+    assert.equal(blocked.tokens + blocked.requests.length + blocked.writes.length + blocked.rpcs.length, 0)
+  }
+})
+
+test('inconsistência avulsa ou item adulterado não consome número nem envia ao provedor', async () => {
+  for (const linked of [true, false]) {
+    for (const change of [{ quantidade: 0 }, { valor_unitario: 99.99 }, { valor_total: 99.99 }]) {
+      const h = harness()
+      const payload = clone(input)
+      if (!linked) delete payload.work_order_id
+      Object.assign(payload.itens[0], change)
+      const result = await h.actions.emitirNFCe(payload)
+      assert.equal(result.success, false)
+      assert.match(result.error, /Item 1/)
+      assert.equal(h.tokens + h.requests.length + h.writes.length + h.rpcs.length, 0)
+    }
+  }
 })
 
 test('emissão avulsa com documento não aproveita nome ou contato informado', async () => {

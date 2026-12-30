@@ -500,6 +500,20 @@ e `npm run test:sale-return`. As migrations foram testadas em banco sintetico;
 o schema instalado em producao e a concorrencia entre conexoes independentes
 continuam exigindo verificacao antes da entrega operacional.
 
+## Conferência dos valores dos itens
+
+Aplique `20261230210000_guard_sale_item_values.sql` para validar os itens na
+transição para Fechada e nas gravações de itens em venda fechada, incluindo
+a Expressa. A migration não regrava vendas existentes. Na emissão de NF-e e
+NFC-e, o servidor confere os itens antes da numeração. Em venda vinculada,
+o preço fiscal considera o total do item dividido pela quantidade apenas
+quando o ajuste confere com a linha original do SSÓtica ou com o arredondamento
+do rateio registrado. O preço fiscal não é gravado na venda. Divergências sem
+comprovação exigem revisão. Permanecem as restrições de emissão do histórico.
+Mantenha a regra SQL alinhada com `src/lib/fiscal-item-values.ts`.
+Teste com `node --test tests/sale-item-values.test.mjs tests/nfce-emission.integration.test.mjs`
+após `npm run test:wallet:setup`.
+
 ## Remocao de pagamento direto comum
 
 A remocao de dinheiro, Pix manual, cartao, cheque e outras formas comuns usa

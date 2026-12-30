@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { emitirNFCe } from "@/lib/actions/fiscal.actions";
+import { fiscalUnit } from '@/lib/fiscal-item-values';
 import {browserFiscalDraftId} from '@/lib/fiscal-recovery-draft';
 import { getPendingSales, searchProducts, getProductFiscalData, getSaleData, getTenantIdByStore } from "@/lib/actions/fiscal-db.actions";
 import {
@@ -87,11 +88,12 @@ export default function EmitirNotaPage(props: { params: { storeId: string } }) {
         // Buscar itens da Venda
         const saleData = await getSaleData(sale.id);
 
-        if (saleData && saleData.venda_itens) {
+        try {
+            if (!saleData?.venda_itens?.length) throw new Error("Não foi possível conferir os itens da venda.");
             const produtos: InvoiceItem[] = [];
 
             // Processar itens em paralelo para buscar dados fiscais atualizados
-            await Promise.all(saleData.venda_itens.map(async (item: any) => {
+            await Promise.all(saleData.venda_itens.map(async (item: any, index: number) => {
                 let fiscalData = { ncm: '00000000', cfop: '5102', unidade: 'UN' };
 
                 if (item.product_id) {
@@ -112,13 +114,18 @@ export default function EmitirNotaPage(props: { params: { storeId: string } }) {
                     cfop: fiscalData.cfop,
                     unidade: fiscalData.unidade,
                     quantidade: item.quantidade,
-                    valor_unitario: item.valor_unitario,
+                    valor_unitario: fiscalUnit(item, (saleData as { import_source_system?: string }).import_source_system, index),
                     valor_total: item.valor_total_item,
                     tipo_origem: 'peca'
                 });
             }));
 
             setItens(produtos);
+        } catch (error) {
+            setSelectedSale(null);
+            setItens([]);
+            alert(error instanceof Error ? error.message : "Não foi possível conferir os itens da venda.");
+            return;
         }
 
         setStep(2);

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {browserFiscalDraftId} from '@/lib/fiscal-recovery-draft';
+import { fiscalUnit } from '@/lib/fiscal-item-values';
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -67,6 +68,7 @@ type SaleCustomerData = {
 };
 
 type SaleItemData = {
+    detalhes_avulsos?: { linha_origem?: unknown; original_price?: unknown } | null;
     product_id?: number | null;
     quantidade?: number | string | null;
     valor_unitario?: number | string | null;
@@ -75,6 +77,7 @@ type SaleItemData = {
 };
 
 type SaleDataForNFe = {
+    import_source_system?: string | null;
     customers?: SaleCustomerData | SaleCustomerData[] | null;
     venda_itens?: SaleItemData[] | null;
 } | null;
@@ -1097,9 +1100,12 @@ export default function EmitirNFePage(props: { params: { storeId: string } }) {
                     };
                 }
 
-                const quantidade = Number(item.quantidade || 1);
-                const valorUnitario = Number(item.valor_unitario || 0);
-                const valorTotal = Number(item.valor_total_item || quantidade * valorUnitario);
+                const quantidade = Number(item.quantidade);
+                const valorTotal = Number(item.valor_total_item ?? NaN);
+                const valorUnitario = fiscalUnit({
+                    quantidade, valor_unitario: Number(item.valor_unitario ?? NaN),
+                    valor_total_item: valorTotal, detalhes_avulsos: item.detalhes_avulsos,
+                }, saleData?.import_source_system, index);
 
                 return {
                     productId: item.product_id || undefined,
@@ -1119,7 +1125,8 @@ export default function EmitirNFePage(props: { params: { storeId: string } }) {
             setStep("participant");
         } catch (err) {
             console.error(err);
-            setError("Não foi possível importar a venda.");
+            setSelectedSale(null);
+            setError(err instanceof Error ? err.message : "Não foi possível importar a venda.");
         } finally {
             setSaleApplyingId(null);
             setLoadingSaleData(false);

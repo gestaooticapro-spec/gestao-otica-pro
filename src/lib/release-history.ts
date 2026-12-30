@@ -8,6 +8,7 @@ export type Release = {
 // A autorização "mude a versao" prepara esse registro antes do próximo push.
 export const PENDING_RELEASE_VERSION: string | null = null
 export const PENDING_RELEASE_CHANGES: readonly string[] = [
+  'O fechamento e a emissão de NF-e e NFC-e conferem quantidade, preço unitário e total de cada item. Nas vendas do SSÓtica, a nota considera os acréscimos e descontos comprovados na importação, sem alterar a venda.',
   'Na Cobrança, o WhatsApp informa saldo, multa, juros e total do dia. Em Lembrar em, é possível agendar um reenvio das parcelas vencidas da venda com os valores recalculados no envio.',
   'A Cobrança mostra o saldo vencido, a multa e os juros com o mesmo cálculo do recebimento de parcelas, antes de descontos.',
   'Corrigida a geração do QR Code Pix nos carnês para chaves de celular (formato +55) e melhorada a legibilidade do código impresso.',
